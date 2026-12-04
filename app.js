@@ -1564,6 +1564,28 @@ class PlannificateurMaison {
         }).join('');
     }
     
+    adjustQuantity(index, delta) {
+        const food = this.foods[index];
+        if (!food) return;
+        
+        const newQty = Math.round((Number(food.quantity) + delta) * 100) / 100;
+        
+        if (newQty < 0) return;
+        
+        if (newQty === 0) {
+            if (confirm(`La quantit\u00e9 de "${food.name}" est \u00e0 0. Supprimer l'aliment du stock ?`)) {
+                this.foods.splice(index, 1);
+                this.saveData();
+                this.renderStock();
+            }
+            return;
+        }
+        
+        food.quantity = newQty;
+        this.saveData();
+        this.renderStock();
+    }
+    
     renderFoodCard(food, index) {
         const expiry = this.getExpiryInfo(food);
         const quantity = `${food.quantity}${food.unit ? ' ' + food.unit : ''}`;
@@ -1576,8 +1598,15 @@ class PlannificateurMaison {
                 </div>
                 <div class="food-info">
                     <div class="info-item">
-                        <i class="fas fa-scale-balanced"></i>
-                        <span><strong>Quantit\u00e9 :</strong> ${quantity}</span>
+                        <span class="stepper-label">
+                            <i class="fas fa-scale-balanced"></i>
+                            <strong>Quantit\u00e9 :</strong>
+                        </span>
+                        <span class="quantity-stepper">
+                            <button class="qty-btn" onclick="app.adjustQuantity(${index}, -1)" title="Diminuer la quantit\u00e9">&minus;</button>
+                            <span class="qty-value">${quantity}</span>
+                            <button class="qty-btn" onclick="app.adjustQuantity(${index}, 1)" title="Augmenter la quantit\u00e9">+</button>
+                        </span>
                     </div>
                     <div class="info-item">
                         <i class="fas fa-calendar-day"></i>

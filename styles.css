@@ -1683,6 +1683,48 @@ input:read-only {
     gap: 6px;
 }
 
+.stepper-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.quantity-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.qty-btn {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-circle);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.qty-btn:hover {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: var(--text-white);
+}
+
+.qty-value {
+    min-width: 52px;
+    text-align: center;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
 .expiry-badge {
     font-size: 0.75rem;
     font-weight: 600;
