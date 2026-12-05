@@ -1594,7 +1594,7 @@ class PlannificateurMaison {
         const fatigueStep = isAdult ? 10 : 5;
 
         const budget = (budgets[status] != null ? budgets[status] : (isAdult ? 30 : 15))
-            - (member.fatigue || 1) * fatigueStep;
+            - ((member.fatigue || 1) - 1) * fatigueStep;
 
         return Math.max(0, budget);
     }
@@ -1737,7 +1737,7 @@ class PlannificateurMaison {
                 <i class="fas fa-info-circle"></i>
                 Répartition générée le ${new Date(this.distribution.generatedAt).toLocaleDateString('fr-FR')} —
                 budget par jour : adultes 60 min en télétravail, 30 min sur site, 120 min en congés ;
-                enfants 15 min à l'école, 30 min en congés ; décrémenté de 10 min (adulte) ou 5 min (enfant) par palier de fatigue.
+                enfants 15 min à l'école, 30 min en congés ; décrémenté de 10 min (adulte) ou 5 min (enfant) par palier de fatigue à partir du niveau 2.
             </p>
             <div class="distribution-grid">
                 ${this.distribution.days.map(day => this.renderDistributionDay(day)).join('')}
