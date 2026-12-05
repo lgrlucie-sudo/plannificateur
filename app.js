@@ -38,7 +38,9 @@ class PlannificateurMaison {
         this.currentTaskTab = 'task-list';
         this.recurrenceLabels = {
             quotidienne: 'Tous les jours',
+            bihebdomadaire: '2 fois par semaine',
             hebdomadaire: 'Une fois par semaine',
+            bimensuelle: 'Toutes les 2 semaines',
             mensuelle: 'Une fois par mois'
         };
         this.priorityLabels = { 1: 'Basse', 2: 'Moyenne', 3: 'Haute' };
@@ -1607,8 +1609,15 @@ class PlannificateurMaison {
         if (task.recurrence === 'quotidienne') {
             return [0, 1, 2, 3, 4, 5, 6];
         }
-        const spreadDay = task.id ? task.id % 7 : taskIndex % 7;
-        return [spreadDay];
+        const base = task.id ? task.id % 7 : taskIndex % 7;
+        if (task.recurrence === 'bihebdomadaire') {
+            return [base, (base + 3) % 7];
+        }
+        if (task.recurrence === 'bimensuelle') {
+            const epochWeek = Math.floor(Date.now() / (7 * 24 * 60 * 60 * 1000));
+            return epochWeek % 2 === base % 2 ? [base] : [];
+        }
+        return [base];
     }
 
     generateDistribution() {
