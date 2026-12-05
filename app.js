@@ -1440,8 +1440,19 @@ class PlannificateurMaison {
         }
     }
 
+    populateTaskAssignee(selectedIndex = null) {
+        const select = document.getElementById('taskAssignee');
+        if (!select) return;
+
+        select.innerHTML = '<option value="">Automatique (répartition libre)</option>' +
+            this.members.map((member, index) => `
+                <option value="${index}" ${selectedIndex === index ? 'selected' : ''}>${this.escapeHtml(member.name)}</option>
+            `).join('');
+    }
+
     openTaskForm(task = null, index = null) {
         const overlay = document.getElementById('houseTaskFormOverlay');
+        this.populateTaskAssignee(task ? task.personIndex : null);
 
         if (task) {
             this.currentEditIndex = index;
@@ -1472,6 +1483,8 @@ class PlannificateurMaison {
         const duration = parseInt(document.getElementById('taskDuration').value) || 15;
         const minAge = parseInt(document.getElementById('taskMinAge').value) || 0;
         const priority = parseInt(document.getElementById('taskPriority').value) || 2;
+        const personValue = document.getElementById('taskAssignee').value;
+        const personIndex = personValue === '' ? null : parseInt(personValue);
 
         if (!title) {
             alert('Veuillez entrer un titre pour la tâche');
@@ -1483,7 +1496,7 @@ class PlannificateurMaison {
             return;
         }
 
-        const task = { id: Date.now(), title, recurrence, duration, minAge, priority };
+        const task = { id: Date.now(), title, recurrence, duration, minAge, priority, personIndex };
 
         if (this.currentEditIndex !== null && this.currentEditType === 'houseTask') {
             task.id = this.houseTasks[this.currentEditIndex].id;
@@ -1557,6 +1570,12 @@ class PlannificateurMaison {
                         <i class="fas fa-child"></i>
                         <span><strong>Âge minimum:</strong> ${task.minAge} ans</span>
                     </div>
+                    ${task.personIndex != null && this.members[task.personIndex] ? `
+                    <div class="info-item">
+                        <i class="fas fa-user-lock"></i>
+                        <span><strong>Dédiée à:</strong> ${this.escapeHtml(this.members[task.personIndex].name)}</span>
+                    </div>
+                    ` : ''}
                     <div class="info-item">
                         <span class="priority-badge ${priorityClass}">${priorityLabel}</span>
                     </div>
@@ -1650,7 +1669,8 @@ class PlannificateurMaison {
 
             dayTasks.forEach(({ task }) => {
                 const eligible = entries.filter(entry =>
-                    (entry.member.age || 0) >= (task.minAge || 0) &&
+                    (task.personIndex == null || this.members[task.personIndex] === entry.member) &&
+                    (task.personIndex != null || (entry.member.age || 0) >= (task.minAge || 0)) &&
                     entry.remaining >= task.duration
                 );
 
