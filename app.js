@@ -1664,7 +1664,7 @@ class PlannificateurMaison {
                 );
 
                 const chosen = eligible[0];
-                chosen.assigned.push(task);
+                chosen.assigned.push({ ...task, done: false });
                 chosen.remaining -= task.duration;
             });
 
@@ -1694,7 +1694,27 @@ class PlannificateurMaison {
             return;
         }
 
+        const totals = this.distribution.days.reduce((acc, day) => {
+            day.entries.forEach(entry => {
+                entry.assigned.forEach(task => {
+                    acc.total++;
+                    if (task.done) acc.done++;
+                });
+            });
+            return acc;
+        }, { total: 0, done: 0 });
+        const percent = totals.total > 0 ? Math.round((totals.done / totals.total) * 100) : 0;
+
         container.innerHTML = `
+            <div class="distribution-progress">
+                <i class="fas fa-check-double"></i>
+                <strong>${totals.done} / ${totals.total}</strong>
+                <span>tâches réalisées cette semaine</span>
+                <div class="budget-bar">
+                    <div class="budget-fill" style="width: ${percent}%"></div>
+                </div>
+                <span class="budget-label">${percent}%</span>
+            </div>
             <p class="distribution-meta">
                 <i class="fas fa-info-circle"></i>
                 Répartition générée le ${new Date(this.distribution.generatedAt).toLocaleDateString('fr-FR')} —
@@ -1712,7 +1732,7 @@ class PlannificateurMaison {
         return `
             <div class="distribution-day ${totalAssigned === 0 && day.unassigned.length === 0 ? 'day-empty' : ''}">
                 <h4 class="distribution-day-title">${day.dayName}</h4>
-                ${day.entries.map(entry => this.renderDistributionMember(entry, day.dayIndex)).join('')}
+                ${day.entries.map((entry, memberIndex) => this.renderDistributionMember(entry, day.dayIndex, memberIndex)).join('')}
                 ${day.unassigned.length > 0 ? `
                     <div class="unassigned-warning">
                         <i class="fas fa-exclamation-triangle"></i>
@@ -1728,7 +1748,7 @@ class PlannificateurMaison {
         `;
     }
 
-    renderDistributionMember(entry, dayIndex) {
+    renderDistributionMember(entry, dayIndex, memberIndex) {
         const budget = this.getDailyBudget(entry.member, dayIndex);
         const used = budget - entry.remaining;
         const status = this.getDayStatus(entry.member, dayIndex);
@@ -1743,10 +1763,14 @@ class PlannificateurMaison {
                 </div>
                 ${entry.assigned.length > 0 ? `
                     <ul class="assigned-tasks">
-                        ${entry.assigned.map(task => `
-                            <li>
-                                <i class="fas fa-broom"></i>
-                                ${this.escapeHtml(task.title)}
+                        ${entry.assigned.map((task, taskIndex) => `
+                            <li class="${task.done ? 'task-done' : ''}">
+                                <label class="task-done-label">
+                                    <input type="checkbox" ${task.done ? 'checked' : ''}
+                                        onclick="app.toggleTaskDone(${dayIndex}, ${memberIndex}, ${taskIndex})">
+                                    <i class="fas fa-broom"></i>
+                                    <span class="assigned-title">${this.escapeHtml(task.title)}</span>
+                                </label>
                                 <span class="assigned-duration">${task.duration} min</span>
                             </li>
                         `).join('')}
@@ -2041,6 +2065,17 @@ class PlannificateurMaison {
         URL.revokeObjectURL(link.href);
     }
     
+    toggleTaskDone(dayIndex, memberIndex, taskIndex) {
+        const day = this.distribution && this.distribution.days ? this.distribution.days[dayIndex] : null;
+        const entry = day && day.entries ? day.entries[memberIndex] : null;
+        const task = entry && entry.assigned ? entry.assigned[taskIndex] : null;
+        if (!task) return;
+
+        task.done = !task.done;
+        this.saveData();
+        this.renderDistribution();
+    }
+
     // ===== Data Management =====
     saveData() {
         localStorage.setItem('members', JSON.stringify(this.members));
