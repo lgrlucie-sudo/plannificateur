@@ -213,6 +213,11 @@ class PlannificateurMaison {
             this.generateDistribution();
         });
 
+        // Print planning button
+        document.getElementById('printPlanningBtn')?.addEventListener('click', () => {
+            this.printPlanning();
+        });
+
         // Calendar view toggle
         document.getElementById('calendarViewToggle')?.addEventListener('change', (e) => {
             if (e.target.checked) {
@@ -2084,6 +2089,83 @@ class PlannificateurMaison {
         URL.revokeObjectURL(link.href);
     }
     
+    printPlanning() {
+        if (!this.distribution || !this.distribution.days) {
+            alert("Générez d'abord la répartition avant d'imprimer le planning");
+            return;
+        }
+
+        const printArea = document.getElementById('printArea');
+        if (!printArea) return;
+
+        const dayCards = this.distribution.days.map(day => {
+            const membersHtml = day.entries.map(entry => {
+                const isKid = (entry.member.age || 0) < 18;
+                const status = this.getDayStatus(entry.member, day.dayIndex);
+                const tasksHtml = entry.assigned.length > 0
+                    ? `<ul class="print-tasks">
+                        ${entry.assigned.map(task => `
+                            <li>
+                                <span class="print-checkbox"></span>
+                                <span class="print-emoji">${this.getTaskEmoji(task.title)}</span>
+                                <span class="print-task-title">${this.escapeHtml(task.title)}</span>
+                                <span class="print-duration">${task.duration} min</span>
+                            </li>
+                        `).join('')}
+                    </ul>
+                    ${isKid ? '<p class="print-kid-message">À toi de jouer ! Coche chaque tâche quand c\'est fait 🌟</p>' : ''}`
+                    : '<p class="print-none">Pas de tâche aujourd\'hui 😴</p>';
+                return `
+                    <div class="print-member ${isKid ? 'print-kid' : ''}">
+                        <h4>${isKid ? '⭐ ' : ''}${this.escapeHtml(entry.member.name)} <small>(${status})</small></h4>
+                        ${tasksHtml}
+                    </div>
+                `;
+            }).join('');
+            const unassignedHtml = day.unassigned.length > 0
+                ? `<p class="print-unassigned">⚠️ Non planifiées : ${day.unassigned.map(task => this.escapeHtml(task.title)).join(', ')}</p>`
+                : '';
+            return `
+                <div class="print-day">
+                    <h3>${day.dayName}</h3>
+                    ${membersHtml}
+                    ${unassignedHtml}
+                </div>
+            `;
+        }).join('');
+
+        printArea.innerHTML = `
+            <div class="print-header">
+                <h1>🏠 Planning des tâches de la semaine</h1>
+                <p>Généré le ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+            </div>
+            <div class="print-grid">${dayCards}</div>
+        `;
+
+        window.print();
+    }
+
+    getTaskEmoji(title) {
+        const rules = [
+            [/vaisselle|vaissel|plat|débarass|essuy/i, '🍽️'],
+            [/poubell|déchet|tri/i, '🗑️'],
+            [/aspirateur|balai|ménage|poussière|serpill/i, '🧹'],
+            [/linge|lessive|sécho|repass|étend/i, '👕'],
+            [/course|achats|magasin/i, '🛒'],
+            [/cuisin|repas|dîner|diner|déjeuner|pain|gâteau/i, '👩‍🍳'],
+            [/plante|arrosag|jardin|tonte|pelouse|fleur/i, '🌿'],
+            [/lit|chambre|ranger|range|dressing/i, '🛏️'],
+            [/table/i, '🍴'],
+            [/devoir|lecture|école|cartable|sac/i, '📚'],
+            [/animal|chien|chat|litière|promen/i, '🐾'],
+            [/poubel|bage|sac poubelle/i, '🗑️'],
+        ];
+        for (const [pattern, emoji] of rules) {
+            if (pattern.test(title)) return emoji;
+        }
+        return '🧽';
+    }
+
     toggleTaskDone(dayIndex, memberIndex, taskIndex) {
         const day = this.distribution && this.distribution.days ? this.distribution.days[dayIndex] : null;
         const entry = day && day.entries ? day.entries[memberIndex] : null;
