@@ -192,6 +192,11 @@ class PlannificateurMaison {
     }
     
     showSection(section) {
+        // Garde-fou : ne rien changer si la section n'existe pas dans le HTML
+        if (!document.getElementById(section)) {
+            return;
+        }
+        
         // Update current section
         this.currentSection = section;
         
