@@ -12,6 +12,8 @@ class PlannificateurMaison {
         this.meals = JSON.parse(localStorage.getItem('meals')) || [];
         this.appointments = JSON.parse(localStorage.getItem('appointments')) || [];
         this.medicationOrders = JSON.parse(localStorage.getItem('medicationOrders')) || [];
+        this.houseTasks = JSON.parse(localStorage.getItem('houseTasks')) || [];
+        this.distribution = JSON.parse(localStorage.getItem('taskDistribution')) || null;
         
         // Current editing item
         this.currentEditIndex = null;
@@ -20,6 +22,15 @@ class PlannificateurMaison {
         // Days of week
         this.daysOfWeek = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
         this.statusOptions = ['Sur site', 'Télétravail', "À l'école", 'En congés'];
+
+        // House tasks options
+        this.currentTaskTab = 'task-list';
+        this.recurrenceLabels = {
+            quotidienne: 'Tous les jours',
+            hebdomadaire: 'Une fois par semaine',
+            mensuelle: 'Une fois par mois'
+        };
+        this.priorityLabels = { 1: 'Basse', 2: 'Moyenne', 3: 'Haute' };
         
         // Months
         this.months = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
@@ -35,6 +46,8 @@ class PlannificateurMaison {
         this.setupEventListeners();
         this.showSection(this.currentSection);
         this.renderAllAdminData();
+        this.renderTasks();
+        this.renderDistribution();
         this.initializeAppointmentForms();
         
         // Set current date for calendar
@@ -131,6 +144,23 @@ class PlannificateurMaison {
             this.navigateCalendar(1);
         });
         
+        // House task tabs
+        document.querySelectorAll('.task-tab-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                this.switchTaskTab(btn.dataset.tab);
+            });
+        });
+
+        // Add task button
+        document.getElementById('addTaskBtn')?.addEventListener('click', () => {
+            this.openTaskForm();
+        });
+
+        // Distribute tasks button
+        document.getElementById('distributeTasksBtn')?.addEventListener('click', () => {
+            this.generateDistribution();
+        });
+
         // Calendar view toggle
         document.getElementById('calendarViewToggle')?.addEventListener('change', (e) => {
             if (e.target.checked) {
@@ -166,6 +196,11 @@ class PlannificateurMaison {
         // If switching to appointments, ensure upcoming tab is active
         if (section === 'appointments') {
             this.switchAppointmentTab('upcoming');
+        }
+
+        // If switching to tasks, ensure tasks tab is active and content rendered
+        if (section === 'tasks') {
+            this.switchTaskTab(this.currentTaskTab);
         }
     }
     
@@ -1334,6 +1369,340 @@ class PlannificateurMaison {
         this.renderCalendar();
     }
     
+    // ===== House Tasks Management =====
+    switchTaskTab(tab) {
+        this.currentTaskTab = tab;
+
+        document.querySelectorAll('.task-tab-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.tab === tab);
+        });
+
+        document.querySelectorAll('.task-tab-pane').forEach(pane => {
+            pane.classList.toggle('active', pane.id === tab);
+        });
+
+        if (tab === 'task-list') {
+            this.renderTasks();
+        } else if (tab === 'task-planning') {
+            this.renderDistribution();
+        }
+    }
+
+    openTaskForm(task = null, index = null) {
+        const overlay = document.getElementById('houseTaskFormOverlay');
+
+        if (task) {
+            this.currentEditIndex = index;
+            this.currentEditType = 'houseTask';
+            document.getElementById('houseTaskFormTitle').textContent = 'Modifier la tâche ménagère';
+            document.getElementById('taskTitle').value = task.title || '';
+            document.getElementById('taskRecurrence').value = task.recurrence || 'quotidienne';
+            document.getElementById('taskDuration').value = task.duration || 15;
+            document.getElementById('taskMinAge').value = task.minAge || 0;
+            document.getElementById('taskPriority').value = task.priority || 2;
+        } else {
+            this.currentEditIndex = null;
+            this.currentEditType = null;
+            document.getElementById('houseTaskFormTitle').textContent = 'Ajouter une tâche ménagère';
+            document.getElementById('taskTitle').value = '';
+            document.getElementById('taskRecurrence').value = 'quotidienne';
+            document.getElementById('taskDuration').value = 15;
+            document.getElementById('taskMinAge').value = 0;
+            document.getElementById('taskPriority').value = 2;
+        }
+
+        overlay.classList.add('active');
+    }
+
+    saveTask() {
+        const title = document.getElementById('taskTitle').value.trim();
+        const recurrence = document.getElementById('taskRecurrence').value;
+        const duration = parseInt(document.getElementById('taskDuration').value) || 15;
+        const minAge = parseInt(document.getElementById('taskMinAge').value) || 0;
+        const priority = parseInt(document.getElementById('taskPriority').value) || 2;
+
+        if (!title) {
+            alert('Veuillez entrer un titre pour la tâche');
+            return;
+        }
+
+        if (duration < 5 || duration > 120) {
+            alert('La durée doit être comprise entre 5 et 120 minutes');
+            return;
+        }
+
+        const task = { id: Date.now(), title, recurrence, duration, minAge, priority };
+
+        if (this.currentEditIndex !== null && this.currentEditType === 'houseTask') {
+            task.id = this.houseTasks[this.currentEditIndex].id;
+            this.houseTasks[this.currentEditIndex] = task;
+        } else {
+            this.houseTasks.push(task);
+        }
+
+        this.distribution = null;
+        this.saveData();
+        this.closeAllForms();
+        this.renderTasks();
+        this.renderDistribution();
+    }
+
+    deleteTask(index) {
+        if (confirm('Êtes-vous sûr de vouloir supprimer cette tâche ?')) {
+            this.houseTasks.splice(index, 1);
+            this.distribution = null;
+            this.saveData();
+            this.renderTasks();
+            this.renderDistribution();
+        }
+    }
+
+    editTask(index) {
+        this.openTaskForm(this.houseTasks[index], index);
+    }
+
+    renderTasks() {
+        const container = document.getElementById('houseTasksList');
+
+        if (this.houseTasks.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-tasks"></i>
+                    <p>Aucune tâche ménagère ajoutée pour l'instant</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = this.houseTasks.map((task, index) => {
+            const priorityClass = `priority-${task.priority}`;
+            const priorityLabel = this.priorityLabels[task.priority] || 'Moyenne';
+            const recurrenceLabel = this.recurrenceLabels[task.recurrence] || 'Tous les jours';
+
+            return `
+            <div class="task-card ${priorityClass}">
+                <div class="task-header">
+                    <span class="task-name">${this.escapeHtml(task.title)}</span>
+                    <div class="card-actions">
+                        <button class="btn-edit" onclick="app.editTask(${index})">
+                            <i class="fas fa-edit"></i> Modifier
+                        </button>
+                        <button class="btn-delete" onclick="app.deleteTask(${index})">
+                            <i class="fas fa-trash"></i> Supprimer
+                        </button>
+                    </div>
+                </div>
+                <div class="task-info">
+                    <div class="info-item">
+                        <i class="fas fa-sync-alt"></i>
+                        <span><strong>Récurrence:</strong> ${recurrenceLabel}</span>
+                    </div>
+                    <div class="info-item">
+                        <i class="fas fa-clock"></i>
+                        <span><strong>Durée:</strong> ${task.duration} min</span>
+                    </div>
+                    <div class="info-item">
+                        <i class="fas fa-child"></i>
+                        <span><strong>Âge minimum:</strong> ${task.minAge} ans</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="priority-badge ${priorityClass}">${priorityLabel}</span>
+                    </div>
+                </div>
+            </div>
+        `}).join('');
+    }
+
+    // ===== Task Distribution =====
+    getDailyBudget(member, dayIndex) {
+        const status = this.getDayStatus(member, dayIndex);
+        const availabilityCoeff = {
+            'En congés': 1,
+            'Télétravail': 0.75,
+            "À l'école": 0.6,
+            'Sur site': 0.5
+        };
+
+        let budget = 60 * (availabilityCoeff[status] || 0.5);
+        budget *= 1 - ((member.fatigue || 1) - 1) * 0.1;
+        budget *= 1 - ((member.stress || 1) - 1) * 0.1;
+
+        return Math.max(0, Math.round(budget));
+    }
+
+    getAvailabilityScore(member, dayIndex) {
+        const status = this.getDayStatus(member, dayIndex);
+        const scores = {
+            'En congés': 4,
+            'Télétravail': 3,
+            'Sur site': 2,
+            "À l'école": 1
+        };
+        return scores[status] || 2;
+    }
+
+    getMemberScore(entry, task, dayIndex) {
+        const member = entry.member;
+        let score = this.getAvailabilityScore(member, dayIndex) * 2;
+        score -= (member.fatigue || 1);
+        score -= (member.stress || 1);
+        score += entry.remaining / 60;
+        if (task.duration >= 30) {
+            score += (member.age || 0) / 20;
+        }
+        return score;
+    }
+
+    getTaskDays(task, taskIndex) {
+        if (task.recurrence === 'quotidienne') {
+            return [0, 1, 2, 3, 4, 5, 6];
+        }
+        const spreadDay = task.id ? task.id % 7 : taskIndex % 7;
+        return [spreadDay];
+    }
+
+    generateDistribution() {
+        if (this.members.length === 0) {
+            alert('Ajoutez d\'abord des membres du foyer dans la section Admin');
+            return;
+        }
+
+        if (this.houseTasks.length === 0) {
+            alert('Ajoutez d\'abord des tâches ménagères');
+            return;
+        }
+
+        const days = this.daysOfWeek.map((dayName, dayIndex) => {
+            const entries = this.members.map(member => ({
+                member,
+                remaining: this.getDailyBudget(member, dayIndex),
+                assigned: []
+            }));
+
+            const dayTasks = this.houseTasks
+                .map((task, index) => ({ task, index }))
+                .filter(({ task, index }) => this.getTaskDays(task, index).includes(dayIndex))
+                .sort((a, b) =>
+                    (b.task.priority || 2) - (a.task.priority || 2) ||
+                    (b.task.duration || 0) - (a.task.duration || 0)
+                );
+
+            const unassigned = [];
+
+            dayTasks.forEach(({ task }) => {
+                const eligible = entries.filter(entry =>
+                    (entry.member.age || 0) >= (task.minAge || 0) &&
+                    entry.remaining >= task.duration
+                );
+
+                if (eligible.length === 0) {
+                    unassigned.push(task);
+                    return;
+                }
+
+                eligible.sort((a, b) =>
+                    this.getMemberScore(b, task, dayIndex) - this.getMemberScore(a, task, dayIndex)
+                );
+
+                const chosen = eligible[0];
+                chosen.assigned.push(task);
+                chosen.remaining -= task.duration;
+            });
+
+            return { dayName, dayIndex, entries, unassigned };
+        });
+
+        this.distribution = {
+            generatedAt: new Date().toISOString(),
+            days
+        };
+
+        this.saveData();
+        this.switchTaskTab('task-planning');
+        this.renderDistribution();
+    }
+
+    renderDistribution() {
+        const container = document.getElementById('distributionContainer');
+
+        if (!this.distribution || !this.distribution.days) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-random"></i>
+                    <p>Cliquez sur "Répartir les tâches" pour générer le planning hebdomadaire</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = `
+            <p class="distribution-meta">
+                <i class="fas fa-info-circle"></i>
+                Répartition générée le ${new Date(this.distribution.generatedAt).toLocaleDateString('fr-FR')} —
+                budget de 1h maximum par jour, réduit selon le statut du jour, la fatigue et le stress.
+            </p>
+            <div class="distribution-grid">
+                ${this.distribution.days.map(day => this.renderDistributionDay(day)).join('')}
+            </div>
+        `;
+    }
+
+    renderDistributionDay(day) {
+        const totalAssigned = day.entries.reduce((sum, entry) => sum + entry.assigned.length, 0);
+
+        return `
+            <div class="distribution-day ${totalAssigned === 0 && day.unassigned.length === 0 ? 'day-empty' : ''}">
+                <h4 class="distribution-day-title">${day.dayName}</h4>
+                ${day.entries.map(entry => this.renderDistributionMember(entry, day.dayIndex)).join('')}
+                ${day.unassigned.length > 0 ? `
+                    <div class="unassigned-warning">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        Non attribuées (budget épuisé) :
+                        <ul>
+                            ${day.unassigned.map(task => `
+                                <li>${this.escapeHtml(task.title)} (${task.duration} min)</li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    }
+
+    renderDistributionMember(entry, dayIndex) {
+        const budget = this.getDailyBudget(entry.member, dayIndex);
+        const used = budget - entry.remaining;
+        const status = this.getDayStatus(entry.member, dayIndex);
+        const statusClass = this.getStatusClass(status);
+        const percent = budget > 0 ? Math.min(100, Math.round((used / budget) * 100)) : 100;
+
+        return `
+            <div class="distribution-member">
+                <div class="distribution-member-header">
+                    <span class="distribution-member-name">${this.escapeHtml(entry.member.name)}</span>
+                    <span class="status-badge ${statusClass}">${status}</span>
+                </div>
+                ${entry.assigned.length > 0 ? `
+                    <ul class="assigned-tasks">
+                        ${entry.assigned.map(task => `
+                            <li>
+                                <i class="fas fa-broom"></i>
+                                ${this.escapeHtml(task.title)}
+                                <span class="assigned-duration">${task.duration} min</span>
+                            </li>
+                        `).join('')}
+                    </ul>
+                ` : '<p class="no-task">Aucune tâche</p>'}
+                <div class="budget-info">
+                    <div class="budget-bar">
+                        <div class="budget-fill" style="width: ${percent}%"></div>
+                    </div>
+                    <span class="budget-label">${used} / ${budget} min</span>
+                </div>
+            </div>
+        `;
+    }
+
     // ===== Data Management =====
     saveData() {
         localStorage.setItem('members', JSON.stringify(this.members));
@@ -1341,6 +1710,8 @@ class PlannificateurMaison {
         localStorage.setItem('meals', JSON.stringify(this.meals));
         localStorage.setItem('appointments', JSON.stringify(this.appointments));
         localStorage.setItem('medicationOrders', JSON.stringify(this.medicationOrders));
+        localStorage.setItem('houseTasks', JSON.stringify(this.houseTasks));
+        localStorage.setItem('taskDistribution', JSON.stringify(this.distribution));
     }
     
     renderAllAdminData() {

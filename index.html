@@ -137,6 +137,55 @@
                 </div>
             </section>
 
+            <!-- House Tasks Section -->
+            <section id="tasks" class="section">
+                <div class="section-header">
+                    <h2>Tâches ménagères</h2>
+                    <p class="subtitle">Créez vos tâches et répartissez-les automatiquement entre les membres</p>
+                </div>
+
+                <!-- Task Tabs -->
+                <div class="task-tabs">
+                    <button class="task-tab-btn active" data-tab="task-list">
+                        <i class="fas fa-list"></i>
+                        <span>Liste des tâches</span>
+                    </button>
+                    <button class="task-tab-btn" data-tab="task-planning">
+                        <i class="fas fa-users-cog"></i>
+                        <span>Répartition</span>
+                    </button>
+                </div>
+
+                <!-- Task Actions -->
+                <div class="task-actions">
+                    <button class="btn-primary" id="addTaskBtn">
+                        <i class="fas fa-plus"></i>
+                        Ajouter une tâche
+                    </button>
+                    <button class="btn-primary" id="distributeTasksBtn">
+                        <i class="fas fa-random"></i>
+                        Répartir les tâches
+                    </button>
+                </div>
+
+                <!-- Tab Content -->
+                <div class="task-tab-content">
+                    <!-- Task List Tab -->
+                    <div id="task-list" class="task-tab-pane active">
+                        <div class="house-tasks-list" id="houseTasksList">
+                            <!-- Tasks will be added here dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Distribution Tab -->
+                    <div id="task-planning" class="task-tab-pane">
+                        <div class="distribution-container" id="distributionContainer">
+                            <!-- Distribution will be rendered here -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <!-- Appointments Section -->
             <section id="appointments" class="section">
                 <div class="section-header">
@@ -311,6 +360,52 @@
         <footer class="footer">
             <p>© 2024 Plannificateur Maison - Créé avec ❤️ pour une organisation simplifiée</p>
         </footer>
+    </div>
+
+    <!-- House Task Form Overlay -->
+    <div id="houseTaskFormOverlay" class="form-overlay">
+        <div class="form-modal">
+            <div class="form-header">
+                <h3 id="houseTaskFormTitle">Ajouter une tâche ménagère</h3>
+                <button class="form-close"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="form-body">
+                <div class="form-group">
+                    <label for="taskTitle">Titre *</label>
+                    <input type="text" id="taskTitle" placeholder="Ex: Faire la vaisselle">
+                </div>
+                <div class="form-group">
+                    <label for="taskRecurrence">Récurrence *</label>
+                    <select id="taskRecurrence">
+                        <option value="quotidienne">Tous les jours</option>
+                        <option value="hebdomadaire">Une fois par semaine</option>
+                        <option value="mensuelle">Une fois par mois</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="taskDuration">Durée (minutes) *</label>
+                    <input type="number" id="taskDuration" min="5" max="120" step="5" value="15" placeholder="Ex: 15">
+                </div>
+                <div class="form-group">
+                    <label for="taskMinAge">Âge minimum pour réaliser la tâche *</label>
+                    <input type="number" id="taskMinAge" min="0" max="99" value="0" placeholder="Ex: 10">
+                </div>
+                <div class="form-group">
+                    <label for="taskPriority">Priorité *</label>
+                    <select id="taskPriority">
+                        <option value="3">Haute</option>
+                        <option value="2" selected>Moyenne</option>
+                        <option value="1">Basse</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="btn-secondary" onclick="app.closeAllForms()">Annuler</button>
+                <button class="btn-primary" onclick="app.saveTask()">
+                    <i class="fas fa-save"></i> Enregistrer
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- Member Form Overlay -->
