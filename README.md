@@ -4,6 +4,11 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (29)
+- Correction : les obligations n'apparaissaient pas certains jours car un loisir aléatoire consommait le dernier créneau disponible ; les obligations sont maintenant **placées en priorité** avant les loisirs aléatoires
+- Les obligations sont posées au début du créneau (sans décalage aléatoire) pour laisser l'espace restant aux activités suivantes
+- Une petite obligation (ex. 5 min) peut se placer dans un petit temps libre
+
 06/12 (28)
 - Une obligation n'est planifiée qu'**une seule fois par jour** (elle ne remplit plus plusieurs temps libres)
 - Une obligation réglée sur « Tous les jours » apparaît bien chaque jour dans le planning (une fois par jour)

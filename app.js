@@ -3870,8 +3870,13 @@ class PlannificateurMaison {
             ? []
             : this.getPersonLeisures(member.name)
                 .filter(leisure => leisure.mode !== 'fixed' && this.leisureMatchesDay(leisure, dayIndex))
-                .sort((a, b) => this.hashString(this.getAgendaSeed() + '|' + member.name + '|' + dayIndex + '|' + a.name)
-                    - this.hashString(this.getAgendaSeed() + '|' + member.name + '|' + dayIndex + '|' + b.name));
+                .sort((a, b) => {
+                    const oa = a.type === 'obligation' ? 0 : 1;
+                    const ob = b.type === 'obligation' ? 0 : 1;
+                    if (oa !== ob) return oa - ob;
+                    return this.hashString(this.getAgendaSeed() + '|' + member.name + '|' + dayIndex + '|' + a.name)
+                        - this.hashString(this.getAgendaSeed() + '|' + member.name + '|' + dayIndex + '|' + b.name);
+                });
         randomLeisures.forEach(leisure => {
             const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
             if (!shared || !shared.people.includes(member.name)) return;
@@ -3910,7 +3915,9 @@ class PlannificateurMaison {
                 if (isMiddayGap(gap) && !this.leisureAllowedMidday(leisure)) continue;
                 if (gap.end - gap.start >= required) {
                     const slack = gap.end - gap.start - required;
-                    const start = gap.start + travel + Math.floor((slack / 5) * ((offset % 100) / 100)) * 5;
+                    const start = leisure.type === 'obligation'
+                        ? gap.start + travel
+                        : gap.start + travel + Math.floor((slack / 5) * ((offset % 100) / 100)) * 5;
                     if (travel > 0) {
                         blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
@@ -3929,7 +3936,7 @@ class PlannificateurMaison {
                     const gap = gaps[(offset + step) % gaps.length];
                     if (isMiddayGap(gap) && !this.leisureAllowedMidday(leisure)) continue;
                     const gapLength = gap.end - gap.start;
-                    if (gapLength < 15) continue;
+                    if (gapLength < Math.min(15, effDuration)) continue;
                     let start = gap.start;
                     let placedDuration = Math.min(effDuration, gapLength);
                     let withTravel = false;
