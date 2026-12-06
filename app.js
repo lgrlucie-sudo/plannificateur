@@ -14,6 +14,12 @@ class PlannificateurMaison {
         this.medicationOrders = this.loadStoredData('medicationOrders', []);
         this.houseTasks = this.loadStoredData('houseTasks', []);
         this.distribution = this.loadStoredData('taskDistribution', null);
+        if (!this.isValidDistribution(this.distribution)) {
+            if (this.distribution !== null) {
+                localStorage.removeItem('taskDistribution');
+            }
+            this.distribution = null;
+        }
         this.foods = this.loadStoredData('foods', []);
         const storedMenuPlan = this.loadStoredData('menuPlan', null);
         this.menuPlan = (storedMenuPlan && Array.isArray(storedMenuPlan.dejeuner) && Array.isArray(storedMenuPlan.diner))
@@ -81,6 +87,22 @@ class PlannificateurMaison {
         this.init();
     }
     
+    isValidDistribution(d) {
+        return !!(d && Array.isArray(d.days) && d.days.length > 0 && d.days.every(day =>
+            day && typeof day === 'object' &&
+            typeof day.dayIndex === 'number' &&
+            typeof day.dayName === 'string' &&
+            Array.isArray(day.entries) &&
+            Array.isArray(day.unassigned) &&
+            day.entries.every(entry =>
+                entry && typeof entry === 'object' &&
+                entry.member && typeof entry.member === 'object' &&
+                typeof entry.remaining === 'number' &&
+                Array.isArray(entry.assigned)
+            )
+        ));
+    }
+
     loadStoredData(key, fallback) {
         try {
             const value = JSON.parse(localStorage.getItem(key));
@@ -2372,7 +2394,7 @@ class PlannificateurMaison {
     renderDistribution() {
         const container = document.getElementById('distributionContainer');
 
-        if (!this.distribution || !this.distribution.days) {
+        if (!this.isValidDistribution(this.distribution)) {
             container.innerHTML = `
                 <div class="empty-state">
                     <i class="fas fa-random"></i>
@@ -2758,7 +2780,7 @@ class PlannificateurMaison {
     }
     
     printPlanning() {
-        if (!this.distribution || !this.distribution.days) {
+        if (!this.isValidDistribution(this.distribution)) {
             alert("Générez d'abord la répartition avant d'imprimer le planning");
             return;
         }
