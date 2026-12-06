@@ -1655,24 +1655,34 @@ class PlannificateurMaison {
             return;
         }
 
-        const days = this.daysOfWeek.map((dayName, dayIndex) => {
+        const days = [];
+        let carry = [];
+
+        this.daysOfWeek.forEach((dayName, dayIndex) => {
             const entries = this.members.map(member => ({
                 member,
                 remaining: this.getDailyBudget(member, dayIndex),
                 assigned: []
             }));
 
-            const dayTasks = this.houseTasks
-                .map((task, index) => ({ task, index }))
-                .filter(({ task, index }) => this.getTaskDays(task, index).includes(dayIndex))
+            const scheduled = this.houseTasks
+                .map((task, index) => ({ task, weight: task.priority || 2 }))
+                .filter(({ task }, index) => this.getTaskDays(task, index).includes(dayIndex));
+
+            const scheduledIds = new Set(scheduled.map(s => s.task.id));
+            const carried = carry
+                .filter(c => !scheduledIds.has(c.task.id))
+                .map(c => ({ task: c.task, weight: c.weight }));
+
+            const dayTasks = scheduled.concat(carried)
                 .sort((a, b) =>
-                    (b.task.priority || 2) - (a.task.priority || 2) ||
+                    b.weight - a.weight ||
                     (b.task.duration || 0) - (a.task.duration || 0)
                 );
 
             const unassigned = [];
 
-            dayTasks.forEach(({ task }) => {
+            dayTasks.forEach(({ task, weight }) => {
                 const eligible = entries.filter(entry =>
                     (task.personIndex == null || this.members[task.personIndex] === entry.member) &&
                     (task.personIndex != null || (entry.member.age || 0) >= (task.minAge || 0)) &&
@@ -1680,7 +1690,7 @@ class PlannificateurMaison {
                 );
 
                 if (eligible.length === 0) {
-                    unassigned.push(task);
+                    unassigned.push({ task, waited: weight - (task.priority || 2) });
                     return;
                 }
 
@@ -1693,7 +1703,11 @@ class PlannificateurMaison {
                 chosen.remaining -= task.duration;
             });
 
-            return { dayName, dayIndex, entries, unassigned };
+            carry = unassigned
+                .filter(u => u.task.recurrence !== 'quotidienne' && (u.task.priority || 2) === 3)
+                .map(u => ({ task: u.task, weight: (u.task.priority || 2) + u.waited + 1 }));
+
+            days.push({ dayName, dayIndex, entries, unassigned });
         });
 
         this.distribution = {
@@ -1745,6 +1759,7 @@ class PlannificateurMaison {
                 Répartition générée le ${new Date(this.distribution.generatedAt).toLocaleDateString('fr-FR')} —
                 budget par jour : adultes 60 min en télétravail, 30 min sur site, 120 min en congés ;
                 enfants 15 min à l'école, 30 min en congés ; décrémenté de 5 min par palier de fatigue à partir du niveau 2.
+                Les tâches non journalières de priorité haute non placées sont reportées au lendemain avec +1 de poids.
             </p>
             <div class="distribution-grid">
                 ${this.distribution.days.map(day => this.renderDistributionDay(day)).join('')}
@@ -1764,9 +1779,11 @@ class PlannificateurMaison {
                         <i class="fas fa-exclamation-triangle"></i>
                         Non attribuées (budget épuisé) :
                         <ul>
-                            ${day.unassigned.map(task => `
-                                <li>${this.escapeHtml(task.title)} (${task.duration} min)</li>
-                            `).join('')}
+                            ${day.unassigned.map(u => {
+                                const t = u.task || u;
+                                const waited = u.waited || 0;
+                                return `<li>${this.escapeHtml(t.title)} (${t.duration} min${waited > 0 ? ` — reportée, poids +${waited}` : ''})</li>`;
+                            }).join('')}
                         </ul>
                     </div>
                 ` : ''}
@@ -2125,7 +2142,7 @@ class PlannificateurMaison {
                 `;
             }).join('');
             const unassignedHtml = day.unassigned.length > 0
-                ? `<p class="print-unassigned">⚠️ Non planifiées : ${day.unassigned.map(task => this.escapeHtml(task.title)).join(', ')}</p>`
+                ? `<p class="print-unassigned">⚠️ Non planifiées : ${day.unassigned.map(u => this.escapeHtml((u.task || u).title)).join(', ')}</p>`
                 : '';
             return `
                 <div class="print-day">
