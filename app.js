@@ -48,7 +48,8 @@ class PlannificateurMaison {
             ? storedImportedShopping
             : null;
 
-        // Comptes : compte commun
+        // Comptes : multi-comptes
+        this.accounts = ['Compte commun', 'Compte Baptiste', 'Compte Lucie', 'LDD Baptiste', 'LDD Lucie', 'Livret A Baptiste', 'Livret A Lucie', 'Livret A Sacha', 'Assurance Vie Baptiste', 'Assurance Vie Lucie'];
         this.accountCategories = ['Alimentation', 'Sant\u00e9/m\u00e9decine', 'Habitation', 'Transports', 'D\u00e9penses personnelles', 'Banque', 'Voyage', 'Dettes', 'Epargnes', 'Dons'];
         this.accountCategoryIcons = {
             'Alimentation': 'fa-cart-shopping',
@@ -60,14 +61,17 @@ class PlannificateurMaison {
             'Voyage': 'fa-plane',
             'Dettes': 'fa-hand-holding-dollar',
             'Epargnes': 'fa-piggy-bank',
-            'Dons': 'fa-hand-holding-heart'
+            'Dons': 'fa-hand-holding-heart',
+            'Virements': 'fa-arrow-right-arrow-left'
         };
-        this.accountEntries = this.loadStoredData('accountEntries', []);
-        this.accountBaseBalance = Number(this.loadStoredData('accountBaseBalance', 0)) || 0;
-        this.currentAccountsTab = 'accountCommun';
+        this.accountEntries = this.migrateAccountEntries(this.loadStoredData('accountEntries', []));
+        this.accountBaseBalances = this.migrateAccountBaseBalances();
+        this.currentAccount = this.accounts[0];
+        this.currentAccountsTab = 'accountDetails';
         this.accountBalanceEditMode = false;
         const nowForAccounts = new Date();
         this.currentRecapMonth = `${nowForAccounts.getFullYear()}-${String(nowForAccounts.getMonth() + 1).padStart(2, '0')}`;
+        this.currentRecapAccount = 'all';
         
         // Food stock constants
         this.foodTypes = ['Fruits', 'L\u00e9gumes', 'F\u00e9culents', 'L\u00e9gumes secs', 'Produits laitiers', 'Viandes', 'Poissons', 'Mati\u00e8res grasses', '\u00c9piceries sucr\u00e9es', '\u00c9piceries sal\u00e9es', 'Soda', 'Alcool', 'Restes'];
@@ -285,20 +289,31 @@ class PlannificateurMaison {
         });
         
         // Comptes section
-        document.querySelectorAll('.accounts-tab-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
+        document.getElementById('accountsTabs')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('.accounts-tab-btn');
+            if (btn) {
                 this.switchAccountsTab(btn.dataset.tab);
-            });
+            }
         });
         document.getElementById('addAccountEntryBtn')?.addEventListener('click', () => {
             this.openAccountEntryForm();
         });
         document.getElementById('editAccountBalanceBtn')?.addEventListener('click', () => {
             this.accountBalanceEditMode = true;
-            this.renderAccountCommun();
+            this.renderAccountDetails();
+        });
+        document.getElementById('accountEntryType')?.addEventListener('change', () => {
+            this.updateAccountEntryFormVisibility();
+        });
+        document.getElementById('accountEntryAccount')?.addEventListener('change', () => {
+            this.updateAccountEntryToAccountOptions();
         });
         document.getElementById('accountRecapMonth')?.addEventListener('change', (e) => {
             this.currentRecapMonth = e.target.value;
+            this.renderAccountsRecap();
+        });
+        document.getElementById('accountRecapAccount')?.addEventListener('change', (e) => {
+            this.currentRecapAccount = e.target.value;
             this.renderAccountsRecap();
         });
 
@@ -2689,25 +2704,53 @@ class PlannificateurMaison {
         `;
     }
 
-    // ===== Comptes : compte commun =====
-    getAccountNetFromEntries() {
-        return this.accountEntries.reduce((sum, entry) => {
-            return entry.type === 'epargne' ? sum + entry.amount : sum - entry.amount;
-        }, 0);
+    // ===== Comptes : multi-comptes =====
+    migrateAccountBaseBalances() {
+        const stored = this.loadStoredData('accountBaseBalances', null);
+        if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+            const balances = {};
+            this.accounts.forEach(name => {
+                balances[name] = Number(stored[name]) || 0;
+            });
+            return balances;
+        }
+        const legacy = Number(this.loadStoredData('accountBaseBalance', 0)) || 0;
+        const balances = {};
+        this.accounts.forEach(name => {
+            balances[name] = 0;
+        });
+        balances['Compte commun'] = legacy;
+        localStorage.removeItem('accountBaseBalance');
+        return balances;
     }
 
-    getAccountTotals() {
+    migrateAccountEntries(entries) {
+        return (Array.isArray(entries) ? entries : []).map(entry => ({
+            ...entry,
+            account: this.accounts.includes(entry.account) ? entry.account : 'Compte commun',
+            toAccount: entry.toAccount && this.accounts.includes(entry.toAccount) ? entry.toAccount : null,
+            type: ['depense', 'epargne', 'virement'].includes(entry.type) ? entry.type : 'depense',
+            category: entry.category || (entry.type === 'virement' ? 'Virements' : this.accountCategories[0])
+        }));
+    }
+
+    getAccountTotals(account = this.currentAccount) {
         const depenses = this.accountEntries
-            .filter(entry => entry.type === 'depense')
+            .filter(entry => (entry.type === 'depense' && entry.account === account) || (entry.type === 'virement' && entry.account === account))
             .reduce((sum, entry) => sum + entry.amount, 0);
         const epargnes = this.accountEntries
-            .filter(entry => entry.type === 'epargne')
+            .filter(entry => (entry.type === 'epargne' && entry.account === account) || (entry.type === 'virement' && entry.toAccount === account))
             .reduce((sum, entry) => sum + entry.amount, 0);
         return { depenses, epargnes };
     }
 
-    getAccountTotal() {
-        return this.accountBaseBalance + this.getAccountNetFromEntries();
+    getAccountNetFromEntries(account = this.currentAccount) {
+        const { depenses, epargnes } = this.getAccountTotals(account);
+        return epargnes - depenses;
+    }
+
+    getAccountTotal(account = this.currentAccount) {
+        return (this.accountBaseBalances[account] || 0) + this.getAccountNetFromEntries(account);
     }
 
     formatMoney(value) {
@@ -2715,28 +2758,54 @@ class PlannificateurMaison {
     }
 
     switchAccountsTab(tab) {
-        this.currentAccountsTab = tab;
-
-        document.querySelectorAll('.accounts-tab-btn').forEach(btn => {
-            btn.classList.toggle('active', btn.dataset.tab === tab);
-        });
+        if (tab === 'accountRecap') {
+            this.currentAccountsTab = 'accountRecap';
+        } else {
+            if (this.accounts.includes(tab)) {
+                this.currentAccount = tab;
+            }
+            if (!this.accounts.includes(this.currentAccount)) {
+                this.currentAccount = this.accounts[0];
+            }
+            this.currentAccountsTab = 'accountDetails';
+        }
+        this.accountBalanceEditMode = false;
+        this.renderAccountTabs();
 
         document.querySelectorAll('.accounts-tab-pane').forEach(pane => {
-            pane.classList.toggle('active', pane.id === tab);
+            pane.classList.toggle('active', pane.id === this.currentAccountsTab);
         });
 
-        this.renderAccountCommun();
+        this.renderAccountDetails();
         this.renderAccountsRecap();
     }
 
-    renderAccountCommun() {
+    renderAccountTabs() {
+        const container = document.getElementById('accountsTabs');
+        if (!container) return;
+
+        container.innerHTML = this.accounts.map(account => `
+            <button class="accounts-tab-btn ${this.currentAccountsTab === 'accountDetails' && this.currentAccount === account ? 'active' : ''}" data-tab="${this.escapeHtml(account)}">
+                <i class="fas fa-wallet"></i>
+                <span>${this.escapeHtml(account)}</span>
+            </button>
+        `).join('') + `
+            <button class="accounts-tab-btn ${this.currentAccountsTab === 'accountRecap' ? 'active' : ''}" data-tab="accountRecap">
+                <i class="fas fa-chart-pie"></i>
+                <span>R\u00e9capitulatif</span>
+            </button>
+        `;
+    }
+
+    renderAccountDetails() {
+        const account = this.currentAccount;
         const balanceCard = document.getElementById('accountBalanceCard');
         if (balanceCard) {
             if (this.accountBalanceEditMode) {
                 balanceCard.innerHTML = `
                     <div class="account-balance-edit">
-                        <label for="accountBalanceInput">Total du compte commun</label>
-                        <input type="number" id="accountBalanceInput" step="0.01" value="${this.getAccountTotal().toFixed(2)}">
+                        <label for="accountBalanceInput">Total \u2014 ${this.escapeHtml(account)}</label>
+                        <input type="number" id="accountBalanceInput" step="0.01" value="${this.getAccountTotal(account).toFixed(2)}">
                         <div class="account-balance-edit-actions">
                             <button class="btn-secondary" onclick="app.cancelAccountBalanceEdit()">Annuler</button>
                             <button class="btn-primary" onclick="app.saveAccountBalance()">Valider</button>
@@ -2752,13 +2821,13 @@ class PlannificateurMaison {
                     }
                 });
             } else {
-                const total = this.getAccountTotal();
-                const { depenses, epargnes } = this.getAccountTotals();
+                const total = this.getAccountTotal(account);
+                const { depenses, epargnes } = this.getAccountTotals(account);
                 balanceCard.innerHTML = `
-                    <span class="account-balance-label">Total du compte commun</span>
+                    <span class="account-balance-label">Total \u2014 ${this.escapeHtml(account)}</span>
                     <span class="account-balance-value ${total < 0 ? 'negative' : ''}">${this.formatMoney(total)}</span>
                     <span class="account-balance-meta">
-                        D\u00e9part (manuel) : ${this.formatMoney(this.accountBaseBalance)}
+                        D\u00e9part (manuel) : ${this.formatMoney(this.accountBaseBalances[account] || 0)}
                         \u00b7 \u00c9pargnes enregistr\u00e9es : +${this.formatMoney(epargnes)}
                         \u00b7 D\u00e9penses enregistr\u00e9es : -${this.formatMoney(depenses)}
                     </span>
@@ -2769,37 +2838,52 @@ class PlannificateurMaison {
         const container = document.getElementById('accountEntriesList');
         if (!container) return;
 
-        if (this.accountEntries.length === 0) {
+        const accountEntries = this.accountEntries
+            .map((entry, index) => ({ entry, index }))
+            .filter(({ entry }) => entry.account === account || entry.toAccount === account)
+            .sort((a, b) => (b.entry.date || '').localeCompare(a.entry.date || ''));
+
+        if (accountEntries.length === 0) {
             container.innerHTML = `
                 <div class="empty-state">
                     <i class="fas fa-wallet"></i>
-                    <p>Aucune op\u00e9ration enregistr\u00e9e pour l'instant</p>
+                    <p>Aucune op\u00e9ration enregistr\u00e9e sur ${this.escapeHtml(account)} pour l'instant</p>
                 </div>
             `;
             return;
         }
 
-        const sorted = this.accountEntries
-            .map((entry, index) => ({ entry, index }))
-            .sort((a, b) => (b.entry.date || '').localeCompare(a.entry.date || ''));
-
-        container.innerHTML = sorted.map(({ entry, index }) => {
-            const isEpargne = entry.type === 'epargne';
-            const typeClass = isEpargne ? 'epargne' : 'depense';
-            const typeLabel = isEpargne ? '\u00c9pargne' : 'D\u00e9pense';
-            const icon = this.accountCategoryIcons[entry.category] || 'fa-tag';
+        container.innerHTML = accountEntries.map(({ entry, index }) => {
+            let typeClass, typeLabel, amountSign, extraInfo = '';
+            if (entry.type === 'virement') {
+                const outgoing = entry.account === account;
+                typeClass = 'virement';
+                typeLabel = outgoing ? 'Virement' : 'Virement re\u00e7u';
+                amountSign = outgoing ? '-' : '+';
+                extraInfo = outgoing
+                    ? `vers ${this.escapeHtml(entry.toAccount || '')}`
+                    : `depuis ${this.escapeHtml(entry.account || '')}`;
+            } else {
+                const isEpargne = entry.type === 'epargne';
+                typeClass = isEpargne ? 'epargne' : 'depense';
+                typeLabel = isEpargne ? '\u00c9pargne' : 'D\u00e9pense';
+                amountSign = isEpargne ? '+' : '-';
+            }
+            const icon = this.accountCategoryIcons[entry.category]
+                || (entry.type === 'virement' ? 'fa-arrow-right-arrow-left' : 'fa-tag');
             const dateLabel = entry.date ? this.formatDate(entry.date) : 'Date inconnue';
             return `
             <div class="account-entry-card">
                 <div class="account-entry-icon"><i class="fas ${icon}"></i></div>
                 <div class="account-entry-info">
                     <span class="entry-badge ${typeClass}">${typeLabel}</span>
-                    <span class="entry-category">${this.escapeHtml(entry.category)}</span>
+                    ${entry.type !== 'virement' ? `<span class="entry-category">${this.escapeHtml(entry.category)}</span>` : ''}
                     ${entry.label ? `<span class="entry-label">${this.escapeHtml(entry.label)}</span>` : ''}
+                    ${extraInfo ? `<span class="entry-label"><i class="fas fa-arrow-right-arrow-left"></i> ${extraInfo}</span>` : ''}
                     <span class="entry-date"><i class="fas fa-calendar-day"></i> ${dateLabel}</span>
                 </div>
                 <div class="account-entry-right">
-                    <span class="entry-amount ${typeClass}">${isEpargne ? '+' : '-'}${this.formatMoney(entry.amount)}</span>
+                    <span class="entry-amount ${typeClass}">${amountSign}${this.formatMoney(entry.amount)}</span>
                     <div class="card-actions">
                         <button class="btn-edit" onclick="app.editAccountEntry(${index})">
                             <i class="fas fa-edit"></i>
@@ -2815,7 +2899,7 @@ class PlannificateurMaison {
 
     cancelAccountBalanceEdit() {
         this.accountBalanceEditMode = false;
-        this.renderAccountCommun();
+        this.renderAccountDetails();
     }
 
     saveAccountBalance() {
@@ -2828,27 +2912,69 @@ class PlannificateurMaison {
             return;
         }
 
-        this.accountBaseBalance = value - this.getAccountNetFromEntries();
+        this.accountBaseBalances[this.currentAccount] = value - this.getAccountNetFromEntries(this.currentAccount);
         this.accountBalanceEditMode = false;
         this.saveData();
-        this.renderAccountCommun();
+        this.renderAccountDetails();
     }
 
-    openAccountEntryForm(entry = null, index = null) {
-        const overlay = document.getElementById('accountEntryFormOverlay');
+    populateAccountSelects() {
+        const accountSelect = document.getElementById('accountEntryAccount');
+        if (accountSelect && accountSelect.options.length === 0) {
+            accountSelect.innerHTML = this.accounts.map(name =>
+                `<option value="${this.escapeHtml(name)}">${this.escapeHtml(name)}</option>`
+            ).join('');
+        }
         const categorySelect = document.getElementById('accountEntryCategory');
         if (categorySelect && categorySelect.options.length === 0) {
             categorySelect.innerHTML = this.accountCategories.map(category =>
                 `<option value="${category}">${category}</option>`
             ).join('');
         }
+    }
+
+    updateAccountEntryToAccountOptions() {
+        const accountSelect = document.getElementById('accountEntryAccount');
+        const toSelect = document.getElementById('accountEntryToAccount');
+        if (!accountSelect || !toSelect) return;
+
+        const source = accountSelect.value;
+        const previous = toSelect.value;
+        toSelect.innerHTML = this.accounts
+            .filter(name => name !== source)
+            .map(name => `<option value="${this.escapeHtml(name)}">${this.escapeHtml(name)}</option>`)
+            .join('');
+        if (previous && previous !== source && this.accounts.includes(previous)) {
+            toSelect.value = previous;
+        }
+    }
+
+    updateAccountEntryFormVisibility() {
+        const typeSelect = document.getElementById('accountEntryType');
+        if (!typeSelect) return;
+        const isVirement = typeSelect.value === 'virement';
+        const categoryGroup = document.getElementById('accountEntryCategoryGroup');
+        const toAccountGroup = document.getElementById('accountEntryToAccountGroup');
+        if (categoryGroup) categoryGroup.style.display = isVirement ? 'none' : '';
+        if (toAccountGroup) toAccountGroup.style.display = isVirement ? '' : 'none';
+    }
+
+    openAccountEntryForm(entry = null, index = null) {
+        const overlay = document.getElementById('accountEntryFormOverlay');
+        this.populateAccountSelects();
 
         if (entry) {
             this.currentEditIndex = index;
             this.currentEditType = 'accountEntry';
             document.getElementById('accountEntryFormTitle').textContent = 'Modifier l\u2019op\u00e9ration';
+            document.getElementById('accountEntryAccount').value = entry.account || this.accounts[0];
             document.getElementById('accountEntryType').value = entry.type || 'depense';
-            document.getElementById('accountEntryCategory').value = entry.category || this.accountCategories[0];
+            this.updateAccountEntryToAccountOptions();
+            if (entry.toAccount) {
+                document.getElementById('accountEntryToAccount').value = entry.toAccount;
+            }
+            document.getElementById('accountEntryCategory').value =
+                entry.category && entry.category !== 'Virements' ? entry.category : this.accountCategories[0];
             document.getElementById('accountEntryLabel').value = entry.label || '';
             document.getElementById('accountEntryAmount').value = entry.amount ?? '';
             document.getElementById('accountEntryDate').value = entry.date || '';
@@ -2856,24 +2982,41 @@ class PlannificateurMaison {
             this.currentEditIndex = null;
             this.currentEditType = null;
             document.getElementById('accountEntryFormTitle').textContent = 'Ajouter une op\u00e9ration';
+            document.getElementById('accountEntryAccount').value = this.currentAccount;
             document.getElementById('accountEntryType').value = 'depense';
+            this.updateAccountEntryToAccountOptions();
             document.getElementById('accountEntryCategory').value = this.accountCategories[0];
             document.getElementById('accountEntryLabel').value = '';
             document.getElementById('accountEntryAmount').value = '';
             document.getElementById('accountEntryDate').value = new Date().toISOString().slice(0, 10);
         }
 
+        this.updateAccountEntryFormVisibility();
         overlay.classList.add('active');
     }
 
     saveAccountEntry() {
+        const account = document.getElementById('accountEntryAccount').value;
         const type = document.getElementById('accountEntryType').value;
-        const category = document.getElementById('accountEntryCategory').value;
+        const toAccount = type === 'virement'
+            ? document.getElementById('accountEntryToAccount').value
+            : null;
+        const category = type === 'virement'
+            ? 'Virements'
+            : document.getElementById('accountEntryCategory').value;
         const label = document.getElementById('accountEntryLabel').value.trim();
         const amount = document.getElementById('accountEntryAmount').value;
         const date = document.getElementById('accountEntryDate').value;
 
-        if (!category) {
+        if (!account) {
+            alert('Veuillez s\u00e9lectionner un compte');
+            return;
+        }
+        if (type === 'virement' && (!toAccount || toAccount === account)) {
+            alert('Veuillez s\u00e9lectionner un compte de destination diff\u00e9rent du compte d\u2019origine');
+            return;
+        }
+        if (type !== 'virement' && !category) {
             alert('Veuillez s\u00e9lectionner une cat\u00e9gorie');
             return;
         }
@@ -2886,7 +3029,7 @@ class PlannificateurMaison {
             return;
         }
 
-        const entry = { type, category, label, amount: Number(amount), date };
+        const entry = { type, account, toAccount, category, label, amount: Number(amount), date };
 
         if (this.currentEditIndex !== null && this.currentEditType === 'accountEntry') {
             this.accountEntries[this.currentEditIndex] = entry;
@@ -2896,7 +3039,7 @@ class PlannificateurMaison {
 
         this.saveData();
         this.closeAllForms();
-        this.renderAccountCommun();
+        this.renderAccountDetails();
         this.renderAccountsRecap();
     }
 
@@ -2908,7 +3051,7 @@ class PlannificateurMaison {
         if (confirm('\u00cates-vous s\u00fbr de vouloir supprimer cette op\u00e9ration ?')) {
             this.accountEntries.splice(index, 1);
             this.saveData();
-            this.renderAccountCommun();
+            this.renderAccountDetails();
             this.renderAccountsRecap();
         }
     }
@@ -2931,9 +3074,10 @@ class PlannificateurMaison {
     }
 
     renderAccountsRecap() {
-        const select = document.getElementById('accountRecapMonth');
+        const monthSelect = document.getElementById('accountRecapMonth');
+        const accountSelect = document.getElementById('accountRecapAccount');
         const container = document.getElementById('accountRecapContent');
-        if (!select || !container) return;
+        if (!monthSelect || !container) return;
 
         const months = this.getAccountMonths();
         if (!months.includes(this.currentRecapMonth)) {
@@ -2943,41 +3087,77 @@ class PlannificateurMaison {
         const optionsHtml = months.map(month =>
             `<option value="${month}">${this.getMonthLabel(month)}</option>`
         ).join('');
-        if (select.innerHTML !== optionsHtml) {
-            select.innerHTML = optionsHtml;
+        if (monthSelect.innerHTML !== optionsHtml) {
+            monthSelect.innerHTML = optionsHtml;
         }
-        select.value = this.currentRecapMonth;
+        monthSelect.value = this.currentRecapMonth;
 
-        const monthEntries = this.accountEntries.filter(entry =>
+        if (accountSelect && accountSelect.options.length === 0) {
+            accountSelect.innerHTML = `<option value="all">Tous les comptes</option>` +
+                this.accounts.map(name =>
+                    `<option value="${this.escapeHtml(name)}">${this.escapeHtml(name)}</option>`
+                ).join('');
+        }
+        if (accountSelect) {
+            accountSelect.value = this.currentRecapAccount;
+        }
+
+        const filterAccount = this.currentRecapAccount;
+        let monthEntries = this.accountEntries.filter(entry =>
             (entry.date || '').slice(0, 7) === this.currentRecapMonth
         );
+        if (filterAccount !== 'all') {
+            monthEntries = monthEntries.filter(entry =>
+                entry.account === filterAccount || entry.toAccount === filterAccount
+            );
+        }
+
+        const scopeLabel = filterAccount === 'all'
+            ? this.getMonthLabel(this.currentRecapMonth)
+            : `${this.getMonthLabel(this.currentRecapMonth)} \u2014 ${filterAccount}`;
 
         if (monthEntries.length === 0) {
             container.innerHTML = `
                 <div class="empty-state">
                     <i class="fas fa-chart-pie"></i>
-                    <p>Aucune op\u00e9ration enregistr\u00e9e pour ${this.getMonthLabel(this.currentRecapMonth)}</p>
+                    <p>Aucune op\u00e9ration enregistr\u00e9e pour ${this.escapeHtml(scopeLabel)}</p>
                 </div>
             `;
             return;
         }
 
+        const includeVirements = filterAccount !== 'all';
         const depenses = monthEntries
-            .filter(entry => entry.type === 'depense')
+            .filter(entry => entry.type === 'depense'
+                || (includeVirements && entry.type === 'virement' && entry.account === filterAccount))
             .reduce((sum, entry) => sum + entry.amount, 0);
         const epargnes = monthEntries
-            .filter(entry => entry.type === 'epargne')
+            .filter(entry => entry.type === 'epargne'
+                || (includeVirements && entry.type === 'virement' && entry.toAccount === filterAccount))
             .reduce((sum, entry) => sum + entry.amount, 0);
 
         const perCategory = {};
-        monthEntries.forEach(entry => {
-            if (!perCategory[entry.category]) {
-                perCategory[entry.category] = { depense: 0, epargne: 0 };
+        const addCategoryAmount = (category, direction, amount) => {
+            if (!perCategory[category]) {
+                perCategory[category] = { depense: 0, epargne: 0 };
             }
-            perCategory[entry.category][entry.type] += entry.amount;
+            perCategory[category][direction] += amount;
+        };
+        monthEntries.forEach(entry => {
+            if (entry.type === 'virement') {
+                if (!includeVirements) return;
+                if (entry.toAccount === filterAccount) {
+                    addCategoryAmount('Virements', 'epargne', entry.amount);
+                } else if (entry.account === filterAccount) {
+                    addCategoryAmount('Virements', 'depense', entry.amount);
+                }
+                return;
+            }
+            addCategoryAmount(entry.category, entry.type, entry.amount);
         });
 
-        const categoryRows = this.accountCategories
+        const categoriesOrder = [...this.accountCategories, 'Virements'];
+        const categoryRows = categoriesOrder
             .filter(category => perCategory[category])
             .map(category => {
                 const { depense, epargne } = perCategory[category];
@@ -4653,7 +4833,8 @@ class PlannificateurMaison {
         localStorage.setItem('leisures', JSON.stringify(this.leisures));
         localStorage.setItem('familySettings', JSON.stringify(this.familySettings));
         localStorage.setItem('accountEntries', JSON.stringify(this.accountEntries));
-        localStorage.setItem('accountBaseBalance', JSON.stringify(this.accountBaseBalance));
+        localStorage.setItem('accountBaseBalances', JSON.stringify(this.accountBaseBalances));
+        localStorage.removeItem('accountBaseBalance');
     }
     
     renderAllAdminData() {

@@ -4,6 +4,12 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (33)
+- Le menu Comptes passe au multi-comptes : un onglet par compte (Compte commun, Compte Baptiste, Compte Lucie, LDD Baptiste, LDD Lucie, Livret A Baptiste, Livret A Lucie, Livret A Sacha, Assurance Vie Baptiste, Assurance Vie Lucie), chacun avec son total modifiable manuellement et ses opérations
+- Nouveau type d'opération « Virement vers un autre compte » : le montant est déduit du compte d'origine et ajouté au compte de destination (ex : dépense -200 du compte commun vers Compte Lucie) ; le virement apparaît des deux côtés (sortant / reçu)
+- Le récapitulatif mensuel peut être filtré par compte (ou « Tous les comptes ») ; les virements apparaissent comme catégorie « Virements » quand un compte précis est sélectionné et sont exclus des totaux globaux
+- Les anciennes données du compte commun (solde et opérations) sont automatiquement conservées et rattachées au Compte commun
+
 06/12 (32)
 - Nouveau menu « Comptes » avec un onglet Compte commun : le total du compte est affiché en haut, modifiable manuellement via « Modifier le total »
 - Ajout d'opérations Dépense / Épargne avec catégorie (Alimentation, Santé/médecine, Habitation, Transports, Dépenses personnelles, Banque, Voyage, Dettes, Epargnes, Dons), libellé, montant et date

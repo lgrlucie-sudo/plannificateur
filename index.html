@@ -119,7 +119,7 @@
                             <i class="fas fa-wallet"></i>
                         </div>
                         <h3>Gestion des comptes</h3>
-                        <p>Suivez le compte commun : dépenses, épargnes et récapitulatif par mois.</p>
+                        <p>Suivez vos comptes : dépenses, épargnes, virements et récapitulatif par mois.</p>
                         <button class="btn-primary">Gérer les comptes</button>
                     </div>
                     
@@ -426,24 +426,15 @@
             <section id="comptes" class="section">
                 <div class="section-header">
                     <h2>Gestion des comptes</h2>
-                    <p class="subtitle">Compte commun : dépenses et épargnes, avec récapitulatif par mois</p>
+                    <p class="subtitle">Comptes de la famille : dépenses, épargnes, virements et récapitulatif par mois</p>
                 </div>
 
-                <!-- Comptes Tabs -->
-                <div class="accounts-tabs">
-                    <button class="accounts-tab-btn active" data-tab="accountCommun">
-                        <i class="fas fa-wallet"></i>
-                        <span>Compte commun</span>
-                    </button>
-                    <button class="accounts-tab-btn" data-tab="accountRecap">
-                        <i class="fas fa-chart-pie"></i>
-                        <span>Récapitulatif mensuel</span>
-                    </button>
-                </div>
+                <!-- Comptes Tabs (générées dynamiquement) -->
+                <div class="accounts-tabs" id="accountsTabs"></div>
 
                 <div class="accounts-tab-content">
-                    <!-- Compte commun Tab -->
-                    <div id="accountCommun" class="accounts-tab-pane active">
+                    <!-- Détail d'un compte -->
+                    <div id="accountDetails" class="accounts-tab-pane active">
                         <div class="accounts-actions">
                             <button class="btn-secondary" id="editAccountBalanceBtn">
                                 <i class="fas fa-pen"></i> Modifier le total
@@ -459,6 +450,10 @@
                     <!-- Récapitulatif Tab -->
                     <div id="accountRecap" class="accounts-tab-pane">
                         <div class="accounts-actions">
+                            <div class="recap-month-select">
+                                <label for="accountRecapAccount">Compte :</label>
+                                <select id="accountRecapAccount"></select>
+                            </div>
                             <div class="recap-month-select">
                                 <label for="accountRecapMonth">Mois :</label>
                                 <select id="accountRecapMonth"></select>
@@ -1189,13 +1184,22 @@
             </div>
             <div class="form-body">
                 <div class="form-group">
+                    <label for="accountEntryAccount">Compte *</label>
+                    <select id="accountEntryAccount"></select>
+                </div>
+                <div class="form-group">
                     <label for="accountEntryType">Type d'opération *</label>
                     <select id="accountEntryType">
                         <option value="depense">Dépense</option>
                         <option value="epargne">Épargne</option>
+                        <option value="virement">Virement vers un autre compte</option>
                     </select>
                 </div>
-                <div class="form-group">
+                <div class="form-group" id="accountEntryToAccountGroup" style="display:none;">
+                    <label for="accountEntryToAccount">Compte de destination *</label>
+                    <select id="accountEntryToAccount"></select>
+                </div>
+                <div class="form-group" id="accountEntryCategoryGroup">
                     <label for="accountEntryCategory">Catégorie *</label>
                     <select id="accountEntryCategory"></select>
                 </div>

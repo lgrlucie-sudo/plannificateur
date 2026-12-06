@@ -3332,3 +3332,21 @@ input:read-only {
     background: #E8F5E9;
     color: #2E7D32;
 }
+
+.entry-badge.virement {
+    background: #E3F2FD;
+    color: #1565C0;
+}
+
+.entry-amount.virement {
+    color: #1565C0;
+}
+
+.accounts-tabs {
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+
+.accounts-tab-btn {
+    white-space: nowrap;
+}
