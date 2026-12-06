@@ -47,6 +47,27 @@ class PlannificateurMaison {
         this.importedShopping = (storedImportedShopping && Array.isArray(storedImportedShopping.groups))
             ? storedImportedShopping
             : null;
+
+        // Comptes : compte commun
+        this.accountCategories = ['Alimentation', 'Sant\u00e9/m\u00e9decine', 'Habitation', 'Transports', 'D\u00e9penses personnelles', 'Banque', 'Voyage', 'Dettes', 'Epargnes', 'Dons'];
+        this.accountCategoryIcons = {
+            'Alimentation': 'fa-cart-shopping',
+            'Sant\u00e9/m\u00e9decine': 'fa-briefcase-medical',
+            'Habitation': 'fa-house',
+            'Transports': 'fa-car',
+            'D\u00e9penses personnelles': 'fa-bag-shopping',
+            'Banque': 'fa-building-columns',
+            'Voyage': 'fa-plane',
+            'Dettes': 'fa-hand-holding-dollar',
+            'Epargnes': 'fa-piggy-bank',
+            'Dons': 'fa-hand-holding-heart'
+        };
+        this.accountEntries = this.loadStoredData('accountEntries', []);
+        this.accountBaseBalance = Number(this.loadStoredData('accountBaseBalance', 0)) || 0;
+        this.currentAccountsTab = 'accountCommun';
+        this.accountBalanceEditMode = false;
+        const nowForAccounts = new Date();
+        this.currentRecapMonth = `${nowForAccounts.getFullYear()}-${String(nowForAccounts.getMonth() + 1).padStart(2, '0')}`;
         
         // Food stock constants
         this.foodTypes = ['Fruits', 'L\u00e9gumes', 'F\u00e9culents', 'L\u00e9gumes secs', 'Produits laitiers', 'Viandes', 'Poissons', 'Mati\u00e8res grasses', '\u00c9piceries sucr\u00e9es', '\u00c9piceries sal\u00e9es', 'Soda', 'Alcool', 'Restes'];
@@ -263,6 +284,24 @@ class PlannificateurMaison {
             this.exportStockToCsv();
         });
         
+        // Comptes section
+        document.querySelectorAll('.accounts-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                this.switchAccountsTab(btn.dataset.tab);
+            });
+        });
+        document.getElementById('addAccountEntryBtn')?.addEventListener('click', () => {
+            this.openAccountEntryForm();
+        });
+        document.getElementById('editAccountBalanceBtn')?.addEventListener('click', () => {
+            this.accountBalanceEditMode = true;
+            this.renderAccountCommun();
+        });
+        document.getElementById('accountRecapMonth')?.addEventListener('change', (e) => {
+            this.currentRecapMonth = e.target.value;
+            this.renderAccountsRecap();
+        });
+
         // Menus section
         document.querySelectorAll('.menu-tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -399,6 +438,11 @@ class PlannificateurMaison {
         // If switching to agenda, refresh the per-person day view
         if (section === 'schedule') {
             this.renderAgenda();
+        }
+
+        // If switching to comptes, refresh the active tab
+        if (section === 'comptes') {
+            this.switchAccountsTab(this.currentAccountsTab);
         }
     }
     
@@ -2645,6 +2689,359 @@ class PlannificateurMaison {
         `;
     }
 
+    // ===== Comptes : compte commun =====
+    getAccountNetFromEntries() {
+        return this.accountEntries.reduce((sum, entry) => {
+            return entry.type === 'epargne' ? sum + entry.amount : sum - entry.amount;
+        }, 0);
+    }
+
+    getAccountTotals() {
+        const depenses = this.accountEntries
+            .filter(entry => entry.type === 'depense')
+            .reduce((sum, entry) => sum + entry.amount, 0);
+        const epargnes = this.accountEntries
+            .filter(entry => entry.type === 'epargne')
+            .reduce((sum, entry) => sum + entry.amount, 0);
+        return { depenses, epargnes };
+    }
+
+    getAccountTotal() {
+        return this.accountBaseBalance + this.getAccountNetFromEntries();
+    }
+
+    formatMoney(value) {
+        return Number(value).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+    }
+
+    switchAccountsTab(tab) {
+        this.currentAccountsTab = tab;
+
+        document.querySelectorAll('.accounts-tab-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.tab === tab);
+        });
+
+        document.querySelectorAll('.accounts-tab-pane').forEach(pane => {
+            pane.classList.toggle('active', pane.id === tab);
+        });
+
+        this.renderAccountCommun();
+        this.renderAccountsRecap();
+    }
+
+    renderAccountCommun() {
+        const balanceCard = document.getElementById('accountBalanceCard');
+        if (balanceCard) {
+            if (this.accountBalanceEditMode) {
+                balanceCard.innerHTML = `
+                    <div class="account-balance-edit">
+                        <label for="accountBalanceInput">Total du compte commun</label>
+                        <input type="number" id="accountBalanceInput" step="0.01" value="${this.getAccountTotal().toFixed(2)}">
+                        <div class="account-balance-edit-actions">
+                            <button class="btn-secondary" onclick="app.cancelAccountBalanceEdit()">Annuler</button>
+                            <button class="btn-primary" onclick="app.saveAccountBalance()">Valider</button>
+                        </div>
+                    </div>
+                `;
+                const input = document.getElementById('accountBalanceInput');
+                input?.focus();
+                input?.select();
+                input?.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        this.saveAccountBalance();
+                    }
+                });
+            } else {
+                const total = this.getAccountTotal();
+                const { depenses, epargnes } = this.getAccountTotals();
+                balanceCard.innerHTML = `
+                    <span class="account-balance-label">Total du compte commun</span>
+                    <span class="account-balance-value ${total < 0 ? 'negative' : ''}">${this.formatMoney(total)}</span>
+                    <span class="account-balance-meta">
+                        D\u00e9part (manuel) : ${this.formatMoney(this.accountBaseBalance)}
+                        \u00b7 \u00c9pargnes enregistr\u00e9es : +${this.formatMoney(epargnes)}
+                        \u00b7 D\u00e9penses enregistr\u00e9es : -${this.formatMoney(depenses)}
+                    </span>
+                `;
+            }
+        }
+
+        const container = document.getElementById('accountEntriesList');
+        if (!container) return;
+
+        if (this.accountEntries.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-wallet"></i>
+                    <p>Aucune op\u00e9ration enregistr\u00e9e pour l'instant</p>
+                </div>
+            `;
+            return;
+        }
+
+        const sorted = this.accountEntries
+            .map((entry, index) => ({ entry, index }))
+            .sort((a, b) => (b.entry.date || '').localeCompare(a.entry.date || ''));
+
+        container.innerHTML = sorted.map(({ entry, index }) => {
+            const isEpargne = entry.type === 'epargne';
+            const typeClass = isEpargne ? 'epargne' : 'depense';
+            const typeLabel = isEpargne ? '\u00c9pargne' : 'D\u00e9pense';
+            const icon = this.accountCategoryIcons[entry.category] || 'fa-tag';
+            const dateLabel = entry.date ? this.formatDate(entry.date) : 'Date inconnue';
+            return `
+            <div class="account-entry-card">
+                <div class="account-entry-icon"><i class="fas ${icon}"></i></div>
+                <div class="account-entry-info">
+                    <span class="entry-badge ${typeClass}">${typeLabel}</span>
+                    <span class="entry-category">${this.escapeHtml(entry.category)}</span>
+                    ${entry.label ? `<span class="entry-label">${this.escapeHtml(entry.label)}</span>` : ''}
+                    <span class="entry-date"><i class="fas fa-calendar-day"></i> ${dateLabel}</span>
+                </div>
+                <div class="account-entry-right">
+                    <span class="entry-amount ${typeClass}">${isEpargne ? '+' : '-'}${this.formatMoney(entry.amount)}</span>
+                    <div class="card-actions">
+                        <button class="btn-edit" onclick="app.editAccountEntry(${index})">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn-delete" onclick="app.deleteAccountEntry(${index})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `}).join('');
+    }
+
+    cancelAccountBalanceEdit() {
+        this.accountBalanceEditMode = false;
+        this.renderAccountCommun();
+    }
+
+    saveAccountBalance() {
+        const input = document.getElementById('accountBalanceInput');
+        if (!input) return;
+
+        const value = Number(input.value);
+        if (isNaN(value)) {
+            alert('Veuillez entrer un total valide');
+            return;
+        }
+
+        this.accountBaseBalance = value - this.getAccountNetFromEntries();
+        this.accountBalanceEditMode = false;
+        this.saveData();
+        this.renderAccountCommun();
+    }
+
+    openAccountEntryForm(entry = null, index = null) {
+        const overlay = document.getElementById('accountEntryFormOverlay');
+        const categorySelect = document.getElementById('accountEntryCategory');
+        if (categorySelect && categorySelect.options.length === 0) {
+            categorySelect.innerHTML = this.accountCategories.map(category =>
+                `<option value="${category}">${category}</option>`
+            ).join('');
+        }
+
+        if (entry) {
+            this.currentEditIndex = index;
+            this.currentEditType = 'accountEntry';
+            document.getElementById('accountEntryFormTitle').textContent = 'Modifier l\u2019op\u00e9ration';
+            document.getElementById('accountEntryType').value = entry.type || 'depense';
+            document.getElementById('accountEntryCategory').value = entry.category || this.accountCategories[0];
+            document.getElementById('accountEntryLabel').value = entry.label || '';
+            document.getElementById('accountEntryAmount').value = entry.amount ?? '';
+            document.getElementById('accountEntryDate').value = entry.date || '';
+        } else {
+            this.currentEditIndex = null;
+            this.currentEditType = null;
+            document.getElementById('accountEntryFormTitle').textContent = 'Ajouter une op\u00e9ration';
+            document.getElementById('accountEntryType').value = 'depense';
+            document.getElementById('accountEntryCategory').value = this.accountCategories[0];
+            document.getElementById('accountEntryLabel').value = '';
+            document.getElementById('accountEntryAmount').value = '';
+            document.getElementById('accountEntryDate').value = new Date().toISOString().slice(0, 10);
+        }
+
+        overlay.classList.add('active');
+    }
+
+    saveAccountEntry() {
+        const type = document.getElementById('accountEntryType').value;
+        const category = document.getElementById('accountEntryCategory').value;
+        const label = document.getElementById('accountEntryLabel').value.trim();
+        const amount = document.getElementById('accountEntryAmount').value;
+        const date = document.getElementById('accountEntryDate').value;
+
+        if (!category) {
+            alert('Veuillez s\u00e9lectionner une cat\u00e9gorie');
+            return;
+        }
+        if (amount === '' || Number(amount) < 0) {
+            alert('Veuillez entrer un montant valide');
+            return;
+        }
+        if (!date) {
+            alert('Veuillez s\u00e9lectionner une date');
+            return;
+        }
+
+        const entry = { type, category, label, amount: Number(amount), date };
+
+        if (this.currentEditIndex !== null && this.currentEditType === 'accountEntry') {
+            this.accountEntries[this.currentEditIndex] = entry;
+        } else {
+            this.accountEntries.push(entry);
+        }
+
+        this.saveData();
+        this.closeAllForms();
+        this.renderAccountCommun();
+        this.renderAccountsRecap();
+    }
+
+    editAccountEntry(index) {
+        this.openAccountEntryForm(this.accountEntries[index], index);
+    }
+
+    deleteAccountEntry(index) {
+        if (confirm('\u00cates-vous s\u00fbr de vouloir supprimer cette op\u00e9ration ?')) {
+            this.accountEntries.splice(index, 1);
+            this.saveData();
+            this.renderAccountCommun();
+            this.renderAccountsRecap();
+        }
+    }
+
+    getAccountMonths() {
+        const months = new Set(
+            this.accountEntries
+                .map(entry => (entry.date || '').slice(0, 7))
+                .filter(month => /^\d{4}-\d{2}$/.test(month))
+        );
+        const now = new Date();
+        months.add(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
+        return [...months].sort().reverse();
+    }
+
+    getMonthLabel(month) {
+        const [year, monthNumber] = month.split('-').map(Number);
+        const label = new Date(year, monthNumber - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+        return label.charAt(0).toUpperCase() + label.slice(1);
+    }
+
+    renderAccountsRecap() {
+        const select = document.getElementById('accountRecapMonth');
+        const container = document.getElementById('accountRecapContent');
+        if (!select || !container) return;
+
+        const months = this.getAccountMonths();
+        if (!months.includes(this.currentRecapMonth)) {
+            this.currentRecapMonth = months[0];
+        }
+
+        const optionsHtml = months.map(month =>
+            `<option value="${month}">${this.getMonthLabel(month)}</option>`
+        ).join('');
+        if (select.innerHTML !== optionsHtml) {
+            select.innerHTML = optionsHtml;
+        }
+        select.value = this.currentRecapMonth;
+
+        const monthEntries = this.accountEntries.filter(entry =>
+            (entry.date || '').slice(0, 7) === this.currentRecapMonth
+        );
+
+        if (monthEntries.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-chart-pie"></i>
+                    <p>Aucune op\u00e9ration enregistr\u00e9e pour ${this.getMonthLabel(this.currentRecapMonth)}</p>
+                </div>
+            `;
+            return;
+        }
+
+        const depenses = monthEntries
+            .filter(entry => entry.type === 'depense')
+            .reduce((sum, entry) => sum + entry.amount, 0);
+        const epargnes = monthEntries
+            .filter(entry => entry.type === 'epargne')
+            .reduce((sum, entry) => sum + entry.amount, 0);
+
+        const perCategory = {};
+        monthEntries.forEach(entry => {
+            if (!perCategory[entry.category]) {
+                perCategory[entry.category] = { depense: 0, epargne: 0 };
+            }
+            perCategory[entry.category][entry.type] += entry.amount;
+        });
+
+        const categoryRows = this.accountCategories
+            .filter(category => perCategory[category])
+            .map(category => {
+                const { depense, epargne } = perCategory[category];
+                const icon = this.accountCategoryIcons[category] || 'fa-tag';
+                return `
+                    <tr>
+                        <td><i class="fas ${icon}"></i> ${this.escapeHtml(category)}</td>
+                        <td class="amount depense">${depense > 0 ? this.formatMoney(depense) : '\u2014'}</td>
+                        <td class="amount epargne">${epargne > 0 ? this.formatMoney(epargne) : '\u2014'}</td>
+                        <td class="amount">${this.formatMoney(epargne - depense)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+        container.innerHTML = `
+            <div class="recap-summary">
+                <div class="recap-card depense">
+                    <i class="fas fa-arrow-down"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(depenses)}</span>
+                        <span class="recap-label">D\u00e9penses du mois</span>
+                    </div>
+                </div>
+                <div class="recap-card epargne">
+                    <i class="fas fa-arrow-up"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(epargnes)}</span>
+                        <span class="recap-label">\u00c9pargnes du mois</span>
+                    </div>
+                </div>
+                <div class="recap-card net">
+                    <i class="fas fa-scale-balanced"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(epargnes - depenses)}</span>
+                        <span class="recap-label">Variation nette</span>
+                    </div>
+                </div>
+            </div>
+            <div class="recap-table-wrap">
+                <table class="recap-table">
+                    <thead>
+                        <tr>
+                            <th>Cat\u00e9gorie</th>
+                            <th>D\u00e9penses</th>
+                            <th>\u00c9pargnes</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${categoryRows}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>Total</td>
+                            <td class="amount depense">${this.formatMoney(depenses)}</td>
+                            <td class="amount epargne">${this.formatMoney(epargnes)}</td>
+                            <td class="amount">${this.formatMoney(epargnes - depenses)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        `;
+    }
+
     // ===== Food Stock Management =====
     openFoodForm(food = null, index = null, defaultStorage = '') {
         const overlay = document.getElementById('foodFormOverlay');
@@ -4255,6 +4652,8 @@ class PlannificateurMaison {
         localStorage.setItem('rituals', JSON.stringify(this.rituals));
         localStorage.setItem('leisures', JSON.stringify(this.leisures));
         localStorage.setItem('familySettings', JSON.stringify(this.familySettings));
+        localStorage.setItem('accountEntries', JSON.stringify(this.accountEntries));
+        localStorage.setItem('accountBaseBalance', JSON.stringify(this.accountBaseBalance));
     }
     
     renderAllAdminData() {
