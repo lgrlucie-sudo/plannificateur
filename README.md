@@ -4,6 +4,9 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (34)
+- Nouvelles catégories d'opérations « Salaire » et « Loyer » dans le formulaire des comptes (en tête de liste)
+
 06/12 (33)
 - Le menu Comptes passe au multi-comptes : un onglet par compte (Compte commun, Compte Baptiste, Compte Lucie, LDD Baptiste, LDD Lucie, Livret A Baptiste, Livret A Lucie, Livret A Sacha, Assurance Vie Baptiste, Assurance Vie Lucie), chacun avec son total modifiable manuellement et ses opérations
 - Nouveau type d'opération « Virement vers un autre compte » : le montant est déduit du compte d'origine et ajouté au compte de destination (ex : dépense -200 du compte commun vers Compte Lucie) ; le virement apparaît des deux côtés (sortant / reçu)
