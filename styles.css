@@ -2750,18 +2750,18 @@ input:read-only {
 }
 
 .agenda-block-ecole {
-    border-left-color: #27ae60;
-    background: rgba(39, 174, 96, 0.1);
+    border-left-color: #2980b9;
+    background: rgba(41, 128, 185, 0.1);
 }
 
 .agenda-block-cantine {
-    border-left-color: #f39c12;
-    background: rgba(243, 156, 18, 0.12);
+    border-left-color: #2980b9;
+    background: rgba(41, 128, 185, 0.1);
 }
 
 .agenda-block-garderie {
-    border-left-color: #16a085;
-    background: rgba(22, 160, 133, 0.12);
+    border-left-color: #2980b9;
+    background: rgba(41, 128, 185, 0.1);
 }
 
 .agenda-block-trajet {
@@ -2777,6 +2777,11 @@ input:read-only {
 .agenda-block-loisir {
     border-left-color: #27ae60;
     background: rgba(39, 174, 96, 0.1);
+}
+
+.agenda-block-obligation {
+    border-left-color: #e74c3c;
+    background: rgba(231, 76, 60, 0.1);
 }
 
 .agenda-block-libre {
@@ -2956,6 +2961,11 @@ input:read-only {
 .leisure-ecran {
     background: rgba(243, 156, 18, 0.15);
     color: #b9770e;
+}
+
+.leisure-obligation {
+    background: rgba(231, 76, 60, 0.15);
+    color: #c0392b;
 }
 
 .bedtime-input,

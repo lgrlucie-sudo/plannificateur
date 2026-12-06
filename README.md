@@ -4,6 +4,13 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (27)
+- Nouveau choix « Type d'activité » sur les cartes Loisir de l'Admin : Loisir ou Obligation, avec un badge rouge « Obligation »
+- Couleur des blocs d'agenda : Loisirs en vert, Obligations en rouge, Rituels en violet, École/Garderie/Cantine et Travail en bleu, Tâches en orange
+
+06/12 (26)
+- Correction : les loisirs Écran aléatoires pouvaient encore apparaître les jours d'école (École/Garderie, École/Cantine/Garderie) ; la règle « pas d'écran les jours d'école » s'applique maintenant à tous les modes
+
 06/12 (25)
 - Nouvelle option « Activité sur écran ? » (oui/non) sur les cartes Loisir de l'Admin, avec un badge orange « Écran »
 - Nouveau champ « Écran/sem. (min) » par personne, à côté de l'heure de coucher : le temps d'écran hebdomadaire est réparti entre les 7 jours (ex. 70 min/semaine = 10 min/jour)
