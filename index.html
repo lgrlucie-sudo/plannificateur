@@ -971,8 +971,14 @@
             <div class="form-body">
                 <div class="form-group">
                     <label for="ritualPerson">Personne *</label>
-                    <select id="ritualPerson">
+                    <select id="ritualPerson" onchange="app.updateRitualAccompagnant()">
                         <option value="">Sélectionnez une personne</option>
+                    </select>
+                </div>
+                <div class="form-group" id="ritualAccompagnantGroup" style="display:none;">
+                    <label for="ritualAccompagnant">Accompagnant (optionnel)</label>
+                    <select id="ritualAccompagnant">
+                        <option value="">Aucun accompagnant</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -1010,8 +1016,14 @@
             <div class="form-body">
                 <div class="form-group">
                     <label for="leisurePerson">Personne *</label>
-                    <select id="leisurePerson">
+                    <select id="leisurePerson" onchange="app.updateLeisureAccompagnant()">
                         <option value="">Sélectionnez une personne</option>
+                    </select>
+                </div>
+                <div class="form-group" id="leisureAccompagnantGroup" style="display:none;">
+                    <label for="leisureAccompagnant">Accompagnant (optionnel)</label>
+                    <select id="leisureAccompagnant">
+                        <option value="">Aucun accompagnant</option>
                     </select>
                 </div>
                 <div class="form-group">

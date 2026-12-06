@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (8)
+- Rituels et loisirs d'un mineur : accompagnant optionnel (adulte) dans les formulaires Admin
+- La tâche ou l'activité accompagnée apparaît aussi dans le planning de l'accompagnant, aux mêmes horaires (trajets inclus), avec badge « Accompagné par » sur les cartes
+
 06/12 (7)
 - Heure de réveil par membre, modifiable dans Admin → Horaires & repas à côté de l'heure de coucher
 - L'Agenda démarre la journée de chaque membre à son heure de réveil (par défaut 7h00)

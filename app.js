@@ -2940,6 +2940,32 @@ class PlannificateurMaison {
         return Array.isArray(list) ? list : [];
     }
 
+    updateAccompagnantSelect(personSelectId, accompagnantSelectId, selected = '') {
+        const personSelect = document.getElementById(personSelectId);
+        const group = document.getElementById(`${accompagnantSelectId}Group`);
+        const select = document.getElementById(accompagnantSelectId);
+        if (!personSelect || !group || !select) return;
+        const person = this.members.find(m => m.name === personSelect.value);
+        if (!person || this.isAdult(person)) {
+            group.style.display = 'none';
+            select.value = '';
+            return;
+        }
+        const adults = this.members.filter(m => this.isAdult(m) && m.name !== person.name);
+        select.innerHTML = '<option value="">Aucun accompagnant</option>' +
+            adults.map(m => `<option value="${this.escapeHtml(m.name)}">${this.escapeHtml(m.name)}</option>`).join('');
+        select.value = selected || '';
+        group.style.display = '';
+    }
+
+    updateRitualAccompagnant() {
+        this.updateAccompagnantSelect('ritualPerson', 'ritualAccompagnant');
+    }
+
+    updateLeisureAccompagnant() {
+        this.updateAccompagnantSelect('leisurePerson', 'leisureAccompagnant');
+    }
+
     openRitualForm(kind = 'morning', person = null, taskIndex = null) {
         const overlay = document.getElementById('ritualFormOverlay');
         const personSelect = document.getElementById('ritualPerson');
@@ -2955,6 +2981,7 @@ class PlannificateurMaison {
             document.getElementById('ritualKind').value = kind;
             document.getElementById('ritualTaskName').value = task.name || '';
             document.getElementById('ritualTaskDuration').value = task.duration || 10;
+            this.updateAccompagnantSelect('ritualPerson', 'ritualAccompagnant', task.accompagnant || '');
         } else {
             this.editingRitual = null;
             document.getElementById('ritualFormTitle').textContent = 'Ajouter une t\u00e2che de rituel';
@@ -2962,6 +2989,7 @@ class PlannificateurMaison {
             document.getElementById('ritualKind').value = kind;
             document.getElementById('ritualTaskName').value = '';
             document.getElementById('ritualTaskDuration').value = 10;
+            this.updateAccompagnantSelect('ritualPerson', 'ritualAccompagnant', '');
         }
 
         overlay.classList.add('active');
@@ -2994,6 +3022,12 @@ class PlannificateurMaison {
         }
 
         const task = { name, duration };
+        const accompagnantSelect = document.getElementById('ritualAccompagnant');
+        const accompagnant = accompagnantSelect ? accompagnantSelect.value : '';
+        const personMember = this.members.find(m => m.name === person);
+        if (personMember && !this.isAdult(personMember) && accompagnant && accompagnant !== person) {
+            task.accompagnant = accompagnant;
+        }
         if (this.editingRitual) {
             const previous = this.editingRitual;
             if (previous.kind === kind && previous.person === person) {
@@ -3044,6 +3078,7 @@ class PlannificateurMaison {
                         <div class="ritual-task-row">
                             <span class="ritual-task-name">${this.escapeHtml(task.name)}</span>
                             <span class="ritual-task-duration">${task.duration} min</span>
+                            ${task.accompagnant ? `<span class="leisure-badge leisure-accompagnant"><i class="fas fa-user"></i> Accompagn\u00e9 par ${this.escapeHtml(task.accompagnant)}</span>` : ''}
                             <span class="card-actions">
                                 <button class="btn-edit" onclick="app.openRitualForm('${kind}', '${this.escapeHtml(member.name).replace(/'/g, "\\'")}', ${taskIndex})">
                                     <i class="fas fa-edit"></i>
@@ -3106,6 +3141,7 @@ class PlannificateurMaison {
             document.getElementById('leisureTravel').value = leisure.travel || 0;
             document.getElementById('leisureStart').value = leisure.start || '';
             document.getElementById('leisureEnd').value = leisure.end || '';
+            this.updateAccompagnantSelect('leisurePerson', 'leisureAccompagnant', leisure.accompagnant || '');
         } else {
             this.editingLeisureIndex = null;
             document.getElementById('leisureFormTitle').textContent = 'Ajouter une activit\u00e9 de loisir';
@@ -3117,6 +3153,7 @@ class PlannificateurMaison {
             document.getElementById('leisureTravel').value = 0;
             document.getElementById('leisureStart').value = '';
             document.getElementById('leisureEnd').value = '';
+            this.updateAccompagnantSelect('leisurePerson', 'leisureAccompagnant', '');
         }
 
         overlay.classList.add('active');
@@ -3154,6 +3191,12 @@ class PlannificateurMaison {
         }
 
         const leisure = { person, name, mode, duration, day, travel };
+        const accompagnantSelect = document.getElementById('leisureAccompagnant');
+        const accompagnant = accompagnantSelect ? accompagnantSelect.value : '';
+        const personMember = this.members.find(m => m.name === person);
+        if (personMember && !this.isAdult(personMember) && accompagnant && accompagnant !== person) {
+            leisure.accompagnant = accompagnant;
+        }
 
         if (this.editingLeisureIndex !== null) {
             this.leisures[this.editingLeisureIndex] = leisure;
@@ -3201,6 +3244,9 @@ class PlannificateurMaison {
                     const travelBadge = (leisure.travel || 0) > 0
                         ? `<span class="leisure-badge leisure-travel"><i class="fas fa-car"></i> Trajet ${leisure.travel} min</span>`
                         : '';
+                    const accompagnantBadge = leisure.accompagnant
+                        ? `<span class="leisure-badge leisure-accompagnant"><i class="fas fa-user"></i> Accompagn\u00e9 par ${this.escapeHtml(leisure.accompagnant)}</span>`
+                        : '';
                     const detail = leisure.mode === 'fixed'
                         ? `<span class="leisure-badge leisure-fixed"><i class="fas fa-clock"></i> Fixe \u00b7 ${this.escapeHtml(leisure.start)} - ${this.escapeHtml(leisure.end)}</span>`
                         : `<span class="leisure-badge leisure-random"><i class="fas fa-dice"></i> Al\u00e9atoire \u00b7 ${leisure.duration} min</span>`;
@@ -3210,6 +3256,7 @@ class PlannificateurMaison {
                             ${dayBadge}
                             ${detail}
                             ${travelBadge}
+                            ${accompagnantBadge}
                             <span class="card-actions">
                                 <button class="btn-edit" onclick="app.openLeisureForm(${globalIndex})">
                                     <i class="fas fa-edit"></i>
@@ -3356,7 +3403,7 @@ class PlannificateurMaison {
         return adults[0].index;
     }
 
-    buildDayBlocks(member, memberIndex, dayIndex) {
+    buildDayBlocks(member, memberIndex, dayIndex, options = {}) {
         const status = this.getDayStatusFor(member, dayIndex);
         const blocks = [];
         const bedtime = this.getBedtime(member);
@@ -3493,13 +3540,26 @@ class PlannificateurMaison {
             if (start === null || end === null || end <= start) return;
             const travel = parseInt(leisure.travel, 10) || 0;
             if (travel > 0) {
-                blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet' });
+                blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
             }
-            blocks.push({ start, end, label: `Loisir : ${leisure.name}`, type: 'loisir' });
+            blocks.push({ start, end, label: `Loisir : ${leisure.name}`, type: 'loisir', accompagnant: leisure.accompagnant || '' });
             if (travel > 0) {
-                blocks.push({ start: end, end: end + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet' });
+                blocks.push({ start: end, end: end + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
             }
         });
+
+        if (!options.skipAccompagnements) {
+            this.members.forEach((other, otherIndex) => {
+                if (otherIndex === memberIndex) return;
+                if (this.isAdult(other)) return;
+                const otherBlocks = this.buildDayBlocks(other, otherIndex, dayIndex, { skipAccompagnements: true });
+                otherBlocks.forEach(block => {
+                    if (block.accompagnant && block.accompagnant === member.name) {
+                        blocks.push({ start: block.start, end: block.end, label: `${block.label} \u2014 avec ${other.name}`, type: block.type });
+                    }
+                });
+            });
+        }
 
         let gaps = this.computeFreeGaps(blocks, bedtime, wake);
 
@@ -3525,7 +3585,7 @@ class PlannificateurMaison {
             morningTasks.forEach(task => {
                 const duration = parseInt(task.duration, 10) || 0;
                 if (duration <= 0 || cursor + duration > firstGap.end) return;
-                placed.push({ start: cursor, end: cursor + duration, label: task.name, type: 'rituel-matin' });
+                placed.push({ start: cursor, end: cursor + duration, label: task.name, type: 'rituel-matin', accompagnant: task.accompagnant || '' });
                 cursor += duration;
             });
             if (placed.length > 0) {
@@ -3550,11 +3610,11 @@ class PlannificateurMaison {
                     const slack = gap.end - gap.start - required;
                     const start = gap.start + travel + Math.floor((slack / 5) * ((offset % 100) / 100)) * 5;
                     if (travel > 0) {
-                        blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet' });
+                        blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
-                    blocks.push({ start, end: start + duration, label: `Loisir : ${leisure.name}`, type: 'loisir' });
+                    blocks.push({ start, end: start + duration, label: `Loisir : ${leisure.name}`, type: 'loisir', accompagnant: leisure.accompagnant || '' });
                     if (travel > 0) {
-                        blocks.push({ start: start + duration, end: start + duration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet' });
+                        blocks.push({ start: start + duration, end: start + duration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
                     placeInGaps(start - travel, start + duration + travel);
                     break;
@@ -3570,7 +3630,7 @@ class PlannificateurMaison {
             [...eveningTasks].reverse().forEach(task => {
                 const duration = parseInt(task.duration, 10) || 0;
                 if (duration <= 0 || cursor - duration < lastGap.start) return;
-                placed.unshift({ start: cursor - duration, end: cursor, label: task.name, type: 'rituel-soir' });
+                placed.unshift({ start: cursor - duration, end: cursor, label: task.name, type: 'rituel-soir', accompagnant: task.accompagnant || '' });
                 cursor -= duration;
             });
             if (placed.length > 0) {
