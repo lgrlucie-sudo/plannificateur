@@ -7,17 +7,49 @@ class PlannificateurMaison {
         this.currentAppointmentTab = 'upcoming';
         
         // Data storage
-        this.members = JSON.parse(localStorage.getItem('members')) || [];
-        this.stores = JSON.parse(localStorage.getItem('stores')) || [];
-        this.meals = JSON.parse(localStorage.getItem('meals')) || [];
-        this.appointments = JSON.parse(localStorage.getItem('appointments')) || [];
-        this.medicationOrders = JSON.parse(localStorage.getItem('medicationOrders')) || [];
-        this.houseTasks = JSON.parse(localStorage.getItem('houseTasks')) || [];
-        this.distribution = JSON.parse(localStorage.getItem('taskDistribution')) || null;
-        this.foods = JSON.parse(localStorage.getItem('foods')) || [];
+        this.members = this.loadStoredData('members', []);
+        this.stores = this.loadStoredData('stores', []);
+        this.meals = this.loadStoredData('meals', []);
+        this.appointments = this.loadStoredData('appointments', []);
+        this.medicationOrders = this.loadStoredData('medicationOrders', []);
+        this.houseTasks = this.loadStoredData('houseTasks', []);
+        this.distribution = this.loadStoredData('taskDistribution', null);
+        if (!this.isValidDistribution(this.distribution)) {
+            if (this.distribution !== null) {
+                localStorage.removeItem('taskDistribution');
+            }
+            this.distribution = null;
+        }
+        this.foods = this.loadStoredData('foods', []);
+        const storedMenuPlan = this.loadStoredData('menuPlan', null);
+        this.menuPlan = (storedMenuPlan && Array.isArray(storedMenuPlan.dejeuner) && Array.isArray(storedMenuPlan.diner))
+            ? storedMenuPlan
+            : { dejeuner: Array(7).fill(''), diner: Array(7).fill('') };
+        this.currentMenuTab = 'menuAgenda';
+        const storedImportedShopping = this.loadStoredData('importedShopping', null);
+        this.importedShopping = (storedImportedShopping && Array.isArray(storedImportedShopping.groups))
+            ? storedImportedShopping
+            : null;
         
         // Food stock constants
         this.foodTypes = ['Fruits', 'L\u00e9gumes', 'F\u00e9culents', 'L\u00e9gumes secs', 'Produits laitiers', 'Viandes', 'Poissons', 'Mati\u00e8res grasses', '\u00c9piceries sucr\u00e9es', '\u00c9piceries sal\u00e9es', 'Soda', 'Alcool', 'Restes'];
+        
+        // Shopping list categories for the menus section
+        this.shoppingCategories = [
+            { name: 'Fruits', icon: '\ud83c\udf4e', color: '#e74c3c', keywords: ['pomme', 'poire', 'banane', 'orange', 'mandarine', 'cl\u00e9mentine', 'citron', 'raisin', 'fraise', 'framboise', 'myrtille', 'cerise', 'p\u00eache', 'nectarine', 'abricot', 'prune', 'melon', 'past\u00e8que', 'ananas', 'mangue', 'kiwi', 'fruit', 'compote', 'avocat', 'grenade', 'litchi', 'passion', 'rhubarbe'] },
+            { name: 'L\u00e9gumes', icon: '\ud83e\udd55', color: '#27ae60', keywords: ['l\u00e9gume', 'tomate', 'carotte', 'poireau', 'oignon', '\u00e9chalote', 'ail', 'salade', 'laitue', 'endive', '\u00e9pinard', 'courgette', 'aubergine', 'poivron', 'concombre', 'cornichon', 'c\u00e9leri', 'chou', 'champignon', 'brocoli', 'haricot vert', 'petit pois', 'betterave', 'radis', 'navet', 'asperge', 'artichaut', 'fenouil', 'potiron', 'courge', 'butternut', 'persil', 'basilic', 'ciboulette', 'coriandre', 'menthe', 'herbe', 'salade verte'] },
+            { name: 'Viandes', icon: '\ud83e\udd69', color: '#c0392b', keywords: ['viande', 'poulet', 'boeuf', 'b\u0153uf', 'veau', 'porc', 'agneau', 'mouton', 'dinde', 'jambon', 'lardon', 'saucisse', 'merguez', 'steak', 'hach\u00e9', 'escalope', 'c\u00f4telette', 'chorizo', 'bacon', 'kefta', 'rago\u00fbt', 'c\u00f4te de'] },
+            { name: 'Poissons', icon: '\ud83d\udc1f', color: '#2980b9', keywords: ['poisson', 'saumon', 'thon', 'cabillaud', 'truite', 'sardine', 'maquereau', 'crevette', 'moule', 'calamar', 'surimi', 'lotte', 'dorade', 'colin', 'anchois', 'fruits de mer', 'gambas', 'tilapia', 'lieu'] },
+            { name: 'Produits laitiers', icon: '\ud83e\udd5b', color: '#f39c12', keywords: ['lait', 'beurre', 'yaourt', 'yogourt', 'fromage', 'gruy\u00e8re', 'emmental', 'mozzarella', 'ch\u00e8vre', 'cr\u00e8me', 'mascarpone', 'ricotta', 'feta', 'comt\u00e9', 'cantal', 'roquefort', 'parmesan', 'morbier', 'reblochon', 'gorgonzola', 'cr\u00e8me fra\u00eeche', 'fromage blanc', 'petit-suisse'] },
+            { name: 'F\u00e9culents', icon: '\ud83c\udf5d', color: '#8e44ad', keywords: ['p\u00e2tes', 'p\u00e2te', 'pate', 'riz', 'semoule', 'couscous', 'boulgour', 'quinoa', 'farine', 'pain', 'baguette', 'brioche', 'pomme de terre', 'pommes de terre', 'patate', 'gnocchi', 'polenta', 'nouille', 'ramen', 'lasagne', 'lasagnes', 'tortilla', 'ma\u00efs', 'avoine', 'flocons', 'c\u00e9r\u00e9ale', 'muesli', 'galette', 'frites'] },
+            { name: 'L\u00e9gumes secs', icon: '\ud83e\uded2', color: '#6d4c41', keywords: ['lentille', 'pois chiche', 'haricot blanc', 'haricot rouge', 'haricot noir', 'pois cass\u00e9', 'flageolet', 'f\u00e8ve', 'soja', 'dahl'] },
+            { name: 'Mati\u00e8res grasses', icon: '\ud83e\udfc8', color: '#f1c40f', keywords: ['huile', 'margarine', 'graisse', 'mayonnaise', 'saindoux', 'vinaigrette'] },
+            { name: '\u00c9piceries sucr\u00e9es', icon: '\ud83c\udf6b', color: '#d35400', keywords: ['sucre', 'miel', 'confiture', 'chocolat', 'vanille', 'sirop', 'cassonade', 'sirop d\u00e9rable', 'p\u00e2te \u00e0 tartiner'] },
+            { name: '\u00c9piceries sal\u00e9es', icon: '\ud83e\uddc2', color: '#16a085', keywords: ['sel', 'poivre', 'vinaigre', '\u00e9pice', 'thym', 'laurier', 'origan', 'curcuma', 'paprika', 'cumin', 'cannelle', 'muscade', 'moutarde', 'ketchup', 'bouillon', 'cube', 'sauce', 'levure', 'olive', 'c\u00e2pre', 'soja'] },
+            { name: 'Autres', icon: '\ud83d\uded2', color: '#7f8c8d', keywords: [] }
+        ];
+        this.shoppingCategoryOrder = ['Fruits', 'L\u00e9gumes', 'Viandes', 'Poissons', 'Produits laitiers', 'F\u00e9culents', 'L\u00e9gumes secs', 'Mati\u00e8res grasses', '\u00c9piceries sucr\u00e9es', '\u00c9piceries sal\u00e9es', 'Autres'];
+        this.menuDayIcons = ['\ud83c\udf16', '\u26a1', '\ud83c\udf1e', '\ud83c\udfaf', '\ud83c\udf89', '\ud83c\udfaa', '\ud83d\ude4c'];
         this.storageLocations = ['R\u00e9frig\u00e9rateur', 'Cong\u00e9lateur', 'Placard'];
         this.storageIcons = {
             'R\u00e9frig\u00e9rateur': 'fa-temperature-arrow-down',
@@ -53,6 +85,35 @@ class PlannificateurMaison {
         this.reminderOptions = [1, 2, 3, 4];
         
         this.init();
+    }
+    
+    isValidDistribution(d) {
+        return !!(d && Array.isArray(d.days) && d.days.length > 0 && d.days.every(day =>
+            day && typeof day === 'object' &&
+            typeof day.dayIndex === 'number' &&
+            typeof day.dayName === 'string' &&
+            Array.isArray(day.entries) &&
+            Array.isArray(day.unassigned) &&
+            day.entries.every(entry =>
+                entry && typeof entry === 'object' &&
+                entry.member && typeof entry.member === 'object' &&
+                typeof entry.remaining === 'number' &&
+                Array.isArray(entry.assigned)
+            )
+        ));
+    }
+
+    loadStoredData(key, fallback) {
+        try {
+            const value = JSON.parse(localStorage.getItem(key));
+            if (value === null || value === undefined) return fallback;
+            if (Array.isArray(fallback) && !Array.isArray(value)) return fallback;
+            return value;
+        } catch (e) {
+            console.warn(`Donn\u00e9es locales illisibles pour \u00ab ${key} \u00bb, elles ont \u00e9t\u00e9 r\u00e9initialis\u00e9es.`);
+            localStorage.removeItem(key);
+            return fallback;
+        }
     }
     
     init() {
@@ -158,6 +219,26 @@ class PlannificateurMaison {
             this.exportStockToCsv();
         });
         
+        // Menus section
+        document.querySelectorAll('.menu-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                this.switchMenuTab(btn.dataset.tab);
+            });
+        });
+        document.getElementById('printMenuBtn')?.addEventListener('click', () => {
+            this.printMenus();
+        });
+        document.getElementById('importMenusBtn')?.addEventListener('click', () => {
+            document.getElementById('importMenusFile')?.click();
+        });
+        document.getElementById('importMenusFile')?.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                this.importMenusFromMarkdown(file);
+            }
+            e.target.value = '';
+        });
+        
         document.getElementById('stockSearch')?.addEventListener('input', (e) => {
             this.stockFilters.search = e.target.value.toLowerCase();
             this.renderStock();
@@ -260,10 +341,31 @@ class PlannificateurMaison {
             this.switchAppointmentTab('upcoming');
         }
 
+
         // If switching to tasks, ensure tasks tab is active and content rendered
         if (section === 'tasks') {
             this.switchTaskTab(this.currentTaskTab);
         }
+        
+        // If switching to menus, refresh both tabs
+        if (section === 'menus') {
+            this.switchMenuTab(this.currentMenuTab);
+        }
+    }
+    
+    switchMenuTab(tab) {
+        this.currentMenuTab = tab;
+        
+        document.querySelectorAll('.menu-tab-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.tab === tab);
+        });
+        
+        document.querySelectorAll('.menu-tab-pane').forEach(pane => {
+            pane.classList.toggle('active', pane.id === tab);
+        });
+        
+        this.renderMenuAgenda();
+        this.renderShoppingList();
     }
     
     switchAdminTab(tab) {
@@ -781,6 +883,553 @@ class PlannificateurMaison {
     
     editMeal(index) {
         this.openMealForm(this.meals[index], index);
+    }
+    
+    // ===== Menus Section =====
+    getMealByTitle(title) {
+        return this.meals.find(m => m.title === title) || null;
+    }
+    
+    setMenuSlot(dayIndex, slot, title) {
+        this.menuPlan[slot][dayIndex] = title || '';
+        this.saveData();
+        this.renderShoppingList();
+    }
+    
+    renderFreeTextSlot(title) {
+        if (!title || this.getMealByTitle(title)) return '';
+        return `<div class="slot-free-text">\ud83d\udccb ${this.escapeHtml(title)}</div>`;
+    }
+    
+    renderMenuAgenda() {
+        const container = document.getElementById('menuAgenda');
+        if (!container) return;
+        
+        if (this.meals.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-utensils"></i>
+                    <p>Aucun repas dans votre biblioth\u00e8que pour l'instant</p>
+                    <button class="btn-primary" onclick="app.showSection('admin')">
+                        <i class="fas fa-plus"></i> Ajouter des repas dans Admin \u203a Repas
+                    </button>
+                </div>
+            `;
+            return;
+        }
+        
+        const mealOptions = ['<option value="">\u2014 Choisir un repas \u2014</option>']
+            .concat(this.meals.map(meal => `<option value="${this.escapeHtml(meal.title)}">${this.escapeHtml(meal.title)}</option>`))
+            .join('');
+        
+        container.innerHTML = `
+            <p class="menu-hint no-print">Choisissez vos repas pour chaque moment de la journ\u00e9e, puis imprimez l'agenda ou la liste de courses.</p>
+            <div class="menu-week">
+                ${this.daysOfWeek.map((day, dayIndex) => `
+                    <div class="menu-day-card" style="--day-color: var(--menu-day-${dayIndex + 1})">
+                        <div class="menu-day-header">
+                            <span class="menu-day-icon">${this.menuDayIcons[dayIndex]}</span>
+                            <h3>${day}</h3>
+                        </div>
+                        <div class="menu-slot" data-day="${dayIndex}" data-slot="dejeuner">
+                            <div class="menu-slot-label"><span class="slot-emoji">\ud83c\udf1e</span> D\u00e9jeuner</div>
+                            <select class="menu-slot-select no-print" onchange="app.setMenuSlot(${dayIndex}, 'dejeuner', this.value)">
+                                ${mealOptions}
+                            </select>
+                            ${this.renderFreeTextSlot(this.menuPlan.dejeuner[dayIndex])}
+                        </div>
+                        <div class="menu-slot" data-day="${dayIndex}" data-slot="diner">
+                            <div class="menu-slot-label"><span class="slot-emoji">\ud83c\udf19</span> D\u00eener</div>
+                            <select class="menu-slot-select no-print" onchange="app.setMenuSlot(${dayIndex}, 'diner', this.value)">
+                                ${mealOptions}
+                            </select>
+                            ${this.renderFreeTextSlot(this.menuPlan.diner[dayIndex])}
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+        
+        ['dejeuner', 'diner'].forEach(slot => {
+            this.daysOfWeek.forEach((day, dayIndex) => {
+                const select = container.querySelector(`.menu-slot[data-day="${dayIndex}"][data-slot="${slot}"] select`);
+                if (select) select.value = this.menuPlan[slot][dayIndex] || '';
+            });
+        });
+    }
+    
+    buildShoppingList() {
+        const itemsByCategory = {};
+        let hasMeals = false;
+        
+        this.daysOfWeek.forEach((day, dayIndex) => {
+            ['dejeuner', 'diner'].forEach(slot => {
+                const title = this.menuPlan[slot][dayIndex];
+                if (!title) return;
+                const meal = this.getMealByTitle(title);
+                if (!meal) return;
+                hasMeals = true;
+                
+                (meal.ingredients || []).forEach(rawIngredient => {
+                    const ingredient = String(rawIngredient).trim();
+                    if (!ingredient) return;
+                    const category = this.categorizeIngredient(ingredient);
+                    if (!itemsByCategory[category]) itemsByCategory[category] = new Map();
+                    const key = ingredient.toLowerCase();
+                    const existing = itemsByCategory[category].get(key);
+                    if (existing) {
+                        existing.count++;
+                    } else {
+                        itemsByCategory[category].set(key, { name: ingredient, count: 1 });
+                    }
+                });
+            });
+        });
+        
+        return hasMeals ? itemsByCategory : null;
+    }
+    
+    categorizeIngredient(ingredient) {
+        const normalized = ingredient.toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+        
+        const matchesKeyword = (keyword) => {
+            const normalizedKeyword = keyword.toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+            if (normalizedKeyword.includes(' ')) {
+                return normalized.includes(normalizedKeyword);
+            }
+            return new RegExp(`(^|[^a-z])${normalizedKeyword}(s|x)?([^a-z]|$)`).test(normalized);
+        };
+        
+        for (const category of this.shoppingCategories) {
+            if (category.keywords.some(keyword => keyword.includes(' ') && matchesKeyword(keyword))) {
+                return category.name;
+            }
+        }
+        
+        for (const category of this.shoppingCategories) {
+            if (category.keywords.some(matchesKeyword)) {
+                return category.name;
+            }
+        }
+        return 'Autres';
+    }
+    
+    getImportedShoppingGroups() {
+        const imported = this.importedShopping;
+        if (!imported || !Array.isArray(imported.groups)) return null;
+        const groups = imported.groups
+            .filter(group => group && group.name && Array.isArray(group.items) && group.items.length > 0)
+            .map(group => ({
+                name: group.name,
+                icon: group.icon || '\ud83d\uded2',
+                color: group.color || '#7f8c8d',
+                items: group.items.map(item => ({ name: String(item), badge: '' }))
+            }));
+        return groups.length > 0 ? groups : null;
+    }
+    
+    buildGeneratedShoppingGroups() {
+        const itemsByCategory = this.buildShoppingList();
+        if (!itemsByCategory) return null;
+        return this.shoppingCategoryOrder
+            .filter(cat => itemsByCategory[cat])
+            .map(cat => {
+                const config = this.shoppingCategories.find(c => c.name === cat);
+                return {
+                    name: cat,
+                    icon: config.icon,
+                    color: config.color,
+                    items: Array.from(itemsByCategory[cat].values()).map(item => ({
+                        name: item.name,
+                        badge: item.count > 1 ? `\u00d7${item.count}` : ''
+                    }))
+                };
+            });
+    }
+    
+    getShoppingDisplayGroups() {
+        return this.getImportedShoppingGroups() || this.buildGeneratedShoppingGroups();
+    }
+    
+    renderShoppingList() {
+        const container = document.getElementById('menuCourses');
+        if (!container) return;
+        
+        const groups = this.getShoppingDisplayGroups();
+        const importedGroups = this.getImportedShoppingGroups();
+        
+        if (!groups) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-basket-shopping"></i>
+                    <p>Planifiez d'abord vos repas dans l'onglet \u00ab Agenda des menus \u00bb ou importez un fichier Markdown avec une liste de courses</p>
+                </div>
+            `;
+            return;
+        }
+        
+        container.innerHTML = `
+            <div class="shopping-title">
+                <span class="shopping-title-icon">\ud83d\uded2</span>
+                <h3>Ma liste de courses</h3>
+                <span class="shopping-subtitle">Coche chaque article quand tu l'as trouv\u00e9 !</span>
+            </div>
+            ${importedGroups ? `
+                <div class="shopping-import-note no-print">
+                    <span><i class="fas fa-file-import"></i> Liste import\u00e9e${this.importedShopping.fileName ? ` depuis \u00ab ${this.escapeHtml(this.importedShopping.fileName)} \u00bb` : ''}</span>
+                    <button class="btn-secondary" id="clearImportedShopping">Recalculer depuis la biblioth\u00e8que</button>
+                </div>
+            ` : ''}
+            <div class="shopping-groups">
+                ${groups.map(group => `
+                    <div class="shopping-group" style="--category-color: ${group.color}">
+                        <div class="shopping-group-header">
+                            <span class="shopping-group-icon">${group.icon}</span>
+                            <h4>${this.escapeHtml(group.name)}</h4>
+                            <span class="shopping-group-count">${group.items.length}</span>
+                        </div>
+                        <ul class="shopping-items">
+                            ${group.items.map(item => `
+                                <li class="shopping-item">
+                                    <label>
+                                        <input type="checkbox">
+                                        <span class="shopping-item-name">${this.escapeHtml(item.name)}</span>
+                                        ${item.badge ? `<span class="shopping-item-count">${item.badge}</span>` : ''}
+                                    </label>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                `).join('')}
+            </div>
+            <p class="shopping-footer">\u2b50 Bonne chasse aux courses !</p>
+        `;
+        
+        document.getElementById('clearImportedShopping')?.addEventListener('click', () => {
+            this.importedShopping = null;
+            this.saveData();
+            this.renderShoppingList();
+        });
+    }
+    
+    normalizeText(text) {
+        return String(text).toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '');
+    }
+    
+    stripMarkdownFormatting(line) {
+        return String(line)
+            .replace(/^#{1,6}\s*/, '')
+            .replace(/^\s*[-*+]\s+(\[[ xX]\]\s*)?/, '')
+            .replace(/[\*_`]/g, '')
+            .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, '')
+            .trim();
+    }
+    
+    findDayHeadingIndex(line) {
+        const plain = this.stripMarkdownFormatting(line);
+        if (!plain || /dejeuner|d[iî]ner/i.test(plain)) return -1;
+        const normalized = this.normalizeText(plain).replace(/[:\s]+$/, '').trim();
+        if (normalized.length > 30) return -1;
+        return this.daysOfWeek.findIndex(day =>
+            new RegExp(`(^|[^a-z])${day.toLowerCase()}([^a-z]|$)`).test(normalized)
+        );
+    }
+    
+    cleanImportedMealName(value) {
+        const cleaned = String(value).replace(/^["«']|["»']$/g, '').trim();
+        if (!cleaned || ['-', '\u2014', '\u2013', '_', 'x', 'aucun', 'rien'].includes(cleaned.toLowerCase())) return '';
+        return cleaned;
+    }
+    
+    extractMealFromLine(line) {
+        const plain = this.stripMarkdownFormatting(line);
+        const normalized = this.normalizeText(plain);
+        let slot = null;
+        if (normalized.includes('dejeuner')) slot = 'dejeuner';
+        else if (/(^|[^a-z])diner([^a-z]|$)/.test(normalized)) slot = 'diner';
+        if (!slot) return null;
+        
+        let value = '';
+        const colonIndex = plain.indexOf(':');
+        if (colonIndex !== -1) {
+            value = plain.slice(colonIndex + 1);
+        } else {
+            value = slot === 'dejeuner'
+                ? plain.replace(/d[éeê]jeuner|dejeuner/gi, '')
+                : plain.replace(/d[iî]ner|diner/gi, '');
+        }
+        return { slot, name: this.cleanImportedMealName(value) };
+    }
+    
+    matchMealTitle(title) {
+        const normalized = this.normalizeText(title);
+        const meal = this.meals.find(m => this.normalizeText(m.title) === normalized);
+        return meal ? meal.title : title;
+    }
+    
+    parseMenusMarkdown(text) {
+        const plan = { dejeuner: Array(7).fill(''), diner: Array(7).fill('') };
+        const shoppingGroups = {};
+        let count = 0;
+        let currentDay = -1;
+        let mealRegion = null;
+        let menuColumn = 1;
+        let inShopping = false;
+        let currentCategory = null;
+        
+        const mapCategory = (headingText) => {
+            const normalized = this.normalizeText(headingText);
+            let name = 'Autres';
+            if (normalized.includes('fruit')) name = 'Fruits';
+            else if (normalized.includes('legume sec')) name = 'L\u00e9gumes secs';
+            else if (normalized.includes('legume')) name = 'L\u00e9gumes';
+            else if (normalized.includes('viande')) name = 'Viandes';
+            else if (normalized.includes('poisson')) name = 'Poissons';
+            else if (normalized.includes('laitier')) name = 'Produits laitiers';
+            else if (normalized.includes('feculent') || normalized.includes('pain')) name = 'F\u00e9culents';
+            else if (normalized.includes('epicerie') || normalized.includes('placard')) name = '\u00c9piceries sal\u00e9es';
+            if (!shoppingGroups[name]) shoppingGroups[name] = [];
+            return name;
+        };
+        
+        String(text).split(/\r?\n/).forEach(rawLine => {
+            const line = rawLine.trim();
+            if (!line) return;
+            
+            const isHashHeading = /^#{1,6}\s/.test(line);
+            const isBoldOnlyLine = /^\*\*[^*]+\*\*:?$/.test(line);
+            
+            if (isHashHeading || isBoldOnlyLine) {
+                const plain = this.stripMarkdownFormatting(line);
+                const normalized = this.normalizeText(plain);
+                
+                const dayIndex = this.findDayHeadingIndex(line);
+                if (dayIndex !== -1) {
+                    currentDay = dayIndex;
+                    mealRegion = null;
+                    return;
+                }
+                
+                if (isHashHeading) {
+                    if (!/petit/.test(normalized) && normalized.includes('dejeuner')) {
+                        mealRegion = 'dejeuner';
+                        currentDay = -1;
+                        inShopping = false;
+                        return;
+                    }
+                    if (!/petit/.test(normalized) && /(^|[^a-z])diner/.test(normalized)) {
+                        mealRegion = 'diner';
+                        currentDay = -1;
+                        inShopping = false;
+                        return;
+                    }
+                    if (normalized.includes('liste de course')) {
+                        inShopping = true;
+                        currentCategory = null;
+                        mealRegion = null;
+                        currentDay = -1;
+                        return;
+                    }
+                    if (inShopping && /^###\s/.test(line)) {
+                        currentCategory = mapCategory(plain);
+                        return;
+                    }
+                    if (inShopping && /^##\s/.test(line)) {
+                        inShopping = false;
+                        currentCategory = null;
+                    }
+                }
+                
+                mealRegion = null;
+                currentDay = -1;
+                return;
+            }
+            
+            if (line.startsWith('|')) {
+                const cells = line.split('|').slice(1, -1).map(cell => cell.trim());
+                if (cells.length < 2) return;
+                if (cells.every(cell => /^[-: ]*$/.test(cell))) return;
+                
+                const firstCell = this.normalizeText(cells[0]).replace(/[:\s]+$/, '').trim();
+                if (/^jour$/.test(firstCell) || cells.some(cell => this.normalizeText(cell).includes('menu'))) {
+                    const menuIdx = cells.findIndex(cell => this.normalizeText(cell).includes('menu'));
+                    menuColumn = menuIdx !== -1 ? menuIdx : 1;
+                    return;
+                }
+                
+                if (!mealRegion) return;
+                const dayIndex = this.findDayIndexInText(cells[0]);
+                if (dayIndex === -1) return;
+                const name = this.extractTableName(cells[menuColumn] ?? cells[cells.length - 1]);
+                if (!name) return;
+                const title = this.matchMealTitle(name);
+                if (plan[mealRegion][dayIndex] !== title) {
+                    plan[mealRegion][dayIndex] = title;
+                    count++;
+                }
+                return;
+            }
+            
+            if (inShopping && currentCategory && /^[-*+]\s+/.test(line)) {
+                const plain = this.stripMarkdownFormatting(line);
+                const normalizedItem = this.normalizeText(plain);
+                if (!normalizedItem || normalizedItem.includes('rien a acheter')) return;
+                shoppingGroups[currentCategory].push(plain);
+                return;
+            }
+            
+            if (currentDay === -1) return;
+            const extracted = this.extractMealFromLine(line);
+            if (!extracted || !extracted.name) return;
+            const title = this.matchMealTitle(extracted.name);
+            if (plan[extracted.slot][currentDay] !== title) {
+                plan[extracted.slot][currentDay] = title;
+                count++;
+            }
+        });
+        
+        const shopping = Object.entries(shoppingGroups)
+            .filter(([, items]) => items.length > 0)
+            .map(([name, items]) => {
+                const config = this.shoppingCategories.find(c => c.name === name);
+                return { name, icon: config.icon, color: config.color, items };
+            });
+        
+        const unknown = [...plan.dejeuner, ...plan.diner]
+            .filter(title => title && !this.getMealByTitle(title))
+            .filter((title, index, list) => list.indexOf(title) === index);
+        
+        return { plan, count, unknown, shoppingGroups: shopping };
+    }
+    
+    findDayIndexInText(text) {
+        const normalized = this.normalizeText(this.stripMarkdownFormatting(text));
+        return this.daysOfWeek.findIndex(day =>
+            new RegExp(`(^|[^a-z])${day.toLowerCase()}([^a-z]|$)`).test(normalized)
+        );
+    }
+    
+    extractTableName(cell) {
+        const plain = this.stripMarkdownFormatting(cell);
+        if (!plain) return '';
+        let name = plain;
+        const colonIndex = plain.indexOf(':');
+        if (colonIndex !== -1 && colonIndex <= 60) {
+            name = plain.slice(0, colonIndex);
+        }
+        name = name.trim().replace(/[,;]\s*$/, '');
+        if (name.length > 100) {
+            name = `${name.slice(0, 100).trim()}\u2026`;
+        }
+        return this.cleanImportedMealName(name);
+    }
+    
+    importMenusFromMarkdown(file) {
+        const reader = new FileReader();
+        reader.onload = () => this.applyImportedMenus(String(reader.result), file.name);
+        reader.onerror = () => alert('Impossible de lire le fichier. R\u00e9essaie avec un fichier Markdown (.md).');
+        reader.readAsText(file);
+    }
+    
+    applyImportedMenus(text, fileName = '') {
+        const { plan, count, unknown, shoppingGroups } = this.parseMenusMarkdown(text);
+        const shoppingCount = shoppingGroups.reduce((total, group) => total + group.items.length, 0);
+        
+        if (count === 0 && shoppingCount === 0) {
+            alert('Aucun menu ni liste de courses d\u00e9tect\u00e9 dans ce fichier.\n\nFormats accept\u00e9s :\n\u2014 un titre par jour (\u00ab ### Lundi \u00bb) suivi de lignes \u00ab D\u00e9jeuner : ... \u00bb / \u00ab D\u00eener : ... \u00bb\n\u2014 un tableau avec une colonne Jour et une colonne Menu sous un titre \u00ab D\u00e9jeuners \u00bb ou \u00ab D\u00eeners \u00bb\n\u2014 une section \u00ab Liste de courses \u00bb avec des sous-titres par rayon');
+            return;
+        }
+        
+        const hasCurrentPlan = [...this.menuPlan.dejeuner, ...this.menuPlan.diner].some(Boolean);
+        if (count > 0 && hasCurrentPlan && !confirm('Remplacer le planning actuel par le contenu du fichier ?')) {
+            return;
+        }
+        
+        if (count > 0) this.menuPlan = plan;
+        this.importedShopping = shoppingGroups.length > 0 ? { fileName, groups: shoppingGroups } : null;
+        this.saveData();
+        this.switchMenuTab(count > 0 ? 'menuAgenda' : 'menuCourses');
+        
+        const parts = [];
+        if (count > 0) parts.push(`Menus import\u00e9s : ${count} cr\u00e9neau(x) rempli(s) sur 14`);
+        if (shoppingCount > 0) parts.push(`Liste de courses import\u00e9e : ${shoppingCount} article(s) dans ${shoppingGroups.length} rayon(s)`);
+        const unknownNote = count > 0 && unknown.length > 0
+            ? `\n\nRepas inconnus de la biblioth\u00e8que (affich\u00e9s en texte libre) : ${unknown.slice(0, 5).join(', ')}${unknown.length > 5 ? ` + ${unknown.length - 5} autres` : ''}`
+            : '';
+        alert(`${parts.join('\n')}.${unknownNote}`);
+    }
+    
+    printMenus() {
+        const printArea = document.getElementById('printArea');
+        if (!printArea) return;
+        
+        const dateStr = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        
+        if (this.currentMenuTab === 'menuCourses') {
+            const groups = this.getShoppingDisplayGroups();
+            if (!groups) {
+                alert('Aucun repas planifi\u00e9 cette semaine. Remplissez d\u2019abord l\u2019agenda des menus ou importez un fichier avec une liste de courses.');
+                return;
+            }
+            
+            const groupsHtml = groups.map(group => `
+                <div class="print-day">
+                    <h3>${group.icon} ${this.escapeHtml(group.name)}</h3>
+                    <ul class="print-tasks">
+                        ${group.items.map(item => `
+                            <li>
+                                <span class="print-checkbox"></span>
+                                <span class="print-emoji">${group.icon}</span>
+                                <span class="print-task-title">${this.escapeHtml(item.name)}</span>
+                                ${item.badge ? `<span class="print-duration">${item.badge}</span>` : ''}
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `).join('');
+            
+            printArea.innerHTML = `
+                <div class="print-header">
+                    <h1>\ud83d\uded2 Liste de courses</h1>
+                    <p>Coche chaque article quand tu l'as trouv\u00e9 ! G\u00e9n\u00e9r\u00e9 le ${dateStr}</p>
+                </div>
+                <div class="print-grid">${groupsHtml}</div>
+            `;
+        } else {
+            const hasAny = [...this.menuPlan.dejeuner, ...this.menuPlan.diner].some(Boolean);
+            if (!hasAny) {
+                alert('Aucun repas planifi\u00e9 cette semaine. Remplissez d\u2019abord l\u2019agenda des menus.');
+                return;
+            }
+            
+            const dayCards = this.daysOfWeek.map((day, dayIndex) => {
+                const dejeuner = this.menuPlan.dejeuner[dayIndex] || '\u2014';
+                const diner = this.menuPlan.diner[dayIndex] || '\u2014';
+                return `
+                    <div class="print-day">
+                        <h3>${this.menuDayIcons[dayIndex]} ${day}</h3>
+                        <p class="print-meal"><span class="print-emoji">\ud83c\udf1e</span> <strong>D\u00e9jeuner :</strong> ${this.escapeHtml(dejeuner)}</p>
+                        <p class="print-meal"><span class="print-emoji">\ud83c\udf19</span> <strong>D\u00eener :</strong> ${this.escapeHtml(diner)}</p>
+                    </div>
+                `;
+            }).join('');
+            
+            printArea.innerHTML = `
+                <div class="print-header">
+                    <h1>\ud83c\udf7d Menus de la semaine</h1>
+                    <p>G\u00e9n\u00e9r\u00e9 le ${dateStr}</p>
+                </div>
+                <div class="print-grid">${dayCards}</div>
+            `;
+        }
+        
+        window.print();
     }
     
     // ===== Appointment Management =====
@@ -1745,7 +2394,7 @@ class PlannificateurMaison {
     renderDistribution() {
         const container = document.getElementById('distributionContainer');
 
-        if (!this.distribution || !this.distribution.days) {
+        if (!this.isValidDistribution(this.distribution)) {
             container.innerHTML = `
                 <div class="empty-state">
                     <i class="fas fa-random"></i>
@@ -2131,7 +2780,7 @@ class PlannificateurMaison {
     }
     
     printPlanning() {
-        if (!this.distribution || !this.distribution.days) {
+        if (!this.isValidDistribution(this.distribution)) {
             alert("Générez d'abord la répartition avant d'imprimer le planning");
             return;
         }
@@ -2223,6 +2872,8 @@ class PlannificateurMaison {
         localStorage.setItem('members', JSON.stringify(this.members));
         localStorage.setItem('stores', JSON.stringify(this.stores));
         localStorage.setItem('meals', JSON.stringify(this.meals));
+        localStorage.setItem('menuPlan', JSON.stringify(this.menuPlan));
+        localStorage.setItem('importedShopping', JSON.stringify(this.importedShopping));
         localStorage.setItem('appointments', JSON.stringify(this.appointments));
         localStorage.setItem('medicationOrders', JSON.stringify(this.medicationOrders));
         localStorage.setItem('houseTasks', JSON.stringify(this.houseTasks));
