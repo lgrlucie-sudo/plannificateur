@@ -4,6 +4,9 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (35)
+- Nouvelle catégorie d'opération « Impôts » dans le formulaire des comptes
+
 06/12 (34)
 - Nouvelles catégories d'opérations « Salaire » et « Loyer » dans le formulaire des comptes (en tête de liste)
 

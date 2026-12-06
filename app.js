@@ -50,7 +50,7 @@ class PlannificateurMaison {
 
         // Comptes : multi-comptes
         this.accounts = ['Compte commun', 'Compte Baptiste', 'Compte Lucie', 'LDD Baptiste', 'LDD Lucie', 'Livret A Baptiste', 'Livret A Lucie', 'Livret A Sacha', 'Assurance Vie Baptiste', 'Assurance Vie Lucie'];
-        this.accountCategories = ['Salaire', 'Loyer', 'Alimentation', 'Sant\u00e9/m\u00e9decine', 'Habitation', 'Transports', 'D\u00e9penses personnelles', 'Banque', 'Voyage', 'Dettes', 'Epargnes', 'Dons'];
+        this.accountCategories = ['Salaire', 'Loyer', 'Imp\u00f4ts', 'Alimentation', 'Sant\u00e9/m\u00e9decine', 'Habitation', 'Transports', 'D\u00e9penses personnelles', 'Banque', 'Voyage', 'Dettes', 'Epargnes', 'Dons'];
         this.accountCategoryIcons = {
             'Alimentation': 'fa-cart-shopping',
             'Sant\u00e9/m\u00e9decine': 'fa-briefcase-medical',
@@ -62,6 +62,7 @@ class PlannificateurMaison {
             'Dettes': 'fa-hand-holding-dollar',
             'Salaire': 'fa-money-check-dollar',
             'Loyer': 'fa-house-circle-check',
+            'Imp\u00f4ts': 'fa-landmark-flag',
             'Epargnes': 'fa-piggy-bank',
             'Dons': 'fa-hand-holding-heart',
             'Virements': 'fa-arrow-right-arrow-left'
