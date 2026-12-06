@@ -1022,8 +1022,21 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="leisureDuration">Durée (minutes) *</label>
-                    <input type="number" id="leisureDuration" min="5" step="5" value="30">
+                    <label for="leisureDay">Jour de l'activité</label>
+                    <select id="leisureDay">
+                        <option value="-1">Tous les jours</option>
+                        <option value="0">Lundi</option>
+                        <option value="1">Mardi</option>
+                        <option value="2">Mercredi</option>
+                        <option value="3">Jeudi</option>
+                        <option value="4">Vendredi</option>
+                        <option value="5">Samedi</option>
+                        <option value="6">Dimanche</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="leisureTravel">Temps de trajet (minutes, aller)</label>
+                    <input type="number" id="leisureTravel" min="0" step="5" value="0" placeholder="0 si pas de trajet">
                 </div>
                 <div class="form-row">
                     <div class="form-group">

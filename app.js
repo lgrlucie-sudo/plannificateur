@@ -3077,6 +3077,10 @@ class PlannificateurMaison {
         return this.leisures.filter(leisure => leisure.person === person);
     }
 
+    leisureMatchesDay(leisure, dayIndex) {
+        return leisure.day === undefined || leisure.day === null || leisure.day === -1 || leisure.day === dayIndex;
+    }
+
     openLeisureForm(leisureIndex = null) {
         const overlay = document.getElementById('leisureFormOverlay');
         const personSelect = document.getElementById('leisurePerson');
@@ -3091,6 +3095,8 @@ class PlannificateurMaison {
             document.getElementById('leisureName').value = leisure.name || '';
             document.getElementById('leisureMode').value = leisure.mode || 'random';
             document.getElementById('leisureDuration').value = leisure.duration || 30;
+            document.getElementById('leisureDay').value = (leisure.day === undefined || leisure.day === null) ? -1 : leisure.day;
+            document.getElementById('leisureTravel').value = leisure.travel || 0;
             document.getElementById('leisureStart').value = leisure.start || '';
             document.getElementById('leisureEnd').value = leisure.end || '';
         } else {
@@ -3100,6 +3106,8 @@ class PlannificateurMaison {
             document.getElementById('leisureName').value = '';
             document.getElementById('leisureMode').value = 'random';
             document.getElementById('leisureDuration').value = 30;
+            document.getElementById('leisureDay').value = -1;
+            document.getElementById('leisureTravel').value = 0;
             document.getElementById('leisureStart').value = '';
             document.getElementById('leisureEnd').value = '';
         }
@@ -3112,6 +3120,8 @@ class PlannificateurMaison {
         const name = document.getElementById('leisureName').value.trim();
         const mode = document.getElementById('leisureMode').value;
         const duration = parseInt(document.getElementById('leisureDuration').value, 10);
+        const day = parseInt(document.getElementById('leisureDay').value, 10);
+        const travel = parseInt(document.getElementById('leisureTravel').value, 10) || 0;
         const start = document.getElementById('leisureStart').value;
         const end = document.getElementById('leisureEnd').value;
 
@@ -3131,12 +3141,12 @@ class PlannificateurMaison {
             alert('Veuillez indiquer l\u2019heure de d\u00e9but et de fin de l\u2019activit\u00e9 fixe');
             return;
         }
-
-        const leisure = { person, name, mode, duration };
-        if (mode === 'fixed') {
-            leisure.start = start;
-            leisure.end = end;
+        if (travel < 0) {
+            alert('Le temps de trajet doit \u00eatre positif');
+            return;
         }
+
+        const leisure = { person, name, mode, duration, day, travel };
 
         if (this.editingLeisureIndex !== null) {
             this.leisures[this.editingLeisureIndex] = leisure;
@@ -3177,13 +3187,22 @@ class PlannificateurMaison {
                 ? '<p class="ritual-empty">Aucune activit\u00e9 d\u00e9finie</p>'
                 : leisures.map(leisure => {
                     const globalIndex = this.leisures.indexOf(leisure);
+                    const dayLabel = (leisure.day === undefined || leisure.day === null || leisure.day === -1)
+                        ? 'Tous les jours'
+                        : this.daysOfWeek[leisure.day];
+                    const dayBadge = `<span class="leisure-badge leisure-day"><i class="fas fa-calendar-day"></i> ${this.escapeHtml(dayLabel)}</span>`;
+                    const travelBadge = (leisure.travel || 0) > 0
+                        ? `<span class="leisure-badge leisure-travel"><i class="fas fa-car"></i> Trajet ${leisure.travel} min</span>`
+                        : '';
                     const detail = leisure.mode === 'fixed'
                         ? `<span class="leisure-badge leisure-fixed"><i class="fas fa-clock"></i> Fixe \u00b7 ${this.escapeHtml(leisure.start)} - ${this.escapeHtml(leisure.end)}</span>`
                         : `<span class="leisure-badge leisure-random"><i class="fas fa-dice"></i> Al\u00e9atoire \u00b7 ${leisure.duration} min</span>`;
                     return `
                         <div class="ritual-task-row">
                             <span class="ritual-task-name">${this.escapeHtml(leisure.name)}</span>
+                            ${dayBadge}
                             ${detail}
+                            ${travelBadge}
                             <span class="card-actions">
                                 <button class="btn-edit" onclick="app.openLeisureForm(${globalIndex})">
                                     <i class="fas fa-edit"></i>
@@ -3455,10 +3474,18 @@ class PlannificateurMaison {
 
         this.getPersonLeisures(member.name).forEach(leisure => {
             if (leisure.mode !== 'fixed' || !leisure.start || !leisure.end) return;
+            if (!this.leisureMatchesDay(leisure, dayIndex)) return;
             const start = this.parseTimeToMinutes(leisure.start);
             const end = this.parseTimeToMinutes(leisure.end);
             if (start === null || end === null || end <= start) return;
+            const travel = parseInt(leisure.travel, 10) || 0;
+            if (travel > 0) {
+                blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet' });
+            }
             blocks.push({ start, end, label: `Loisir : ${leisure.name}`, type: 'loisir' });
+            if (travel > 0) {
+                blocks.push({ start: end, end: end + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet' });
+            }
         });
 
         let gaps = this.computeFreeGaps(blocks, bedtime);
@@ -3496,25 +3523,27 @@ class PlannificateurMaison {
         }
 
         const randomLeisures = this.getPersonLeisures(member.name)
-            .filter(leisure => leisure.mode !== 'fixed')
+            .filter(leisure => leisure.mode !== 'fixed' && this.leisureMatchesDay(leisure, dayIndex))
             .sort((a, b) => this.hashString(member.name + dayIndex + a.name) - this.hashString(member.name + dayIndex + b.name));
         randomLeisures.forEach(leisure => {
             const duration = parseInt(leisure.duration, 10) || 0;
             if (duration <= 0) return;
+            const travel = parseInt(leisure.travel, 10) || 0;
+            const required = duration + travel * 2;
             const offset = this.hashString(member.name + dayIndex + leisure.name);
             for (let step = 0; step < gaps.length; step++) {
                 const gap = gaps[(offset + step) % gaps.length];
-                if (gap.end - gap.start >= duration) {
-                    const slack = gap.end - gap.start - duration;
-                    const start = gap.start + Math.floor((slack / 5) * ((offset % 100) / 100)) * 5;
-                    const block = {
-                        start,
-                        end: start + duration,
-                        label: `Loisir : ${leisure.name}`,
-                        type: 'loisir'
-                    };
-                    blocks.push(block);
-                    placeInGaps(block.start, block.end);
+                if (gap.end - gap.start >= required) {
+                    const slack = gap.end - gap.start - required;
+                    const start = gap.start + travel + Math.floor((slack / 5) * ((offset % 100) / 100)) * 5;
+                    if (travel > 0) {
+                        blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet' });
+                    }
+                    blocks.push({ start, end: start + duration, label: `Loisir : ${leisure.name}`, type: 'loisir' });
+                    if (travel > 0) {
+                        blocks.push({ start: start + duration, end: start + duration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet' });
+                    }
+                    placeInGaps(start - travel, start + duration + travel);
                     break;
                 }
             }

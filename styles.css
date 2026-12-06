@@ -2871,3 +2871,14 @@ input:read-only {
     gap: 12px;
     margin-bottom: 20px;
 }
+
+/* ===== Badges jour et trajet des loisirs ===== */
+.leisure-day {
+    background: rgba(142, 68, 173, 0.12);
+    color: #8e44ad;
+}
+
+.leisure-travel {
+    background: rgba(127, 140, 141, 0.15);
+    color: #55636a;
+}

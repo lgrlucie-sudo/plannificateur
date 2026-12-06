@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (4)
+- Loisirs : jour de l'activité (tous les jours ou un jour précis) et temps de trajet réglables dans le formulaire
+- Le trajet d'un loisir apparaît dans l'Agenda avant et après l'activité (aller et retour)
+
 06/12 (3)
 - Horaires scolaires ajustés : École 8h30-11h30 / 13h30-16h30 (trajet 10 min avant 8h30)
 - Heure du coucher par personne (fiche membre) : l'Agenda se termine au coucher, avec un bloc « Coucher »
