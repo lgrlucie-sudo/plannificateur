@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (36)
+- Filtres sur chaque onglet de compte : par année, par mois et par type (Dépenses / Épargnes / Virements), avec bouton de réinitialisation
+- Récapitulatif mensuel : filtre par année et option « Tous les mois » (totaux et libellés adaptés : du mois, de l'année ou totales)
+
 06/12 (35)
 - Nouvelle catégorie d'opération « Impôts » dans le formulaire des comptes
 

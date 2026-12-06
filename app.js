@@ -74,7 +74,10 @@ class PlannificateurMaison {
         this.accountBalanceEditMode = false;
         const nowForAccounts = new Date();
         this.currentRecapMonth = `${nowForAccounts.getFullYear()}-${String(nowForAccounts.getMonth() + 1).padStart(2, '0')}`;
+        this.currentRecapYear = 'all';
         this.currentRecapAccount = 'all';
+        this.accountEntryFilters = { year: 'all', month: 'all', type: 'all' };
+        this.monthNames = ['Janvier', 'F\u00e9vrier', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Ao\u00fbt', 'Septembre', 'Octobre', 'Novembre', 'D\u00e9cembre'];
         
         // Food stock constants
         this.foodTypes = ['Fruits', 'L\u00e9gumes', 'F\u00e9culents', 'L\u00e9gumes secs', 'Produits laitiers', 'Viandes', 'Poissons', 'Mati\u00e8res grasses', '\u00c9piceries sucr\u00e9es', '\u00c9piceries sal\u00e9es', 'Soda', 'Alcool', 'Restes'];
@@ -318,6 +321,29 @@ class PlannificateurMaison {
         document.getElementById('accountRecapAccount')?.addEventListener('change', (e) => {
             this.currentRecapAccount = e.target.value;
             this.renderAccountsRecap();
+        });
+        document.getElementById('accountRecapYear')?.addEventListener('change', (e) => {
+            this.currentRecapYear = e.target.value;
+            if (this.currentRecapMonth !== 'all' && !this.currentRecapMonth.startsWith(this.currentRecapYear)) {
+                this.currentRecapMonth = 'all';
+            }
+            this.renderAccountsRecap();
+        });
+        document.getElementById('accountFilterYear')?.addEventListener('change', (e) => {
+            this.accountEntryFilters.year = e.target.value;
+            this.renderAccountDetails();
+        });
+        document.getElementById('accountFilterMonth')?.addEventListener('change', (e) => {
+            this.accountEntryFilters.month = e.target.value;
+            this.renderAccountDetails();
+        });
+        document.getElementById('accountFilterType')?.addEventListener('change', (e) => {
+            this.accountEntryFilters.type = e.target.value;
+            this.renderAccountDetails();
+        });
+        document.getElementById('resetAccountFilters')?.addEventListener('click', () => {
+            this.accountEntryFilters = { year: 'all', month: 'all', type: 'all' };
+            this.renderAccountDetails();
         });
 
         // Menus section
@@ -2708,6 +2734,49 @@ class PlannificateurMaison {
     }
 
     // ===== Comptes : multi-comptes =====
+    getAccountYears() {
+        const years = new Set(
+            this.accountEntries
+                .map(entry => (entry.date || '').slice(0, 4))
+                .filter(year => /^\d{4}$/.test(year))
+        );
+        years.add(String(new Date().getFullYear()));
+        return [...years].sort().reverse();
+    }
+
+    renderAccountFilters() {
+        const yearSelect = document.getElementById('accountFilterYear');
+        if (yearSelect) {
+            const optionsHtml = `<option value="all">Toutes les ann\u00e9es</option>` +
+                this.getAccountYears().map(year => `<option value="${year}">${year}</option>`).join('');
+            if (yearSelect.innerHTML !== optionsHtml) {
+                yearSelect.innerHTML = optionsHtml;
+            }
+            yearSelect.value = this.accountEntryFilters.year;
+            if (yearSelect.value !== this.accountEntryFilters.year) {
+                this.accountEntryFilters.year = 'all';
+                yearSelect.value = 'all';
+            }
+        }
+
+        const monthSelect = document.getElementById('accountFilterMonth');
+        if (monthSelect) {
+            const optionsHtml = `<option value="all">Tous les mois</option>` +
+                this.monthNames.map((name, index) =>
+                    `<option value="${String(index + 1).padStart(2, '0')}">${name}</option>`
+                ).join('');
+            if (monthSelect.innerHTML !== optionsHtml) {
+                monthSelect.innerHTML = optionsHtml;
+            }
+            monthSelect.value = this.accountEntryFilters.month;
+        }
+
+        const typeSelect = document.getElementById('accountFilterType');
+        if (typeSelect) {
+            typeSelect.value = this.accountEntryFilters.type;
+        }
+    }
+
     migrateAccountBaseBalances() {
         const stored = this.loadStoredData('accountBaseBalances', null);
         if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
@@ -2802,6 +2871,7 @@ class PlannificateurMaison {
 
     renderAccountDetails() {
         const account = this.currentAccount;
+        this.renderAccountFilters();
         const balanceCard = document.getElementById('accountBalanceCard');
         if (balanceCard) {
             if (this.accountBalanceEditMode) {
@@ -2846,6 +2916,14 @@ class PlannificateurMaison {
             .filter(({ entry }) => entry.account === account || entry.toAccount === account)
             .sort((a, b) => (b.entry.date || '').localeCompare(a.entry.date || ''));
 
+        const filters = this.accountEntryFilters;
+        const filteredEntries = accountEntries.filter(({ entry }) => {
+            if (filters.year !== 'all' && (entry.date || '').slice(0, 4) !== filters.year) return false;
+            if (filters.month !== 'all' && (entry.date || '').slice(5, 7) !== filters.month) return false;
+            if (filters.type !== 'all' && entry.type !== filters.type) return false;
+            return true;
+        });
+
         if (accountEntries.length === 0) {
             container.innerHTML = `
                 <div class="empty-state">
@@ -2856,7 +2934,17 @@ class PlannificateurMaison {
             return;
         }
 
-        container.innerHTML = accountEntries.map(({ entry, index }) => {
+        if (filteredEntries.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-filter"></i>
+                    <p>Aucune op\u00e9ration ne correspond aux filtres s\u00e9lectionn\u00e9s</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = filteredEntries.map(({ entry, index }) => {
             let typeClass, typeLabel, amountSign, extraInfo = '';
             if (entry.type === 'virement') {
                 const outgoing = entry.account === account;
@@ -3082,18 +3170,40 @@ class PlannificateurMaison {
         const container = document.getElementById('accountRecapContent');
         if (!monthSelect || !container) return;
 
-        const months = this.getAccountMonths();
-        if (!months.includes(this.currentRecapMonth)) {
-            this.currentRecapMonth = months[0];
+        const yearSelect = document.getElementById('accountRecapYear');
+        if (yearSelect) {
+            const yearOptionsHtml = `<option value="all">Toutes les ann\u00e9es</option>` +
+                this.getAccountYears().map(year => `<option value="${year}">${year}</option>`).join('');
+            if (yearSelect.innerHTML !== yearOptionsHtml) {
+                yearSelect.innerHTML = yearOptionsHtml;
+            }
+            yearSelect.value = this.currentRecapYear;
+            if (yearSelect.value !== this.currentRecapYear) {
+                this.currentRecapYear = 'all';
+                yearSelect.value = 'all';
+            }
         }
 
-        const optionsHtml = months.map(month =>
-            `<option value="${month}">${this.getMonthLabel(month)}</option>`
-        ).join('');
+        const yearPrefix = this.currentRecapYear === 'all' ? '' : this.currentRecapYear;
+        const months = this.getAccountMonths().filter(month =>
+            !yearPrefix || month.startsWith(yearPrefix)
+        );
+        if (this.currentRecapMonth !== 'all' && !months.includes(this.currentRecapMonth)) {
+            this.currentRecapMonth = 'all';
+        }
+
+        const optionsHtml = `<option value="all">Tous les mois</option>` +
+            months.map(month =>
+                `<option value="${month}">${this.getMonthLabel(month)}</option>`
+            ).join('');
         if (monthSelect.innerHTML !== optionsHtml) {
             monthSelect.innerHTML = optionsHtml;
         }
         monthSelect.value = this.currentRecapMonth;
+        if (monthSelect.value !== this.currentRecapMonth) {
+            this.currentRecapMonth = 'all';
+            monthSelect.value = 'all';
+        }
 
         if (accountSelect && accountSelect.options.length === 0) {
             accountSelect.innerHTML = `<option value="all">Tous les comptes</option>` +
@@ -3106,18 +3216,31 @@ class PlannificateurMaison {
         }
 
         const filterAccount = this.currentRecapAccount;
-        let monthEntries = this.accountEntries.filter(entry =>
-            (entry.date || '').slice(0, 7) === this.currentRecapMonth
-        );
+        let monthEntries = this.accountEntries.filter(entry => {
+            if (this.currentRecapYear !== 'all' && (entry.date || '').slice(0, 4) !== this.currentRecapYear) return false;
+            if (this.currentRecapMonth !== 'all' && (entry.date || '').slice(0, 7) !== this.currentRecapMonth) return false;
+            return true;
+        });
         if (filterAccount !== 'all') {
             monthEntries = monthEntries.filter(entry =>
                 entry.account === filterAccount || entry.toAccount === filterAccount
             );
         }
 
-        const scopeLabel = filterAccount === 'all'
+        const periodLabel = this.currentRecapMonth !== 'all'
             ? this.getMonthLabel(this.currentRecapMonth)
-            : `${this.getMonthLabel(this.currentRecapMonth)} \u2014 ${filterAccount}`;
+            : (this.currentRecapYear !== 'all'
+                ? `l'ann\u00e9e ${this.currentRecapYear}`
+                : 'toutes les p\u00e9riodes');
+        const scopeLabel = filterAccount === 'all'
+            ? periodLabel
+            : `${periodLabel} \u2014 ${filterAccount}`;
+        const depenseLabel = this.currentRecapMonth !== 'all'
+            ? 'D\u00e9penses du mois'
+            : (this.currentRecapYear !== 'all' ? `D\u00e9penses ${this.currentRecapYear}` : 'D\u00e9penses totales');
+        const epargneLabel = this.currentRecapMonth !== 'all'
+            ? '\u00c9pargnes du mois'
+            : (this.currentRecapYear !== 'all' ? '\u00c9pargnes ' + this.currentRecapYear : '\u00c9pargnes totales');
 
         if (monthEntries.length === 0) {
             container.innerHTML = `
@@ -3181,14 +3304,14 @@ class PlannificateurMaison {
                     <i class="fas fa-arrow-down"></i>
                     <div class="recap-info">
                         <span class="recap-value">${this.formatMoney(depenses)}</span>
-                        <span class="recap-label">D\u00e9penses du mois</span>
+                        <span class="recap-label">${depenseLabel}</span>
                     </div>
                 </div>
                 <div class="recap-card epargne">
                     <i class="fas fa-arrow-up"></i>
                     <div class="recap-info">
                         <span class="recap-value">${this.formatMoney(epargnes)}</span>
-                        <span class="recap-label">\u00c9pargnes du mois</span>
+                        <span class="recap-label">${epargneLabel}</span>
                     </div>
                 </div>
                 <div class="recap-card net">

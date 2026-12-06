@@ -444,6 +444,19 @@
                             </button>
                         </div>
                         <div class="account-balance-card" id="accountBalanceCard"></div>
+                        <div class="account-filters">
+                            <select id="accountFilterYear"></select>
+                            <select id="accountFilterMonth"></select>
+                            <select id="accountFilterType">
+                                <option value="all">Tous les types</option>
+                                <option value="depense">Dépenses</option>
+                                <option value="epargne">Épargnes</option>
+                                <option value="virement">Virements</option>
+                            </select>
+                            <button class="btn-secondary" id="resetAccountFilters" title="Réinitialiser les filtres">
+                                <i class="fas fa-rotate-left"></i>
+                            </button>
+                        </div>
                         <div class="account-entries" id="accountEntriesList"></div>
                     </div>
 
@@ -453,6 +466,10 @@
                             <div class="recap-month-select">
                                 <label for="accountRecapAccount">Compte :</label>
                                 <select id="accountRecapAccount"></select>
+                            </div>
+                            <div class="recap-month-select">
+                                <label for="accountRecapYear">Année :</label>
+                                <select id="accountRecapYear"></select>
                             </div>
                             <div class="recap-month-select">
                                 <label for="accountRecapMonth">Mois :</label>

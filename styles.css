@@ -3350,3 +3350,15 @@ input:read-only {
 .accounts-tab-btn {
     white-space: nowrap;
 }
+
+.account-filters {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.account-filters select {
+    min-width: 170px;
+}
