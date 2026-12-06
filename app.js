@@ -3749,7 +3749,8 @@ class PlannificateurMaison {
             if (shared && shared.people.includes(member.name)) return;
             const required = duration + travel * 2;
             const offset = this.hashString(member.name + dayIndex + leisure.name);
-            for (let step = 0; step < gaps.length; step++) {
+            let placedLeisure = false;
+            for (let step = 0; step < gaps.length && !placedLeisure; step++) {
                 const gap = gaps[(offset + step) % gaps.length];
                 if (gap.end - gap.start >= required) {
                     const slack = gap.end - gap.start - required;
@@ -3762,7 +3763,32 @@ class PlannificateurMaison {
                         blocks.push({ start: start + duration, end: start + duration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
                     placeInGaps(start - travel, start + duration + travel);
-                    break;
+                    placedLeisure = true;
+                }
+            }
+            if (!placedLeisure) {
+                for (let step = 0; step < gaps.length && !placedLeisure; step++) {
+                    const gap = gaps[(offset + step) % gaps.length];
+                    const gapLength = gap.end - gap.start;
+                    if (gapLength < 20) continue;
+                    let start = gap.start;
+                    let placedDuration = Math.min(duration, gapLength);
+                    let withTravel = false;
+                    if (travel > 0 && gapLength >= travel * 2 + 10) {
+                        start = gap.start + travel;
+                        placedDuration = Math.min(duration, gapLength - travel * 2);
+                        withTravel = true;
+                    }
+                    if (placedDuration <= 0) continue;
+                    if (withTravel) {
+                        blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+                    }
+                    blocks.push({ start, end: start + placedDuration, label: `Loisir : ${leisure.name}`, type: 'loisir', accompagnant: leisure.accompagnant || '' });
+                    if (withTravel) {
+                        blocks.push({ start: start + placedDuration, end: start + placedDuration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+                    }
+                    placeInGaps(withTravel ? start - travel : start, start + placedDuration + (withTravel ? travel : 0));
+                    placedLeisure = true;
                 }
             }
         });

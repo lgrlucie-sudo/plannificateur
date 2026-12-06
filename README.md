@@ -4,6 +4,9 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (15)
+- Loisirs aléatoires : les temps libres restants (ex : 18h40-19h00) sont occupés par un loisir même si sa durée configurée ne tient pas entièrement — il est tronqué à la place d'afficher « Temps libre »
+
 06/12 (14)
 - Accompagnement garderie : même règle de priorité que l'école (En congés, puis Télétravail, puis Sur site)
 
