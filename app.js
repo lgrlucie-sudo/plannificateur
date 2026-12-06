@@ -1694,9 +1694,21 @@ class PlannificateurMaison {
                     return;
                 }
 
-                eligible.sort((a, b) =>
-                    this.getMemberScore(b, task, dayIndex) - this.getMemberScore(a, task, dayIndex)
-                );
+                const dailyBudget = entry => this.getDailyBudget(entry.member, dayIndex);
+                const usageRatio = entry => {
+                    const budget = dailyBudget(entry);
+                    const used = budget - entry.remaining;
+                    return budget > 0 ? used / budget : 1;
+                };
+
+                eligible.sort((a, b) => {
+                    const budgetDiff = dailyBudget(a) - dailyBudget(b);
+                    if (budgetDiff !== 0) return budgetDiff;
+                    const ratioDiff = usageRatio(a) - usageRatio(b);
+                    if (ratioDiff !== 0) return ratioDiff;
+                    if (a.assigned.length !== b.assigned.length) return a.assigned.length - b.assigned.length;
+                    return this.getMemberScore(b, task, dayIndex) - this.getMemberScore(a, task, dayIndex);
+                });
 
                 const chosen = eligible[0];
                 chosen.assigned.push({ ...task, done: false });
@@ -1759,7 +1771,7 @@ class PlannificateurMaison {
                 Répartition générée le ${new Date(this.distribution.generatedAt).toLocaleDateString('fr-FR')} —
                 budget par jour : adultes 60 min en télétravail, 30 min sur site, 120 min en congés ;
                 enfants 15 min à l'école, 30 min en congés ; décrémenté de 5 min par palier de fatigue à partir du niveau 2.
-                Les tâches non journalières non placées sont reportées au lendemain avec +1 de poids, quelle que soit leur priorité.
+                La charge est équilibrée : les petits budgets sont remplis en premier et, à budget égal, les tâches se répartissent à charge égale. Les tâches non journalières non placées sont reportées au lendemain avec +1 de poids, quelle que soit leur priorité.
             </p>
             <div class="distribution-grid">
                 ${this.distribution.days.map(day => this.renderDistributionDay(day)).join('')}
