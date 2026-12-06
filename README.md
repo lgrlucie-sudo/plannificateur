@@ -4,6 +4,13 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (25)
+- Nouvelle option « Activité sur écran ? » (oui/non) sur les cartes Loisir de l'Admin, avec un badge orange « Écran »
+- Nouveau champ « Écran/sem. (min) » par personne, à côté de l'heure de coucher : le temps d'écran hebdomadaire est réparti entre les 7 jours (ex. 70 min/semaine = 10 min/jour)
+- Les loisirs cochés Écran ne peuvent pas dépasser le temps d'écran restant de la journée : la durée est tronquée au budget (fixe, en commun, aléatoire et remplissage des temps libres)
+- Aucun loisir de type Écran n'est planifié les jours d'école
+- Sans temps d'écran défini (vide ou 0), seule la règle « pas d'écran les jours d'école » s'applique
+
 06/12 (24)
 - Les blocs Loisir de l'agenda passent en vert
 - Le pied de page affiche 2026 au lieu de 2024

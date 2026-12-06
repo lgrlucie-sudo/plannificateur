@@ -2953,6 +2953,11 @@ input:read-only {
     color: #2471a3;
 }
 
+.leisure-ecran {
+    background: rgba(243, 156, 18, 0.15);
+    color: #b9770e;
+}
+
 .bedtime-input,
 .wake-input {
     border: 1px solid var(--border-color, #ddd);

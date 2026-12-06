@@ -3227,6 +3227,7 @@ class PlannificateurMaison {
                 const memberIndex = this.members.findIndex(m => m.name === leisure.person);
                 const member = this.members[memberIndex];
                 if (!member) return [];
+                if (leisure.ecran && this.isSchoolStatus(this.getDayStatusFor(member, dayIndex))) return [];
                 const blocks = this.buildDayBlocks(member, memberIndex, dayIndex, { skipRandomLeisures: true, skipAccompagnements: true });
                 const busy = blocks.filter(b => b.type !== 'libre');
                 let gaps = this.computeFreeGaps(busy, this.getBedtime(member), this.getWakeTime(member));
@@ -3273,6 +3274,7 @@ class PlannificateurMaison {
             document.getElementById('leisureDay').value = (leisure.day === undefined || leisure.day === null) ? -1 : leisure.day;
             document.getElementById('leisureTravel').value = leisure.travel || 0;
             document.getElementById('leisureSurSite').value = leisure.possibleSurSite ? 'oui' : 'non';
+            document.getElementById('leisureEcran').value = leisure.ecran ? 'oui' : 'non';
             document.getElementById('leisureStart').value = leisure.start || '';
             document.getElementById('leisureEnd').value = leisure.end || '';
             this.updateAccompagnantSelect('leisurePerson', 'leisureAccompagnant', leisure.accompagnant || '');
@@ -3286,6 +3288,7 @@ class PlannificateurMaison {
             document.getElementById('leisureDay').value = -1;
             document.getElementById('leisureTravel').value = 0;
             document.getElementById('leisureSurSite').value = 'non';
+            document.getElementById('leisureEcran').value = 'non';
             document.getElementById('leisureStart').value = '';
             document.getElementById('leisureEnd').value = '';
             this.updateAccompagnantSelect('leisurePerson', 'leisureAccompagnant', '');
@@ -3302,6 +3305,7 @@ class PlannificateurMaison {
         const day = parseInt(document.getElementById('leisureDay').value, 10);
         const travel = parseInt(document.getElementById('leisureTravel').value, 10) || 0;
         const possibleSurSite = document.getElementById('leisureSurSite').value === 'oui';
+        const ecran = document.getElementById('leisureEcran').value === 'oui';
         const start = document.getElementById('leisureStart').value;
         const end = document.getElementById('leisureEnd').value;
 
@@ -3326,7 +3330,7 @@ class PlannificateurMaison {
             return;
         }
 
-        const leisure = { person, name, mode, duration, day, travel, possibleSurSite, start, end };
+        const leisure = { person, name, mode, duration, day, travel, possibleSurSite, ecran, start, end };
         const accompagnantSelect = document.getElementById('leisureAccompagnant');
         const accompagnant = accompagnantSelect ? accompagnantSelect.value : '';
         const personMember = this.members.find(m => m.name === person);
@@ -3400,6 +3404,9 @@ class PlannificateurMaison {
                     const surSiteBadge = leisure.possibleSurSite
                         ? `<span class="leisure-badge leisure-sursite"><i class="fas fa-building"></i> Possible sur site le midi</span>`
                         : '';
+                    const ecranBadge = leisure.ecran
+                        ? `<span class="leisure-badge leisure-ecran"><i class="fas fa-tv"></i> Écran</span>`
+                        : '';
                     return `
                         <div class="ritual-task-row">
                             <span class="ritual-task-name">${this.escapeHtml(leisure.name)}</span>
@@ -3407,6 +3414,7 @@ class PlannificateurMaison {
                             ${detail}
                             ${travelBadge}
                             ${surSiteBadge}
+                            ${ecranBadge}
                             ${accompagnantBadge}
                             ${commonBadge}
                             <span class="card-actions">
@@ -3574,6 +3582,11 @@ class PlannificateurMaison {
 
     leisureAllowedMidday(leisure) {
         return Boolean(leisure && leisure.possibleSurSite);
+    }
+
+    getDailyScreenBudget(member) {
+        const weekly = parseInt(member.screenTime, 10) || 0;
+        return weekly > 0 ? Math.round(weekly / 7) : null;
     }
 
     getMealTimes() {
@@ -3746,20 +3759,33 @@ class PlannificateurMaison {
             });
         }
 
+        const schoolDay = this.isSchoolStatus(status);
+        const screenBudget = this.getDailyScreenBudget(member);
+        let screenUsed = 0;
+        const screenRemaining = () => screenBudget === null ? Infinity : Math.max(0, screenBudget - screenUsed);
+
         this.getPersonLeisures(member.name).forEach(leisure => {
             if (leisure.mode !== 'fixed' || !leisure.start || !leisure.end) return;
             if (!this.leisureMatchesDay(leisure, dayIndex)) return;
             const start = this.parseTimeToMinutes(leisure.start);
             const end = this.parseTimeToMinutes(leisure.end);
             if (start === null || end === null || end <= start) return;
+            let effEnd = end;
+            if (leisure.ecran) {
+                if (schoolDay) return;
+                const remaining = screenRemaining();
+                if (remaining <= 0) return;
+                effEnd = Math.min(end, start + remaining);
+            }
             const travel = parseInt(leisure.travel, 10) || 0;
             if (travel > 0) {
                 blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
             }
-            blocks.push({ start, end, label: `Loisir : ${leisure.name}`, type: 'loisir', accompagnant: leisure.accompagnant || '' });
+            blocks.push({ start, end: effEnd, label: `Loisir : ${leisure.name}`, type: 'loisir', accompagnant: leisure.accompagnant || '' });
             if (travel > 0) {
-                blocks.push({ start: end, end: end + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+                blocks.push({ start: effEnd, end: effEnd + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
             }
+            if (leisure.ecran) screenUsed += effEnd - start;
         });
 
         if (!options.skipAccompagnements) {
@@ -3843,6 +3869,7 @@ class PlannificateurMaison {
             const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
             if (!shared || !shared.people.includes(member.name)) return;
             if (isMiddayGap(shared) && !this.leisureAllowedMidday(leisure)) return;
+            if (leisure.ecran && (schoolDay || shared.end - shared.start > screenRemaining())) return;
             const travel = parseInt(leisure.travel, 10) || 0;
             const others = shared.people.filter(p => p !== member.name);
             const label = others.length > 0
@@ -3853,6 +3880,7 @@ class PlannificateurMaison {
             }
             blocks.push({ start: shared.start, end: shared.end, label, type: 'loisir', accompagnant: leisure.accompagnant || '' });
             placedLeisureNames.add(leisure.name);
+            if (leisure.ecran) screenUsed += shared.end - shared.start;
             if (travel > 0) {
                 blocks.push({ start: shared.end, end: shared.end + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
             }
@@ -3861,6 +3889,8 @@ class PlannificateurMaison {
         randomLeisures.forEach(leisure => {
             const duration = parseInt(leisure.duration, 10) || 0;
             if (duration <= 0) return;
+            const effDuration = Math.min(duration, leisure.ecran ? screenRemaining() : Infinity);
+            if (effDuration <= 0) return;
             const travel = parseInt(leisure.travel, 10) || 0;
             const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
             if (shared && shared.people.includes(member.name)) return;
@@ -3876,12 +3906,13 @@ class PlannificateurMaison {
                     if (travel > 0) {
                         blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
-                    blocks.push({ start, end: start + duration, label: `Loisir : ${leisure.name}`, type: 'loisir', accompagnant: leisure.accompagnant || '' });
+                    blocks.push({ start, end: start + effDuration, label: `Loisir : ${leisure.name}`, type: 'loisir', accompagnant: leisure.accompagnant || '' });
                     if (travel > 0) {
-                        blocks.push({ start: start + duration, end: start + duration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+                        blocks.push({ start: start + effDuration, end: start + effDuration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
-                    placeInGaps(start - travel, start + duration + travel);
+                    placeInGaps(start - travel, start + effDuration + travel);
                     placedLeisureNames.add(leisure.name);
+                    if (leisure.ecran) screenUsed += effDuration;
                     placedLeisure = true;
                 }
             }
@@ -3892,11 +3923,11 @@ class PlannificateurMaison {
                     const gapLength = gap.end - gap.start;
                     if (gapLength < 15) continue;
                     let start = gap.start;
-                    let placedDuration = Math.min(duration, gapLength);
+                    let placedDuration = Math.min(effDuration, gapLength);
                     let withTravel = false;
                     if (travel > 0 && gapLength >= travel * 2 + 10) {
                         start = gap.start + travel;
-                        placedDuration = Math.min(duration, gapLength - travel * 2);
+                        placedDuration = Math.min(effDuration, gapLength - travel * 2);
                         withTravel = true;
                     }
                     if (placedDuration <= 0) continue;
@@ -3909,6 +3940,7 @@ class PlannificateurMaison {
                     }
                     placeInGaps(withTravel ? start - travel : start, start + placedDuration + (withTravel ? travel : 0));
                     placedLeisureNames.add(leisure.name);
+                    if (leisure.ecran) screenUsed += placedDuration;
                     placedLeisure = true;
                 }
             }
@@ -3939,6 +3971,11 @@ class PlannificateurMaison {
                 ...fillPool.filter(leisure => !placedLeisureNames.has(leisure.name)),
                 ...fillPool.filter(leisure => placedLeisureNames.has(leisure.name))
             ];
+            const leisureFitsGap = (leisure, gap) => {
+                if (isMiddayGap(gap) && !this.leisureAllowedMidday(leisure)) return false;
+                if (leisure.ecran && (schoolDay || screenRemaining() <= 0)) return false;
+                return true;
+            };
             let poolIndex = 0;
             let lastFillName = '';
             let lastFillBlock = null;
@@ -3946,14 +3983,11 @@ class PlannificateurMaison {
             while (guard++ < 200) {
                 const gapIndex = gaps.findIndex(gap => {
                     if (gap.end - gap.start < 15) return false;
-                    if (!isMiddayGap(gap)) return true;
-                    return orderedPool.some(leisure => this.leisureAllowedMidday(leisure));
+                    return orderedPool.some(leisure => leisureFitsGap(leisure, gap));
                 });
                 if (gapIndex === -1) break;
                 const gap = gaps[gapIndex];
-                const poolForGap = isMiddayGap(gap)
-                    ? orderedPool.filter(leisure => this.leisureAllowedMidday(leisure))
-                    : orderedPool;
+                const poolForGap = orderedPool.filter(leisure => leisureFitsGap(leisure, gap));
                 let leisure = poolForGap[poolIndex % poolForGap.length];
                 if (leisure.name === lastFillName && poolForGap.length > 1) {
                     poolIndex += 1;
@@ -3961,7 +3995,8 @@ class PlannificateurMaison {
                 }
                 poolIndex += 1;
                 lastFillName = leisure.name;
-                const placedDuration = Math.min(parseInt(leisure.duration, 10) || 0, gap.end - gap.start);
+                const placedDuration = Math.min(parseInt(leisure.duration, 10) || 0, gap.end - gap.start, leisure.ecran ? screenRemaining() : Infinity);
+                if (placedDuration <= 0) continue;
                 const accompagnant = leisure.accompagnant || '';
                 if (lastFillBlock
                     && lastFillBlock.label === `Loisir : ${leisure.name}`
@@ -3972,6 +4007,7 @@ class PlannificateurMaison {
                     lastFillBlock = { start: gap.start, end: gap.start + placedDuration, label: `Loisir : ${leisure.name}`, type: 'loisir', accompagnant };
                     blocks.push(lastFillBlock);
                 }
+                if (leisure.ecran) screenUsed += placedDuration;
                 placeInGaps(gap.start, gap.start + placedDuration);
             }
         }
@@ -4108,6 +4144,8 @@ class PlannificateurMaison {
                         <input type="time" class="wake-input" data-member-index="${index}" value="${this.escapeHtml(member.wakeTime || '07:00')}">
                         <span class="bedtime-label"><i class="fas fa-bed"></i> Coucher</span>
                         <input type="time" class="bedtime-input" data-member-index="${index}" value="${this.escapeHtml(member.bedtime || '20:30')}">
+                        <span class="bedtime-label"><i class="fas fa-tv"></i> Écran/sem. (min)</span>
+                        <input type="number" class="screen-input" data-member-index="${index}" min="0" step="15" value="${parseInt(member.screenTime, 10) || 0}">
                     </div>
                 `).join('');
         }
@@ -4145,6 +4183,14 @@ class PlannificateurMaison {
             const member = this.members[memberIndex];
             if (member) {
                 member.bedtime = input.value || '20:30';
+            }
+        });
+
+        document.querySelectorAll('#familyBedtimes .screen-input').forEach(input => {
+            const memberIndex = parseInt(input.dataset.memberIndex, 10);
+            const member = this.members[memberIndex];
+            if (member) {
+                member.screenTime = Math.max(0, parseInt(input.value, 10) || 0);
             }
         });
 
