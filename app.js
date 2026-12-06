@@ -3205,6 +3205,11 @@ class PlannificateurMaison {
         return (name || '').trim().toLowerCase();
     }
 
+    leisureBlockLabel(leisure) {
+        const prefix = leisure.type === 'obligation' ? 'Obligation' : 'Loisir';
+        return `${prefix} : ${leisure.name}`;
+    }
+
     getSharedLeisureGroups(dayIndex) {
         const groups = {};
         this.leisures.forEach(leisure => {
@@ -3788,7 +3793,7 @@ class PlannificateurMaison {
             if (travel > 0) {
                 blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
             }
-            blocks.push({ start, end: effEnd, label: `Loisir : ${leisure.name}`, type: leisure.type === 'obligation' ? 'obligation' : 'loisir', accompagnant: leisure.accompagnant || '' });
+            blocks.push({ start, end: effEnd, label: this.leisureBlockLabel(leisure), type: leisure.type === 'obligation' ? 'obligation' : 'loisir', accompagnant: leisure.accompagnant || '' });
             if (travel > 0) {
                 blocks.push({ start: effEnd, end: effEnd + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
             }
@@ -3885,8 +3890,8 @@ class PlannificateurMaison {
             const travel = parseInt(leisure.travel, 10) || 0;
             const others = shared.people.filter(p => p !== member.name);
             const label = others.length > 0
-                ? `Loisir : ${leisure.name} (avec ${others.join(', ')})`
-                : `Loisir : ${leisure.name}`;
+                ? `${this.leisureBlockLabel(leisure)} (avec ${others.join(', ')})`
+                : this.leisureBlockLabel(leisure);
             if (travel > 0) {
                 blocks.push({ start: shared.start - travel, end: shared.start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
             }
@@ -3921,7 +3926,7 @@ class PlannificateurMaison {
                     if (travel > 0) {
                         blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
-                    blocks.push({ start, end: start + effDuration, label: `Loisir : ${leisure.name}`, type: leisure.type === 'obligation' ? 'obligation' : 'loisir', accompagnant: leisure.accompagnant || '' });
+                    blocks.push({ start, end: start + effDuration, label: this.leisureBlockLabel(leisure), type: leisure.type === 'obligation' ? 'obligation' : 'loisir', accompagnant: leisure.accompagnant || '' });
                     if (travel > 0) {
                         blocks.push({ start: start + effDuration, end: start + effDuration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
@@ -3949,7 +3954,7 @@ class PlannificateurMaison {
                     if (withTravel) {
                         blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
-                    blocks.push({ start, end: start + placedDuration, label: `Loisir : ${leisure.name}`, type: leisure.type === 'obligation' ? 'obligation' : 'loisir', accompagnant: leisure.accompagnant || '' });
+                    blocks.push({ start, end: start + placedDuration, label: this.leisureBlockLabel(leisure), type: leisure.type === 'obligation' ? 'obligation' : 'loisir', accompagnant: leisure.accompagnant || '' });
                     if (withTravel) {
                         blocks.push({ start: start + placedDuration, end: start + placedDuration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
@@ -4019,13 +4024,13 @@ class PlannificateurMaison {
                 const accompagnant = leisure.accompagnant || '';
                 const fillType = leisure.type === 'obligation' ? 'obligation' : 'loisir';
                 if (lastFillBlock
-                    && lastFillBlock.label === `Loisir : ${leisure.name}`
+                    && lastFillBlock.label === this.leisureBlockLabel(leisure)
                     && lastFillBlock.end === gap.start
                     && lastFillBlock.accompagnant === accompagnant
                     && lastFillBlock.type === fillType) {
                     lastFillBlock.end = gap.start + placedDuration;
                 } else {
-                    lastFillBlock = { start: gap.start, end: gap.start + placedDuration, label: `Loisir : ${leisure.name}`, type: fillType, accompagnant };
+                    lastFillBlock = { start: gap.start, end: gap.start + placedDuration, label: this.leisureBlockLabel(leisure), type: fillType, accompagnant };
                     blocks.push(lastFillBlock);
                 }
                 if (leisure.ecran) screenUsed += placedDuration;

@@ -4,6 +4,9 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (30)
+- Les blocs d'obligations de l'agenda affichent « Obligation : … » au lieu de « Loisir : … »
+
 06/12 (29)
 - Correction : les obligations n'apparaissaient pas certains jours car un loisir aléatoire consommait le dernier créneau disponible ; les obligations sont maintenant **placées en priorité** avant les loisirs aléatoires
 - Les obligations sont posées au début du créneau (sans décalage aléatoire) pour laisser l'espace restant aux activités suivantes
