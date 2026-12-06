@@ -4,6 +4,11 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (19)
+- Les temps libres restants sont maintenant remplis avec un loisir pris parmi les activités disponibles, même si la durée indiquée ne tient pas (ex : un créneau de 15 min reçoit le loisir prévu pour 30 min, tronqué)
+- Si tous les loisirs sont déjà placés, ils sont réutilisés pour couvrir les temps libres restants ; les blocs identiques adjacents sont fusionnés
+- Correction au passage : les loisirs en commun retrouvent leur créneau partagé (la passe de remplissage ne doit pas s'appliquer aux calculs de disponibilité)
+
 06/12 (18)
 - Sur site : les loisirs aléatoires et les loisirs en commun ne sont plus placés dans le créneau du midi (12h00-14h00) car la personne est au bureau à ce moment-là
 - Le loisir est replacé dans un autre temps libre de la journée ; le créneau du midi reste affiché en temps libre

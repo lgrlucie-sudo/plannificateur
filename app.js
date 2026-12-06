@@ -3728,12 +3728,15 @@ class PlannificateurMaison {
 
         const middayWindow = this.getSurSiteMiddayWindow(member, dayIndex);
         const isMiddayGap = gap => middayWindow && gap.start < middayWindow.end && gap.end > middayWindow.start;
+        const placedLeisureNames = new Set();
         const sharedSlots = (options.skipRandomLeisures || options.skipAccompagnements)
             ? {}
             : this.getSharedLeisureSlots(dayIndex);
-        const randomLeisures = this.getPersonLeisures(member.name)
-            .filter(leisure => leisure.mode !== 'fixed' && this.leisureMatchesDay(leisure, dayIndex))
-            .sort((a, b) => this.hashString(member.name + dayIndex + a.name) - this.hashString(member.name + dayIndex + b.name));
+        const randomLeisures = options.skipRandomLeisures
+            ? []
+            : this.getPersonLeisures(member.name)
+                .filter(leisure => leisure.mode !== 'fixed' && this.leisureMatchesDay(leisure, dayIndex))
+                .sort((a, b) => this.hashString(member.name + dayIndex + a.name) - this.hashString(member.name + dayIndex + b.name));
         randomLeisures.forEach(leisure => {
             const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
             if (!shared || !shared.people.includes(member.name)) return;
@@ -3747,6 +3750,7 @@ class PlannificateurMaison {
                 blocks.push({ start: shared.start - travel, end: shared.start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
             }
             blocks.push({ start: shared.start, end: shared.end, label, type: 'loisir', accompagnant: leisure.accompagnant || '' });
+            placedLeisureNames.add(leisure.name);
             if (travel > 0) {
                 blocks.push({ start: shared.end, end: shared.end + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
             }
@@ -3775,6 +3779,7 @@ class PlannificateurMaison {
                         blocks.push({ start: start + duration, end: start + duration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
                     placeInGaps(start - travel, start + duration + travel);
+                    placedLeisureNames.add(leisure.name);
                     placedLeisure = true;
                 }
             }
@@ -3783,7 +3788,7 @@ class PlannificateurMaison {
                     const gap = gaps[(offset + step) % gaps.length];
                     if (isMiddayGap(gap)) continue;
                     const gapLength = gap.end - gap.start;
-                    if (gapLength < 20) continue;
+                    if (gapLength < 15) continue;
                     let start = gap.start;
                     let placedDuration = Math.min(duration, gapLength);
                     let withTravel = false;
@@ -3801,6 +3806,7 @@ class PlannificateurMaison {
                         blocks.push({ start: start + placedDuration, end: start + placedDuration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
                     placeInGaps(withTravel ? start - travel : start, start + placedDuration + (withTravel ? travel : 0));
+                    placedLeisureNames.add(leisure.name);
                     placedLeisure = true;
                 }
             }
@@ -3821,6 +3827,46 @@ class PlannificateurMaison {
             }
         });
 
+        const fillPool = randomLeisures.filter(leisure => {
+            if ((parseInt(leisure.duration, 10) || 0) <= 0) return false;
+            const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
+            return !(shared && shared.people.includes(member.name));
+        });
+        if (fillPool.length > 0) {
+            const orderedPool = [
+                ...fillPool.filter(leisure => !placedLeisureNames.has(leisure.name)),
+                ...fillPool.filter(leisure => placedLeisureNames.has(leisure.name))
+            ];
+            let poolIndex = 0;
+            let lastFillName = '';
+            let lastFillBlock = null;
+            let guard = 0;
+            while (guard++ < 200) {
+                const gapIndex = gaps.findIndex(gap => !isMiddayGap(gap) && gap.end - gap.start >= 15);
+                if (gapIndex === -1) break;
+                const gap = gaps[gapIndex];
+                let leisure = orderedPool[poolIndex % orderedPool.length];
+                if (leisure.name === lastFillName && orderedPool.length > 1) {
+                    poolIndex += 1;
+                    leisure = orderedPool[poolIndex % orderedPool.length];
+                }
+                poolIndex += 1;
+                lastFillName = leisure.name;
+                const placedDuration = Math.min(parseInt(leisure.duration, 10) || 0, gap.end - gap.start);
+                const accompagnant = leisure.accompagnant || '';
+                if (lastFillBlock
+                    && lastFillBlock.label === `Loisir : ${leisure.name}`
+                    && lastFillBlock.end === gap.start
+                    && lastFillBlock.accompagnant === accompagnant) {
+                    lastFillBlock.end = gap.start + placedDuration;
+                } else {
+                    lastFillBlock = { start: gap.start, end: gap.start + placedDuration, label: `Loisir : ${leisure.name}`, type: 'loisir', accompagnant };
+                    blocks.push(lastFillBlock);
+                }
+                placeInGaps(gap.start, gap.start + placedDuration);
+            }
+        }
+
         gaps.forEach(gap => {
             if (gap.end - gap.start >= 20) {
                 blocks.push({
@@ -3833,7 +3879,21 @@ class PlannificateurMaison {
         });
 
         blocks.sort((a, b) => a.start - b.start || a.end - b.end);
-        return blocks;
+        const merged = [];
+        blocks.forEach(block => {
+            const prev = merged[merged.length - 1];
+            if (prev
+                && prev.type === 'loisir'
+                && block.type === 'loisir'
+                && prev.label === block.label
+                && prev.accompagnant === block.accompagnant
+                && prev.end === block.start) {
+                prev.end = block.end;
+            } else {
+                merged.push(block);
+            }
+        });
+        return merged;
     }
 
     parseTimeToMinutes(value) {
