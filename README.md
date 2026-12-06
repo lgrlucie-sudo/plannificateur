@@ -4,6 +4,12 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (32)
+- Nouveau menu « Comptes » avec un onglet Compte commun : le total du compte est affiché en haut, modifiable manuellement via « Modifier le total »
+- Ajout d'opérations Dépense / Épargne avec catégorie (Alimentation, Santé/médecine, Habitation, Transports, Dépenses personnelles, Banque, Voyage, Dettes, Epargnes, Dons), libellé, montant et date
+- Liste des opérations modifiables et supprimables ; les épargnes incrémentent le total, les dépenses le décrémentent
+- Nouvel onglet Récapitulatif mensuel : sélecteur de mois, totaux dépenses / épargnes / variation nette et tableau par catégorie
+
 06/12 (31)
 - Une obligation réglée sur « Possible sur site le midi ? = Non » n'est jamais planifiée entre 12h00 et 14h00, pour toutes les personnes (elle ne peut pas non plus y être tronquée)
 - Avec « Oui », elle peut être placée le midi comme avant

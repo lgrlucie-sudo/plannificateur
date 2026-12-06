@@ -49,6 +49,10 @@
                 <i class="fas fa-boxes-stacked"></i>
                 <span>Stock</span>
             </button>
+            <button class="nav-btn" data-section="comptes">
+                <i class="fas fa-wallet"></i>
+                <span>Comptes</span>
+            </button>
             <button class="nav-btn" data-section="admin">
                 <i class="fas fa-cog"></i>
                 <span>Admin</span>
@@ -108,6 +112,15 @@
                         <h3>Stock Alimentaire</h3>
                         <p>Consultez vos aliments par lieu de rangement et suivez les dates de péremption.</p>
                         <button class="btn-primary">Voir le stock</button>
+                    </div>
+                    
+                    <div class="feature-card" data-section="comptes">
+                        <div class="card-icon comptes">
+                            <i class="fas fa-wallet"></i>
+                        </div>
+                        <h3>Gestion des comptes</h3>
+                        <p>Suivez le compte commun : dépenses, épargnes et récapitulatif par mois.</p>
+                        <button class="btn-primary">Gérer les comptes</button>
                     </div>
                     
                     <div class="feature-card" data-section="admin">
@@ -407,6 +420,53 @@
 
                 <div class="food-summary" id="foodSummary"></div>
                 <div class="food-groups" id="foodGroups"></div>
+            </section>
+
+            <!-- Comptes Section -->
+            <section id="comptes" class="section">
+                <div class="section-header">
+                    <h2>Gestion des comptes</h2>
+                    <p class="subtitle">Compte commun : dépenses et épargnes, avec récapitulatif par mois</p>
+                </div>
+
+                <!-- Comptes Tabs -->
+                <div class="accounts-tabs">
+                    <button class="accounts-tab-btn active" data-tab="accountCommun">
+                        <i class="fas fa-wallet"></i>
+                        <span>Compte commun</span>
+                    </button>
+                    <button class="accounts-tab-btn" data-tab="accountRecap">
+                        <i class="fas fa-chart-pie"></i>
+                        <span>Récapitulatif mensuel</span>
+                    </button>
+                </div>
+
+                <div class="accounts-tab-content">
+                    <!-- Compte commun Tab -->
+                    <div id="accountCommun" class="accounts-tab-pane active">
+                        <div class="accounts-actions">
+                            <button class="btn-secondary" id="editAccountBalanceBtn">
+                                <i class="fas fa-pen"></i> Modifier le total
+                            </button>
+                            <button class="btn-primary" id="addAccountEntryBtn">
+                                <i class="fas fa-plus"></i> Ajouter une opération
+                            </button>
+                        </div>
+                        <div class="account-balance-card" id="accountBalanceCard"></div>
+                        <div class="account-entries" id="accountEntriesList"></div>
+                    </div>
+
+                    <!-- Récapitulatif Tab -->
+                    <div id="accountRecap" class="accounts-tab-pane">
+                        <div class="accounts-actions">
+                            <div class="recap-month-select">
+                                <label for="accountRecapMonth">Mois :</label>
+                                <select id="accountRecapMonth"></select>
+                            </div>
+                        </div>
+                        <div id="accountRecapContent"></div>
+                    </div>
+                </div>
             </section>
 
             <!-- Admin Section -->
@@ -1114,6 +1174,49 @@
             <div class="form-actions">
                 <button class="btn-secondary" onclick="app.closeAllForms()">Annuler</button>
                 <button class="btn-primary" onclick="app.saveLeisure()">
+                    <i class="fas fa-save"></i> Enregistrer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Account Entry Form Overlay -->
+    <div id="accountEntryFormOverlay" class="form-overlay">
+        <div class="form-modal">
+            <div class="form-header">
+                <h3 id="accountEntryFormTitle">Ajouter une opération</h3>
+                <button class="form-close"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="form-body">
+                <div class="form-group">
+                    <label for="accountEntryType">Type d'opération *</label>
+                    <select id="accountEntryType">
+                        <option value="depense">Dépense</option>
+                        <option value="epargne">Épargne</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="accountEntryCategory">Catégorie *</label>
+                    <select id="accountEntryCategory"></select>
+                </div>
+                <div class="form-group">
+                    <label for="accountEntryLabel">Libellé</label>
+                    <input type="text" id="accountEntryLabel" placeholder="Ex : Courses Leclerc">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="accountEntryAmount">Montant (€) *</label>
+                        <input type="number" id="accountEntryAmount" min="0" step="0.01" placeholder="Ex : 45,90">
+                    </div>
+                    <div class="form-group">
+                        <label for="accountEntryDate">Date *</label>
+                        <input type="date" id="accountEntryDate">
+                    </div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="btn-secondary" onclick="app.closeAllForms()">Annuler</button>
+                <button class="btn-primary" onclick="app.saveAccountEntry()">
                     <i class="fas fa-save"></i> Enregistrer
                 </button>
             </div>
