@@ -680,10 +680,19 @@
                     <input type="text" id="appointmentLocation" placeholder="Ex: Clinique Saint-Jean">
                 </div>
                 <div class="form-group">
-                    <label for="appointmentTargetMonth">Mois cible *</label>
-                    <select id="appointmentTargetMonth">
-                        <option value="">Sélectionnez un mois</option>
+                    <label for="appointmentPerson">Personne concernée</label>
+                    <select id="appointmentPerson">
+                        <option value="">Aucune personne sélectionnée</option>
                     </select>
+                </div>
+                <div class="form-group">
+                    <label for="appointmentTargetMonth">Mois cible *</label>
+                    <div class="form-row">
+                        <select id="appointmentTargetMonth">
+                            <option value="">Sélectionnez un mois</option>
+                        </select>
+                        <select id="appointmentTargetYear"></select>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="appointmentReminder">Rappel (mois avant) *</label>
