@@ -3464,18 +3464,20 @@ class PlannificateurMaison {
         return adults[0].index;
     }
 
+    getDayTaskAssignments(member, dayIndex) {
+        if (!this.isValidDistribution(this.distribution)) return [];
+        const day = this.distribution.days.find(d => d.dayIndex === dayIndex);
+        if (!day || !Array.isArray(day.entries)) return [];
+        const entry = day.entries.find(e => e.member && e.member.name === member.name);
+        if (!entry || !Array.isArray(entry.assigned)) return [];
+        return entry.assigned.filter(t => t && !t.done && t.title);
+    }
+
     buildDayBlocks(member, memberIndex, dayIndex, options = {}) {
         const status = this.getDayStatusFor(member, dayIndex);
         const blocks = [];
         const bedtime = this.getBedtime(member);
         const wake = this.getWakeTime(member);
-
-        if (status === 'En cong\u00e9s') {
-            return [
-                { start: wake, end: Math.max(wake, bedtime - 15), label: 'Journ\u00e9e de cong\u00e9s', type: 'conges' },
-                { start: Math.max(wake, bedtime - 15), end: bedtime, label: 'Coucher', type: 'coucher' }
-            ];
-        }
 
         if (this.isSchoolStatus(status)) {
             this.schoolSchedule.forEach((slot, index) => {
@@ -3700,6 +3702,21 @@ class PlannificateurMaison {
                         blocks.push({ start: start + duration, end: start + duration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
                     }
                     placeInGaps(start - travel, start + duration + travel);
+                    break;
+                }
+            }
+        });
+
+        const dayTasks = this.getDayTaskAssignments(member, dayIndex);
+        dayTasks.forEach(task => {
+            const duration = parseInt(task.duration, 10) || 0;
+            if (duration <= 0) return;
+            for (let i = 0; i < gaps.length; i++) {
+                const gap = gaps[i];
+                if (gap.end - gap.start >= duration) {
+                    blocks.push({ start: gap.start, end: gap.start + duration, label: `T\u00e2che : ${task.title}`, type: 'tache' });
+                    gaps[i] = { start: gap.start + duration, end: gap.end };
+                    if (gaps[i].end <= gaps[i].start) gaps.splice(i, 1);
                     break;
                 }
             }

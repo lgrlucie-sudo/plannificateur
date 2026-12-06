@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (11)
+- Congés : plus de bloc « Journée de congés » — le planning reste affiché avec rituels, loisirs, repas et temps libre (sans travail ni école)
+- Agenda : les tâches ménagères distribuées dans le menu Tâches apparaissent dans le planning de chaque membre, placées dans les temps libres avec une période dédiée
+
 06/12 (10)
 - Loisirs en commun : si plusieurs membres ont une activité aléatoire du même nom (ex : jeu de société), l'Agenda leur réserve une plage horaire commune pour jouer ensemble
 - Le bloc indique « (avec ...) » et un badge « En commun avec » apparaît sur les cartes Loisir ; sans créneau commun disponible, chaque personne garde son placement individuel

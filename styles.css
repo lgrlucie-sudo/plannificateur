@@ -2859,6 +2859,12 @@ input:read-only {
     margin-bottom: 0;
 }
 
+/* ===== Blocs tâches ménagères ===== */
+.agenda-block-tache {
+    border-left-color: #e67e22;
+    background: rgba(230, 126, 34, 0.12);
+}
+
 /* ===== Blocs coucher et préparation de repas ===== */
 .agenda-block-coucher {
     border-left-color: #34495e;
