@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (31)
+- Une obligation réglée sur « Possible sur site le midi ? = Non » n'est jamais planifiée entre 12h00 et 14h00, pour toutes les personnes (elle ne peut pas non plus y être tronquée)
+- Avec « Oui », elle peut être placée le midi comme avant
+
 06/12 (30)
 - Les blocs d'obligations de l'agenda affichent « Obligation : … » au lieu de « Loisir : … »
 

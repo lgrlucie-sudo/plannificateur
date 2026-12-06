@@ -3237,8 +3237,11 @@ class PlannificateurMaison {
                 const busy = blocks.filter(b => b.type !== 'libre');
                 let gaps = this.computeFreeGaps(busy, this.getBedtime(member), this.getWakeTime(member));
                 const middayWindow = this.getSurSiteMiddayWindow(member, dayIndex);
-                if (middayWindow && !this.leisureAllowedMidday(leisure)) {
-                    gaps = gaps.filter(gap => gap.end <= middayWindow.start || gap.start >= middayWindow.end);
+                if (!this.leisureAllowedMidday(leisure)) {
+                    const window = leisure.type === 'obligation' ? { start: 720, end: 840 } : middayWindow;
+                    if (window) {
+                        gaps = gaps.filter(gap => gap.end <= window.start || gap.start >= window.end);
+                    }
                 }
                 return gaps;
             });
@@ -3867,6 +3870,11 @@ class PlannificateurMaison {
 
         const middayWindow = this.getSurSiteMiddayWindow(member, dayIndex);
         const isMiddayGap = gap => middayWindow && gap.start < middayWindow.end && gap.end > middayWindow.start;
+        const universalMiddayGap = gap => gap.start < 840 && gap.end > 720;
+        const middayBlocked = (leisure, gap) => {
+            if (this.leisureAllowedMidday(leisure)) return false;
+            return leisure.type === 'obligation' ? universalMiddayGap(gap) : isMiddayGap(gap);
+        };
         const placedLeisureNames = new Set();
         const sharedSlots = (options.skipRandomLeisures || options.skipAccompagnements)
             ? {}
@@ -3885,7 +3893,7 @@ class PlannificateurMaison {
         randomLeisures.forEach(leisure => {
             const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
             if (!shared || !shared.people.includes(member.name)) return;
-            if (isMiddayGap(shared) && !this.leisureAllowedMidday(leisure)) return;
+            if (middayBlocked(leisure, shared)) return;
             if (leisure.ecran && (schoolDay || shared.end - shared.start > screenRemaining())) return;
             const travel = parseInt(leisure.travel, 10) || 0;
             const others = shared.people.filter(p => p !== member.name);
@@ -3917,7 +3925,7 @@ class PlannificateurMaison {
             let placedLeisure = false;
             for (let step = 0; step < gaps.length && !placedLeisure; step++) {
                 const gap = gaps[(offset + step) % gaps.length];
-                if (isMiddayGap(gap) && !this.leisureAllowedMidday(leisure)) continue;
+                if (middayBlocked(leisure, gap)) continue;
                 if (gap.end - gap.start >= required) {
                     const slack = gap.end - gap.start - required;
                     const start = leisure.type === 'obligation'
@@ -3939,7 +3947,7 @@ class PlannificateurMaison {
             if (!placedLeisure) {
                 for (let step = 0; step < gaps.length && !placedLeisure; step++) {
                     const gap = gaps[(offset + step) % gaps.length];
-                    if (isMiddayGap(gap) && !this.leisureAllowedMidday(leisure)) continue;
+                    if (middayBlocked(leisure, gap)) continue;
                     const gapLength = gap.end - gap.start;
                     if (gapLength < Math.min(15, effDuration)) continue;
                     let start = gap.start;
@@ -3995,7 +4003,7 @@ class PlannificateurMaison {
                 .filter(leisure => leisure.type === 'obligation' && placedLeisureNames.has(leisure.name))
                 .map(leisure => leisure.name));
             const leisureFitsGap = (leisure, gap) => {
-                if (isMiddayGap(gap) && !this.leisureAllowedMidday(leisure)) return false;
+                if (middayBlocked(leisure, gap)) return false;
                 if (leisure.ecran && (schoolDay || screenRemaining() <= 0)) return false;
                 if (leisure.type === 'obligation' && usedObligations.has(leisure.name)) return false;
                 return true;
