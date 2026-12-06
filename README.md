@@ -4,6 +4,11 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (23)
+- Correction : un coucher réglé après minuit (ex. 1h00) était interprété comme 1h du matin en cours de journée, ce qui inversait le bloc Coucher (7h30 - 1h00) et cassait l'agenda
+- Un coucher avant 6h00 est maintenant compté comme le lendemain : la journée s'étend du réveil jusqu'à 1h00, le bloc Coucher s'affiche 0h45 - 1h00 et tous les blocs restent dans l'ordre chronologique
+- Les horaires après minuit s'affichent modulo 24h (ex. 25h00 affiché 1h00)
+
 06/12 (22)
 - Correction : les horaires des loisirs « Fixe » n'étaient pas enregistrés à la sauvegarde du formulaire — ils apparaissaient « Fixe · -- » et le bloc ne s'affichait jamais dans l'agenda
 - Les loisirs fixes créés avant cette correction doivent être modifiés une fois pour ressaisir leurs horaires

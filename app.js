@@ -3450,7 +3450,7 @@ class PlannificateurMaison {
     }
 
     formatMinutes(minutes) {
-        const m = Math.max(0, Math.round(minutes));
+        const m = ((Math.max(0, Math.round(minutes)) % 1440) + 1440) % 1440;
         return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
     }
 
@@ -3556,7 +3556,8 @@ class PlannificateurMaison {
 
     getBedtime(member) {
         const bedtime = this.parseTimeToMinutes(member.bedtime);
-        return bedtime === null ? this.defaultBedtime : bedtime;
+        if (bedtime === null) return this.defaultBedtime;
+        return bedtime < 360 ? bedtime + 1440 : bedtime;
     }
 
     getWakeTime(member) {
