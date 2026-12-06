@@ -4,6 +4,11 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (22)
+- Correction : les horaires des loisirs « Fixe » n'étaient pas enregistrés à la sauvegarde du formulaire — ils apparaissaient « Fixe · -- » et le bloc ne s'affichait jamais dans l'agenda
+- Les loisirs fixes créés avant cette correction doivent être modifiés une fois pour ressaisir leurs horaires
+- Le bouton « Régénérer l'agenda » devient « Nouvelle répartition des loisirs » avec une info-bulle explicative (l'intitulé précédent s'affichait mal)
+
 06/12 (21)
 - Nouveau bouton « Régénérer l'agenda » dans l'onglet Agenda : relance le calcul complet du planning avec une nouvelle répartition des loisirs aléatoires et des créneaux en commun
 - Les placements restent calculés à partir des règles (travail, école, rituels, repas, accompagnements, tâches, midi sur site) — seule la répartition aléatoire change à chaque clic

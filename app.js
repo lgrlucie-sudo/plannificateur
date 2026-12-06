@@ -3249,7 +3249,7 @@ class PlannificateurMaison {
             return;
         }
 
-        const leisure = { person, name, mode, duration, day, travel, possibleSurSite };
+        const leisure = { person, name, mode, duration, day, travel, possibleSurSite, start, end };
         const accompagnantSelect = document.getElementById('leisureAccompagnant');
         const accompagnant = accompagnantSelect ? accompagnantSelect.value : '';
         const personMember = this.members.find(m => m.name === person);
