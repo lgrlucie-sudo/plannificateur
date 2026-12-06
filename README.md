@@ -4,6 +4,14 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (2)
+- Onglet Agenda refait : un onglet par personne avec sélecteur de jour et journée type générée automatiquement (École 9h-11h30 / 13h30-16h30, Cantine 11h30-13h30, Garderie 16h30-18h30, Télétravail 9h-12h / 14h-18h, Sur site 9h-12h / 14h-17h30)
+- Trajets automatiques : 10 min avant/après l'école ou la garderie, 30 min avant/après le travail sur site, et 20 min aller/retour garderie assignés à un adulte majeur
+- Admin : nouveaux statuts hebdomadaires École, École/Cantine, École/Garderie, École/Cantine/Garderie
+- Admin : onglet Rituels — tâches du matin et du soir avec durée par personne, placées automatiquement dans l'Agenda
+- Admin : onglet Loisirs par personne — activités fixes (horaire défini) ou aléatoires (placées dans les temps libres)
+- Temps libres restants affichés comme « à planifier en auto »
+
 06/12
 - Section Menus : agenda des repas (déjeuner / dîner) pour les 7 jours de la semaine
 - Liste de courses générée automatiquement depuis les repas planifiés, triée par type d'ingrédient (Fruits, Légumes, Viandes, Produits laitiers, ...) avec cases à cocher

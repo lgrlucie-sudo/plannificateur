@@ -21,6 +21,11 @@ class PlannificateurMaison {
             this.distribution = null;
         }
         this.foods = this.loadStoredData('foods', []);
+        const storedRituals = this.loadStoredData('rituals', null);
+        this.rituals = (storedRituals && typeof storedRituals === 'object' && !Array.isArray(storedRituals))
+            ? { morning: storedRituals.morning || {}, evening: storedRituals.evening || {} }
+            : { morning: {}, evening: {} };
+        this.leisures = this.loadStoredData('leisures', []);
         const storedMenuPlan = this.loadStoredData('menuPlan', null);
         this.menuPlan = (storedMenuPlan && Array.isArray(storedMenuPlan.dejeuner) && Array.isArray(storedMenuPlan.diner))
             ? storedMenuPlan
@@ -61,10 +66,30 @@ class PlannificateurMaison {
         // Current editing item
         this.currentEditIndex = null;
         this.currentEditType = null;
+        this.editingRitual = null;
+        this.editingLeisureIndex = null;
         
         // Days of week
         this.daysOfWeek = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-        this.statusOptions = ['Sur site', 'Télétravail', "À l'école", 'En congés'];
+        this.statusOptions = ['Sur site', 'Télétravail', 'École', 'École/Cantine', 'École/Garderie', 'École/Cantine/Garderie', 'En congés'];
+
+        // Agenda : horaires de journée type (minutes depuis minuit)
+        this.schoolSchedule = [{ start: 540, end: 690 }, { start: 810, end: 990 }];
+        this.cantineSchedule = [{ start: 690, end: 810 }];
+        this.garderieSchedule = [{ start: 990, end: 1110 }];
+        this.remoteWorkSchedule = [{ start: 540, end: 720 }, { start: 840, end: 1080 }];
+        this.onSiteWorkSchedule = [{ start: 540, end: 720 }, { start: 840, end: 1050 }];
+        this.schoolTravelMinutes = 10;
+        this.onSiteTravelMinutes = 30;
+        this.garderieEscortMinutes = 20;
+        this.dayStart = 420;
+        this.dayEnd = 1230;
+        this.lunchSlot = { start: 720, end: 840 };
+
+        // Agenda : état courant
+        this.currentAgendaDay = 0;
+        this.currentAgendaPerson = 0;
+        this.ritualKindLabels = { morning: 'Rituel du matin', evening: 'Rituel du soir' };
 
         // House tasks options
         this.currentTaskTab = 'task-list';
@@ -167,6 +192,14 @@ class PlannificateurMaison {
         
         document.getElementById('addMealBtn')?.addEventListener('click', () => {
             this.openMealForm();
+        });
+
+        document.getElementById('addRitualTaskBtn')?.addEventListener('click', () => {
+            this.openRitualForm();
+        });
+
+        document.getElementById('addLeisureBtn')?.addEventListener('click', () => {
+            this.openLeisureForm();
         });
         
         // Form overlay close
@@ -351,6 +384,11 @@ class PlannificateurMaison {
         if (section === 'menus') {
             this.switchMenuTab(this.currentMenuTab);
         }
+
+        // If switching to agenda, refresh the per-person day view
+        if (section === 'schedule') {
+            this.renderAgenda();
+        }
     }
     
     switchMenuTab(tab) {
@@ -380,6 +418,12 @@ class PlannificateurMaison {
         document.querySelectorAll('.admin-tab-pane').forEach(pane => {
             pane.classList.toggle('active', pane.id === tab);
         });
+
+        if (tab === 'rituals') {
+            this.renderRituals();
+        } else if (tab === 'leisures') {
+            this.renderLeisures();
+        }
     }
     
     switchAppointmentTab(tab) {
@@ -612,6 +656,10 @@ class PlannificateurMaison {
             'Sur site': 'status-site',
             'Télétravail': 'status-remote',
             "À l'école": 'status-school',
+            'École': 'status-school',
+            'École/Cantine': 'status-school',
+            'École/Garderie': 'status-school',
+            'École/Cantine/Garderie': 'status-school',
             'En congés': 'status-vacation'
         };
         return classes[status] || 'status-site';
@@ -2867,6 +2915,648 @@ class PlannificateurMaison {
         this.renderDistribution();
     }
 
+    // ===== Rituels (Admin) =====
+    getRitualTasks(kind, person) {
+        const list = (this.rituals[kind] || {})[person];
+        return Array.isArray(list) ? list : [];
+    }
+
+    openRitualForm(kind = 'morning', person = null, taskIndex = null) {
+        const overlay = document.getElementById('ritualFormOverlay');
+        const personSelect = document.getElementById('ritualPerson');
+        personSelect.innerHTML = '<option value="">S\u00e9lectionnez une personne</option>' +
+            this.members.map(member => `<option value="${this.escapeHtml(member.name)}">${this.escapeHtml(member.name)}</option>`).join('');
+
+        if (taskIndex !== null && person) {
+            const task = this.getRitualTasks(kind, person)[taskIndex];
+            if (!task) return;
+            this.editingRitual = { kind, person, taskIndex };
+            document.getElementById('ritualFormTitle').textContent = 'Modifier la t\u00e2che du rituel';
+            document.getElementById('ritualPerson').value = person;
+            document.getElementById('ritualKind').value = kind;
+            document.getElementById('ritualTaskName').value = task.name || '';
+            document.getElementById('ritualTaskDuration').value = task.duration || 10;
+        } else {
+            this.editingRitual = null;
+            document.getElementById('ritualFormTitle').textContent = 'Ajouter une t\u00e2che de rituel';
+            document.getElementById('ritualPerson').value = person || '';
+            document.getElementById('ritualKind').value = kind;
+            document.getElementById('ritualTaskName').value = '';
+            document.getElementById('ritualTaskDuration').value = 10;
+        }
+
+        overlay.classList.add('active');
+    }
+
+    saveRitual() {
+        const person = document.getElementById('ritualPerson').value;
+        const kind = document.getElementById('ritualKind').value;
+        const name = document.getElementById('ritualTaskName').value.trim();
+        const duration = parseInt(document.getElementById('ritualTaskDuration').value, 10);
+
+        if (!person) {
+            alert('Veuillez s\u00e9lectionner une personne');
+            return;
+        }
+        if (!name) {
+            alert('Veuillez entrer le nom de la t\u00e2che');
+            return;
+        }
+        if (!duration || duration <= 0) {
+            alert('Veuillez entrer une dur\u00e9e valide en minutes');
+            return;
+        }
+
+        if (!this.rituals[kind]) {
+            this.rituals[kind] = {};
+        }
+        if (!Array.isArray(this.rituals[kind][person])) {
+            this.rituals[kind][person] = [];
+        }
+
+        const task = { name, duration };
+        if (this.editingRitual) {
+            const previous = this.editingRitual;
+            if (previous.kind === kind && previous.person === person) {
+                this.rituals[kind][person][previous.taskIndex] = task;
+            } else {
+                this.rituals[previous.kind][previous.person].splice(previous.taskIndex, 1);
+                this.rituals[kind][person].push(task);
+            }
+        } else {
+            this.rituals[kind][person].push(task);
+        }
+
+        this.editingRitual = null;
+        this.saveData();
+        this.closeAllForms();
+        this.renderRituals();
+    }
+
+    deleteRitual(kind, person, taskIndex) {
+        if (!confirm('\u00cates-vous s\u00fbr de vouloir supprimer cette t\u00e2che du rituel ?')) return;
+        const list = this.getRitualTasks(kind, person);
+        list.splice(taskIndex, 1);
+        this.saveData();
+        this.renderRituals();
+    }
+
+    renderRituals() {
+        const container = document.getElementById('ritualsList');
+        if (!container) return;
+
+        if (this.members.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-sun"></i>
+                    <p>Ajoutez d'abord des membres pour d\u00e9finir leurs rituels</p>
+                </div>
+            `;
+            return;
+        }
+
+        const renderKind = (kind, icon) => {
+            const cards = this.members.map(member => {
+                const tasks = this.getRitualTasks(kind, member.name);
+                const total = tasks.reduce((sum, task) => sum + (parseInt(task.duration, 10) || 0), 0);
+                const taskRows = tasks.length === 0
+                    ? '<p class="ritual-empty">Aucune t\u00e2che d\u00e9finie</p>'
+                    : tasks.map((task, taskIndex) => `
+                        <div class="ritual-task-row">
+                            <span class="ritual-task-name">${this.escapeHtml(task.name)}</span>
+                            <span class="ritual-task-duration">${task.duration} min</span>
+                            <span class="card-actions">
+                                <button class="btn-edit" onclick="app.openRitualForm('${kind}', '${this.escapeHtml(member.name).replace(/'/g, "\\'")}', ${taskIndex})">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn-delete" onclick="app.deleteRitual('${kind}', '${this.escapeHtml(member.name).replace(/'/g, "\\'")}', ${taskIndex})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </span>
+                        </div>
+                    `).join('');
+                return `
+                    <div class="ritual-person-card">
+                        <div class="ritual-person-header">
+                            <span class="member-name">${this.escapeHtml(member.name)}</span>
+                            <span class="ritual-total">${tasks.length} t\u00e2che(s) \u00b7 ${total} min</span>
+                        </div>
+                        <div class="ritual-tasks">${taskRows}</div>
+                        <button class="btn-secondary" onclick="app.openRitualForm('${kind}', '${this.escapeHtml(member.name).replace(/'/g, "\\'")}')">
+                            <i class="fas fa-plus"></i> Ajouter une t\u00e2che
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="ritual-section">
+                    <h4><i class="fas ${icon}"></i> ${this.ritualKindLabels[kind]}</h4>
+                    <div class="ritual-cards">${cards}</div>
+                </div>
+            `;
+        };
+
+        container.innerHTML = renderKind('morning', 'fa-sun') + renderKind('evening', 'fa-moon');
+    }
+
+    // ===== Loisirs (Admin) =====
+    getPersonLeisures(person) {
+        return this.leisures.filter(leisure => leisure.person === person);
+    }
+
+    openLeisureForm(leisureIndex = null) {
+        const overlay = document.getElementById('leisureFormOverlay');
+        const personSelect = document.getElementById('leisurePerson');
+        personSelect.innerHTML = '<option value="">S\u00e9lectionnez une personne</option>' +
+            this.members.map(member => `<option value="${this.escapeHtml(member.name)}">${this.escapeHtml(member.name)}</option>`).join('');
+
+        if (leisureIndex !== null && this.leisures[leisureIndex]) {
+            const leisure = this.leisures[leisureIndex];
+            this.editingLeisureIndex = leisureIndex;
+            document.getElementById('leisureFormTitle').textContent = 'Modifier une activit\u00e9 de loisir';
+            document.getElementById('leisurePerson').value = leisure.person || '';
+            document.getElementById('leisureName').value = leisure.name || '';
+            document.getElementById('leisureMode').value = leisure.mode || 'random';
+            document.getElementById('leisureDuration').value = leisure.duration || 30;
+            document.getElementById('leisureStart').value = leisure.start || '';
+            document.getElementById('leisureEnd').value = leisure.end || '';
+        } else {
+            this.editingLeisureIndex = null;
+            document.getElementById('leisureFormTitle').textContent = 'Ajouter une activit\u00e9 de loisir';
+            document.getElementById('leisurePerson').value = '';
+            document.getElementById('leisureName').value = '';
+            document.getElementById('leisureMode').value = 'random';
+            document.getElementById('leisureDuration').value = 30;
+            document.getElementById('leisureStart').value = '';
+            document.getElementById('leisureEnd').value = '';
+        }
+
+        overlay.classList.add('active');
+    }
+
+    saveLeisure() {
+        const person = document.getElementById('leisurePerson').value;
+        const name = document.getElementById('leisureName').value.trim();
+        const mode = document.getElementById('leisureMode').value;
+        const duration = parseInt(document.getElementById('leisureDuration').value, 10);
+        const start = document.getElementById('leisureStart').value;
+        const end = document.getElementById('leisureEnd').value;
+
+        if (!person) {
+            alert('Veuillez s\u00e9lectionner une personne');
+            return;
+        }
+        if (!name) {
+            alert('Veuillez entrer le nom de l\u2019activit\u00e9');
+            return;
+        }
+        if (!duration || duration <= 0) {
+            alert('Veuillez entrer une dur\u00e9e valide en minutes');
+            return;
+        }
+        if (mode === 'fixed' && (!start || !end)) {
+            alert('Veuillez indiquer l\u2019heure de d\u00e9but et de fin de l\u2019activit\u00e9 fixe');
+            return;
+        }
+
+        const leisure = { person, name, mode, duration };
+        if (mode === 'fixed') {
+            leisure.start = start;
+            leisure.end = end;
+        }
+
+        if (this.editingLeisureIndex !== null) {
+            this.leisures[this.editingLeisureIndex] = leisure;
+        } else {
+            this.leisures.push(leisure);
+        }
+
+        this.editingLeisureIndex = null;
+        this.saveData();
+        this.closeAllForms();
+        this.renderLeisures();
+    }
+
+    deleteLeisure(leisureIndex) {
+        if (!confirm('\u00cates-vous s\u00fbr de vouloir supprimer cette activit\u00e9 ?')) return;
+        this.leisures.splice(leisureIndex, 1);
+        this.saveData();
+        this.renderLeisures();
+    }
+
+    renderLeisures() {
+        const container = document.getElementById('leisuresList');
+        if (!container) return;
+
+        if (this.members.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-gamepad"></i>
+                    <p>Ajoutez d'abord des membres pour d\u00e9finir leurs loisirs</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = this.members.map((member, memberIndex) => {
+            const leisures = this.getPersonLeisures(member.name);
+            const rows = leisures.length === 0
+                ? '<p class="ritual-empty">Aucune activit\u00e9 d\u00e9finie</p>'
+                : leisures.map(leisure => {
+                    const globalIndex = this.leisures.indexOf(leisure);
+                    const detail = leisure.mode === 'fixed'
+                        ? `<span class="leisure-badge leisure-fixed"><i class="fas fa-clock"></i> Fixe \u00b7 ${this.escapeHtml(leisure.start)} - ${this.escapeHtml(leisure.end)}</span>`
+                        : `<span class="leisure-badge leisure-random"><i class="fas fa-dice"></i> Al\u00e9atoire \u00b7 ${leisure.duration} min</span>`;
+                    return `
+                        <div class="ritual-task-row">
+                            <span class="ritual-task-name">${this.escapeHtml(leisure.name)}</span>
+                            ${detail}
+                            <span class="card-actions">
+                                <button class="btn-edit" onclick="app.openLeisureForm(${globalIndex})">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn-delete" onclick="app.deleteLeisure(${globalIndex})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </span>
+                        </div>
+                    `;
+                }).join('');
+            return `
+                <div class="ritual-person-card">
+                    <div class="ritual-person-header">
+                        <span class="member-name">${this.escapeHtml(member.name)}</span>
+                        <span class="ritual-total">${leisures.length} activit\u00e9(s)</span>
+                    </div>
+                    <div class="ritual-tasks">${rows}</div>
+                    <button class="btn-secondary" onclick="app.openLeisureForm()">
+                        <i class="fas fa-plus"></i> Ajouter une activit\u00e9
+                    </button>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // ===== Agenda : journ\u00e9e type par personne =====
+    normalizeStatus(status) {
+        if (status === "\u00c0 l'\u00e9cole") return '\u00c9cole';
+        return status;
+    }
+
+    isSchoolStatus(status) {
+        return typeof status === 'string' && status.indexOf('\u00c9cole') === 0;
+    }
+
+    statusHasPart(status, part) {
+        return typeof status === 'string' && status.split('/').indexOf(part) !== -1;
+    }
+
+    formatMinutes(minutes) {
+        const m = Math.max(0, Math.round(minutes));
+        return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
+    }
+
+    hashString(text) {
+        let hash = 0;
+        for (let i = 0; i < text.length; i++) {
+            hash = (hash * 31 + text.charCodeAt(i)) | 0;
+        }
+        return Math.abs(hash);
+    }
+
+    getDayStatusFor(member, dayIndex) {
+        return this.normalizeStatus(this.getDayStatus(member, dayIndex));
+    }
+
+    isAdult(member) {
+        return (parseInt(member.age, 10) || 0) >= 18;
+    }
+
+    getGarderieEscortIndex(dayIndex) {
+        const childNeedsEscort = this.members.some(member =>
+            this.isSchoolStatus(this.getDayStatusFor(member, dayIndex)) &&
+            this.statusHasPart(this.getDayStatusFor(member, dayIndex), 'Garderie')
+        );
+        if (!childNeedsEscort) return -1;
+
+        const adults = this.members
+            .map((member, index) => ({ member, index }))
+            .filter(entry => this.isAdult(entry.member));
+        if (adults.length === 0) return -1;
+
+        const remoteAdults = adults.filter(entry => this.getDayStatusFor(entry.member, dayIndex) === 'T\u00e9l\u00e9travail');
+        if (remoteAdults.length > 0) return remoteAdults[0].index;
+
+        const availableAdults = adults.filter(entry => this.getDayStatusFor(entry.member, dayIndex) !== 'En cong\u00e9s');
+        if (availableAdults.length > 0) return availableAdults[0].index;
+
+        return adults[0].index;
+    }
+
+    computeFreeGaps(busyBlocks) {
+        const busy = busyBlocks
+            .map(block => ({ start: block.start, end: block.end }))
+            .sort((a, b) => a.start - b.start);
+        const merged = [];
+        busy.forEach(interval => {
+            const last = merged[merged.length - 1];
+            if (last && interval.start <= last.end) {
+                last.end = Math.max(last.end, interval.end);
+            } else {
+                merged.push({ start: interval.start, end: interval.end });
+            }
+        });
+
+        const gaps = [];
+        let cursor = this.dayStart;
+        merged.forEach(interval => {
+            if (interval.start > cursor) {
+                gaps.push({ start: cursor, end: Math.min(interval.start, this.dayEnd) });
+            }
+            cursor = Math.max(cursor, interval.end);
+        });
+        if (cursor < this.dayEnd) {
+            gaps.push({ start: cursor, end: this.dayEnd });
+        }
+        return gaps.filter(gap => gap.end > gap.start);
+    }
+
+    buildDayBlocks(member, memberIndex, dayIndex) {
+        const status = this.getDayStatusFor(member, dayIndex);
+        const blocks = [];
+
+        if (status === 'En cong\u00e9s') {
+            return [{ start: this.dayStart, end: this.dayEnd, label: 'Journ\u00e9e de cong\u00e9s', type: 'conges' }];
+        }
+
+        if (this.isSchoolStatus(status)) {
+            this.schoolSchedule.forEach((slot, index) => {
+                blocks.push({
+                    start: slot.start,
+                    end: slot.end,
+                    label: index === 0 ? '\u00c9cole (matin)' : '\u00c9cole (apr\u00e8s-midi)',
+                    type: 'ecole'
+                });
+                if (this.statusHasPart(status, 'Cantine') && index === 0) {
+                    this.cantineSchedule.forEach(slot2 => {
+                        blocks.push({ start: slot2.start, end: slot2.end, label: 'Cantine', type: 'cantine' });
+                    });
+                }
+            });
+            if (this.statusHasPart(status, 'Garderie')) {
+                this.garderieSchedule.forEach(slot => {
+                    blocks.push({ start: slot.start, end: slot.end, label: 'Garderie', type: 'garderie' });
+                });
+            }
+            const firstStart = Math.min(...blocks.map(block => block.start));
+            const lastEnd = Math.max(...blocks.map(block => block.end));
+            blocks.push({
+                start: firstStart - this.schoolTravelMinutes,
+                end: firstStart,
+                label: 'Trajet (aller)',
+                type: 'trajet'
+            });
+            blocks.push({
+                start: lastEnd,
+                end: lastEnd + this.schoolTravelMinutes,
+                label: 'Trajet (retour)',
+                type: 'trajet'
+            });
+        } else if (status === 'T\u00e9l\u00e9travail') {
+            this.remoteWorkSchedule.forEach(slot => {
+                blocks.push({ start: slot.start, end: slot.end, label: 'Travail (t\u00e9l\u00e9travail)', type: 'travail' });
+            });
+        } else if (status === 'Sur site') {
+            const firstStart = this.onSiteWorkSchedule[0].start;
+            const lastEnd = this.onSiteWorkSchedule[this.onSiteWorkSchedule.length - 1].end;
+            blocks.push({
+                start: firstStart - this.onSiteTravelMinutes,
+                end: firstStart,
+                label: 'Trajet vers le travail (aller)',
+                type: 'trajet'
+            });
+            this.onSiteWorkSchedule.forEach(slot => {
+                blocks.push({ start: slot.start, end: slot.end, label: 'Travail (sur site)', type: 'travail' });
+            });
+            blocks.push({
+                start: lastEnd,
+                end: lastEnd + this.onSiteTravelMinutes,
+                label: 'Trajet retour du travail',
+                type: 'trajet'
+            });
+        }
+
+        const lunchCovered = this.isSchoolStatus(status) && this.statusHasPart(status, 'Cantine');
+        if (!lunchCovered) {
+            const lunchWindow = this.isSchoolStatus(status)
+                ? { start: 690, end: 810 }
+                : this.lunchSlot;
+            blocks.push({
+                start: lunchWindow.start,
+                end: lunchWindow.end,
+                label: 'D\u00e9jeuner / temps libre',
+                type: 'repas'
+            });
+        }
+
+        const escortIndex = this.getGarderieEscortIndex(dayIndex);
+        if (escortIndex === memberIndex) {
+            this.garderieSchedule.forEach(slot => {
+                blocks.push({
+                    start: slot.start - this.garderieEscortMinutes,
+                    end: slot.start,
+                    label: 'Trajet garderie (aller)',
+                    type: 'trajet'
+                });
+                blocks.push({
+                    start: slot.end,
+                    end: slot.end + this.garderieEscortMinutes,
+                    label: 'Trajet garderie (retour)',
+                    type: 'trajet'
+                });
+            });
+        }
+
+        this.getPersonLeisures(member.name).forEach(leisure => {
+            if (leisure.mode !== 'fixed' || !leisure.start || !leisure.end) return;
+            const start = this.parseTimeToMinutes(leisure.start);
+            const end = this.parseTimeToMinutes(leisure.end);
+            if (start === null || end === null || end <= start) return;
+            blocks.push({ start, end, label: `Loisir : ${leisure.name}`, type: 'loisir' });
+        });
+
+        let gaps = this.computeFreeGaps(blocks);
+
+        const placeInGaps = (start, end) => {
+            for (let i = 0; i < gaps.length; i++) {
+                const gap = gaps[i];
+                if (start >= gap.start && end <= gap.end) {
+                    const pieces = [];
+                    if (start > gap.start) pieces.push({ start: gap.start, end: start });
+                    if (gap.end > end) pieces.push({ start: end, end: gap.end });
+                    gaps.splice(i, 1, ...pieces);
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        const morningTasks = this.getRitualTasks('morning', member.name);
+        if (morningTasks.length > 0 && gaps.length > 0) {
+            const firstGap = gaps[0];
+            let cursor = firstGap.start;
+            const placed = [];
+            morningTasks.forEach(task => {
+                const duration = parseInt(task.duration, 10) || 0;
+                if (duration <= 0 || cursor + duration > firstGap.end) return;
+                placed.push({ start: cursor, end: cursor + duration, label: task.name, type: 'rituel-matin' });
+                cursor += duration;
+            });
+            if (placed.length > 0) {
+                placed.forEach(block => blocks.push(block));
+                gaps[0] = { start: cursor, end: firstGap.end };
+                if (gaps[0].end <= gaps[0].start) gaps.shift();
+            }
+        }
+
+        const randomLeisures = this.getPersonLeisures(member.name)
+            .filter(leisure => leisure.mode !== 'fixed')
+            .sort((a, b) => this.hashString(member.name + dayIndex + a.name) - this.hashString(member.name + dayIndex + b.name));
+        randomLeisures.forEach(leisure => {
+            const duration = parseInt(leisure.duration, 10) || 0;
+            if (duration <= 0) return;
+            const offset = this.hashString(member.name + dayIndex + leisure.name);
+            for (let step = 0; step < gaps.length; step++) {
+                const gap = gaps[(offset + step) % gaps.length];
+                if (gap.end - gap.start >= duration) {
+                    const slack = gap.end - gap.start - duration;
+                    const start = gap.start + Math.floor((slack / 5) * ((offset % 100) / 100)) * 5;
+                    const block = {
+                        start,
+                        end: start + duration,
+                        label: `Loisir : ${leisure.name}`,
+                        type: 'loisir'
+                    };
+                    blocks.push(block);
+                    placeInGaps(block.start, block.end);
+                    break;
+                }
+            }
+        });
+
+        const eveningTasks = this.getRitualTasks('evening', member.name);
+        if (eveningTasks.length > 0 && gaps.length > 0) {
+            const lastGap = gaps[gaps.length - 1];
+            let cursor = Math.min(lastGap.end, this.dayEnd);
+            const placed = [];
+            [...eveningTasks].reverse().forEach(task => {
+                const duration = parseInt(task.duration, 10) || 0;
+                if (duration <= 0 || cursor - duration < lastGap.start) return;
+                placed.unshift({ start: cursor - duration, end: cursor, label: task.name, type: 'rituel-soir' });
+                cursor -= duration;
+            });
+            if (placed.length > 0) {
+                placed.forEach(block => blocks.push(block));
+                gaps[gaps.length - 1] = { start: lastGap.start, end: cursor };
+                if (gaps[gaps.length - 1].end <= gaps[gaps.length - 1].start) gaps.pop();
+            }
+        }
+
+        gaps.forEach(gap => {
+            if (gap.end - gap.start >= 20) {
+                blocks.push({
+                    start: gap.start,
+                    end: gap.end,
+                    label: 'Temps libre (\u00e0 planifier en auto)',
+                    type: 'libre'
+                });
+            }
+        });
+
+        blocks.sort((a, b) => a.start - b.start || a.end - b.end);
+        return blocks;
+    }
+
+    parseTimeToMinutes(value) {
+        if (typeof value !== 'string' || value.indexOf(':') === -1) return null;
+        const parts = value.split(':');
+        const hours = parseInt(parts[0], 10);
+        const minutes = parseInt(parts[1], 10);
+        if (isNaN(hours) || isNaN(minutes)) return null;
+        return hours * 60 + minutes;
+    }
+
+    renderAgenda() {
+        const daysContainer = document.getElementById('agendaDays');
+        const tabsContainer = document.getElementById('agendaTabs');
+        const contentContainer = document.getElementById('agendaContent');
+        if (!daysContainer || !tabsContainer || !contentContainer) return;
+
+        daysContainer.innerHTML = this.daysOfWeek.map((day, index) => `
+            <button class="agenda-day-btn ${index === this.currentAgendaDay ? 'active' : ''}" onclick="app.selectAgendaDay(${index})">${day}</button>
+        `).join('');
+
+        if (this.members.length === 0) {
+            tabsContainer.innerHTML = '';
+            contentContainer.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-calendar-alt"></i>
+                    <p>Ajoutez des membres dans l'Admin pour voir leur agenda</p>
+                </div>
+            `;
+            return;
+        }
+
+        if (this.currentAgendaPerson >= this.members.length) {
+            this.currentAgendaPerson = 0;
+        }
+
+        tabsContainer.innerHTML = this.members.map((member, index) => `
+            <button class="agenda-tab-btn ${index === this.currentAgendaPerson ? 'active' : ''}" onclick="app.selectAgendaPerson(${index})">
+                <i class="fas fa-user"></i>
+                <span>${this.escapeHtml(member.name)}</span>
+            </button>
+        `).join('');
+
+        const member = this.members[this.currentAgendaPerson];
+        const status = this.getDayStatusFor(member, this.currentAgendaDay);
+        const blocks = this.buildDayBlocks(member, this.currentAgendaPerson, this.currentAgendaDay);
+
+        const escortIndex = this.getGarderieEscortIndex(this.currentAgendaDay);
+        const escortNote = escortIndex === this.currentAgendaPerson
+            ? '<p class="agenda-note"><i class="fas fa-car"></i> Accompagnement garderie pr\u00e9vu aujourd\u2019hui (aller et retour)</p>'
+            : '';
+
+        contentContainer.innerHTML = `
+            <div class="agenda-day-card">
+                <div class="agenda-day-header">
+                    <h3>${this.escapeHtml(member.name)} \u2014 ${this.daysOfWeek[this.currentAgendaDay]}</h3>
+                    <span class="status-badge ${this.getStatusClass(status)}">${status}</span>
+                </div>
+                ${escortNote}
+                <div class="agenda-timeline">
+                    ${blocks.map(block => `
+                        <div class="agenda-block agenda-block-${block.type}">
+                            <span class="agenda-time">${this.formatMinutes(block.start)} - ${this.formatMinutes(block.end)}</span>
+                            <span class="agenda-label">${this.escapeHtml(block.label)}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    selectAgendaDay(dayIndex) {
+        this.currentAgendaDay = dayIndex;
+        this.renderAgenda();
+    }
+
+    selectAgendaPerson(personIndex) {
+        this.currentAgendaPerson = personIndex;
+        this.renderAgenda();
+    }
+
     // ===== Data Management =====
     saveData() {
         localStorage.setItem('members', JSON.stringify(this.members));
@@ -2879,12 +3569,16 @@ class PlannificateurMaison {
         localStorage.setItem('houseTasks', JSON.stringify(this.houseTasks));
         localStorage.setItem('taskDistribution', JSON.stringify(this.distribution));
         localStorage.setItem('foods', JSON.stringify(this.foods));
+        localStorage.setItem('rituals', JSON.stringify(this.rituals));
+        localStorage.setItem('leisures', JSON.stringify(this.leisures));
     }
     
     renderAllAdminData() {
         this.renderMembers();
         this.renderStores();
         this.renderMeals();
+        this.renderRituals();
+        this.renderLeisures();
     }
     
     initializeAppointmentForms() {
