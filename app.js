@@ -3676,10 +3676,10 @@ class PlannificateurMaison {
         if (bedtimesContainer) {
             bedtimesContainer.innerHTML = this.members.length === 0
                 ? '<p class="ritual-empty">Aucun membre enregistr\u00e9</p>'
-                : this.members.map(member => `
+                : this.members.map((member, index) => `
                     <div class="ritual-task-row">
-                        <span class="ritual-task-name">${this.escapeHtml(member.name)}</span>
-                        <span class="ritual-task-duration"><i class="fas fa-bed"></i> ${this.escapeHtml(member.bedtime || '20:30')}</span>
+                        <span class="ritual-task-name"><i class="fas fa-bed"></i> ${this.escapeHtml(member.name)}</span>
+                        <input type="time" class="bedtime-input" data-member-index="${index}" value="${this.escapeHtml(member.bedtime || '20:30')}">
                     </div>
                 `).join('');
         }
@@ -3699,6 +3699,14 @@ class PlannificateurMaison {
             return;
         }
 
+        document.querySelectorAll('#familyBedtimes .bedtime-input').forEach(input => {
+            const memberIndex = parseInt(input.dataset.memberIndex, 10);
+            const member = this.members[memberIndex];
+            if (member) {
+                member.bedtime = input.value || '20:30';
+            }
+        });
+
         this.familySettings = {
             lunchTime: lunch,
             dinnerTime: dinner,
@@ -3707,6 +3715,7 @@ class PlannificateurMaison {
         };
         this.saveData();
         this.renderScheduleSettings();
+        this.renderMembers();
     }
 
     // ===== Data Management =====

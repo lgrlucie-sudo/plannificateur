@@ -4,6 +4,9 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (5)
+- Heures de coucher modifiables directement dans l'onglet Admin → Horaires & repas (champ par membre, enregistrées avec le bouton Enregistrer)
+
 06/12 (4)
 - Loisirs : jour de l'activité (tous les jours ou un jour précis) et temps de trajet réglables dans le formulaire
 - Le trajet d'un loisir apparaît dans l'Agenda avant et après l'activité (aller et retour)
