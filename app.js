@@ -3606,12 +3606,6 @@ class PlannificateurMaison {
         const schoolEscortIndex = this.getSchoolEscortIndex(dayIndex);
         if (escortIndex === memberIndex) {
             this.garderieSchedule.forEach(slot => {
-                blocks.push({
-                    start: slot.start - this.garderieEscortMinutes,
-                    end: slot.start,
-                    label: 'Trajet garderie (aller)',
-                    type: 'trajet'
-                });
                 if (schoolEscortIndex !== memberIndex) {
                     blocks.push({
                         start: slot.end,
@@ -3872,7 +3866,7 @@ class PlannificateurMaison {
 
         const escortIndex = this.getGarderieEscortIndex(this.currentAgendaDay);
         const escortNote = escortIndex === this.currentAgendaPerson
-            ? '<p class="agenda-note"><i class="fas fa-car"></i> Accompagnement garderie pr\u00e9vu aujourd\u2019hui (aller et retour)</p>'
+            ? '<p class="agenda-note"><i class="fas fa-car"></i> Accompagnement garderie pr\u00e9vu aujourd\u2019hui (retour)</p>'
             : '';
 
         contentContainer.innerHTML = `

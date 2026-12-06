@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (17)
+- Suppression du trajet garderie (aller) 16h10-16h30 dans l'agenda de l'adulte : aucun accompagnement n'est prévu à ce moment
+- Le retour reste couvert par le trajet école (retour — accompagnement) 18h30-18h40
+
 06/12 (16)
 - Correction : quand le même adulte accompagne à l'école et à la garderie, un seul créneau de retour 18h30-18h40 au lieu de trois trajets qui se chevauchaient
 
