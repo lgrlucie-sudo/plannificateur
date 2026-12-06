@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (10)
+- Loisirs en commun : si plusieurs membres ont une activité aléatoire du même nom (ex : jeu de société), l'Agenda leur réserve une plage horaire commune pour jouer ensemble
+- Le bloc indique « (avec ...) » et un badge « En commun avec » apparaît sur les cartes Loisir ; sans créneau commun disponible, chaque personne garde son placement individuel
+
 06/12 (9)
 - Correction : les lignes Rituels / Loisirs avec plusieurs badges (accompagnant, jour, trajet) passent à la ligne au lieu de déborder de la carte
 

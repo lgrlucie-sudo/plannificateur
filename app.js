@@ -3123,6 +3123,55 @@ class PlannificateurMaison {
         return leisure.day === undefined || leisure.day === null || leisure.day === -1 || leisure.day === dayIndex;
     }
 
+    normalizeLeisureName(name) {
+        return (name || '').trim().toLowerCase();
+    }
+
+    getSharedLeisureGroups(dayIndex) {
+        const groups = {};
+        this.leisures.forEach(leisure => {
+            if (leisure.mode === 'fixed') return;
+            if (!this.leisureMatchesDay(leisure, dayIndex)) return;
+            const key = this.normalizeLeisureName(leisure.name);
+            if (!key) return;
+            (groups[key] = groups[key] || []).push(leisure);
+        });
+        return Object.values(groups).filter(group => new Set(group.map(l => l.person)).size >= 2);
+    }
+
+    getSharedLeisureSlots(dayIndex) {
+        const slots = {};
+        this.getSharedLeisureGroups(dayIndex).forEach(group => {
+            const duration = Math.max(...group.map(l => parseInt(l.duration, 10) || 0));
+            if (duration <= 0) return;
+            const travels = group.map(l => parseInt(l.travel, 10) || 0);
+            const availability = group.map(leisure => {
+                const memberIndex = this.members.findIndex(m => m.name === leisure.person);
+                const member = this.members[memberIndex];
+                if (!member) return [];
+                const blocks = this.buildDayBlocks(member, memberIndex, dayIndex, { skipRandomLeisures: true, skipAccompagnements: true });
+                const busy = blocks.filter(b => b.type !== 'libre');
+                return this.computeFreeGaps(busy, this.getBedtime(member), this.getWakeTime(member));
+            });
+            if (availability.some(list => list === null)) return;
+            let chosen = null;
+            for (let start = 300; start + duration <= 1380 && chosen === null; start += 5) {
+                const ok = group.every((leisure, i) => availability[i].some(gap =>
+                    start - travels[i] >= gap.start && start + duration + travels[i] <= gap.end
+                ));
+                if (ok) chosen = start;
+            }
+            if (chosen !== null) {
+                slots[this.normalizeLeisureName(group[0].name)] = {
+                    start: chosen,
+                    end: chosen + duration,
+                    people: group.map(l => l.person)
+                };
+            }
+        });
+        return slots;
+    }
+
     openLeisureForm(leisureIndex = null) {
         const overlay = document.getElementById('leisureFormOverlay');
         const personSelect = document.getElementById('leisurePerson');
@@ -3247,6 +3296,17 @@ class PlannificateurMaison {
                     const accompagnantBadge = leisure.accompagnant
                         ? `<span class="leisure-badge leisure-accompagnant"><i class="fas fa-user"></i> Accompagn\u00e9 par ${this.escapeHtml(leisure.accompagnant)}</span>`
                         : '';
+                    const commonWith = this.leisures
+                        .filter(other => other !== leisure
+                            && other.person !== leisure.person
+                            && other.mode !== 'fixed'
+                            && leisure.mode !== 'fixed'
+                            && this.normalizeLeisureName(other.name) === this.normalizeLeisureName(leisure.name))
+                        .map(other => other.person)
+                        .filter((name, index, list) => name && list.indexOf(name) === index);
+                    const commonBadge = commonWith.length > 0
+                        ? `<span class="leisure-badge leisure-commun"><i class="fas fa-users"></i> En commun avec ${this.escapeHtml(commonWith.join(', '))}</span>`
+                        : '';
                     const detail = leisure.mode === 'fixed'
                         ? `<span class="leisure-badge leisure-fixed"><i class="fas fa-clock"></i> Fixe \u00b7 ${this.escapeHtml(leisure.start)} - ${this.escapeHtml(leisure.end)}</span>`
                         : `<span class="leisure-badge leisure-random"><i class="fas fa-dice"></i> Al\u00e9atoire \u00b7 ${leisure.duration} min</span>`;
@@ -3257,6 +3317,7 @@ class PlannificateurMaison {
                             ${detail}
                             ${travelBadge}
                             ${accompagnantBadge}
+                            ${commonBadge}
                             <span class="card-actions">
                                 <button class="btn-edit" onclick="app.openLeisureForm(${globalIndex})">
                                     <i class="fas fa-edit"></i>
@@ -3595,13 +3656,35 @@ class PlannificateurMaison {
             }
         }
 
+        const sharedSlots = (options.skipRandomLeisures || options.skipAccompagnements)
+            ? {}
+            : this.getSharedLeisureSlots(dayIndex);
         const randomLeisures = this.getPersonLeisures(member.name)
             .filter(leisure => leisure.mode !== 'fixed' && this.leisureMatchesDay(leisure, dayIndex))
             .sort((a, b) => this.hashString(member.name + dayIndex + a.name) - this.hashString(member.name + dayIndex + b.name));
         randomLeisures.forEach(leisure => {
+            const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
+            if (!shared || !shared.people.includes(member.name)) return;
+            const travel = parseInt(leisure.travel, 10) || 0;
+            const others = shared.people.filter(p => p !== member.name);
+            const label = others.length > 0
+                ? `Loisir : ${leisure.name} (avec ${others.join(', ')})`
+                : `Loisir : ${leisure.name}`;
+            if (travel > 0) {
+                blocks.push({ start: shared.start - travel, end: shared.start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+            }
+            blocks.push({ start: shared.start, end: shared.end, label, type: 'loisir', accompagnant: leisure.accompagnant || '' });
+            if (travel > 0) {
+                blocks.push({ start: shared.end, end: shared.end + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+            }
+            placeInGaps(shared.start - travel, shared.end + travel);
+        });
+        randomLeisures.forEach(leisure => {
             const duration = parseInt(leisure.duration, 10) || 0;
             if (duration <= 0) return;
             const travel = parseInt(leisure.travel, 10) || 0;
+            const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
+            if (shared && shared.people.includes(member.name)) return;
             const required = duration + travel * 2;
             const offset = this.hashString(member.name + dayIndex + leisure.name);
             for (let step = 0; step < gaps.length; step++) {
