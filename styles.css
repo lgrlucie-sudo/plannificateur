@@ -2261,3 +2261,316 @@ input:read-only {
         margin: 1.5mm 0 0;
     }
 }
+
+/* ===== Menus Section Styles ===== */
+:root {
+    --menu-day-1: #6C63FF;
+    --menu-day-2: #FF6B6B;
+    --menu-day-3: #4ECDC4;
+    --menu-day-4: #FF9F43;
+    --menu-day-5: #45B7D1;
+    --menu-day-6: #a55eea;
+    --menu-day-7: #F67280;
+}
+
+.menu-actions {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+.menu-tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    border-bottom: 2px solid var(--border-color);
+    flex-wrap: wrap;
+}
+
+.menu-tab-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: var(--transition);
+    border-bottom: 3px solid transparent;
+    font-size: 0.95rem;
+    font-weight: 500;
+}
+
+.menu-tab-btn i {
+    font-size: 1rem;
+}
+
+.menu-tab-btn:hover {
+    color: var(--primary-color);
+    background-color: var(--bg-tertiary);
+}
+
+.menu-tab-btn.active {
+    color: var(--primary-color);
+    border-bottom-color: var(--primary-color);
+}
+
+.menu-tab-content {
+    min-height: 400px;
+}
+
+.menu-tab-pane {
+    display: none;
+    animation: fadeIn 0.3s ease;
+}
+
+.menu-tab-pane.active {
+    display: block;
+}
+
+.menu-hint {
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+}
+
+.menu-week {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 16px;
+}
+
+.menu-day-card {
+    background-color: var(--bg-primary);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+    border-top: 4px solid var(--day-color);
+    display: flex;
+    flex-direction: column;
+}
+
+.menu-day-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: linear-gradient(135deg, var(--day-color), color-mix(in srgb, var(--day-color) 70%, #ffffff));
+}
+
+.menu-day-header h3 {
+    color: var(--text-white);
+    font-size: 1.1rem;
+}
+
+.menu-day-icon {
+    font-size: 1.3rem;
+}
+
+.menu-slot {
+    padding: 12px 16px;
+    border-bottom: 1px dashed var(--border-color);
+    flex: 1;
+}
+
+.menu-slot:last-child {
+    border-bottom: none;
+}
+
+.menu-slot-label {
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.slot-emoji {
+    font-size: 1.1rem;
+}
+
+.menu-slot-select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    font-size: 0.9rem;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.menu-slot-select:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px rgba(108, 99, 255, 0.15);
+}
+
+.slot-free-text {
+    margin-top: 8px;
+    font-weight: 600;
+    color: var(--text-primary);
+    background-color: var(--bg-tertiary);
+    border-radius: var(--radius-md);
+    padding: 6px 10px;
+    font-size: 0.9rem;
+}
+
+/* ===== Shopping List Styles ===== */
+.shopping-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.shopping-title-icon {
+    font-size: 1.8rem;
+}
+
+.shopping-title h3 {
+    font-size: 1.5rem;
+    color: var(--text-primary);
+}
+
+.shopping-subtitle {
+    color: var(--text-secondary);
+    font-style: italic;
+}
+
+.shopping-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+}
+
+.shopping-group {
+    background-color: var(--bg-primary);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+    border-top: 4px solid var(--category-color);
+}
+
+.shopping-group-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: color-mix(in srgb, var(--category-color) 15%, #ffffff);
+}
+
+.shopping-group-header h4 {
+    color: var(--category-color);
+    flex: 1;
+    font-size: 1.05rem;
+}
+
+.shopping-group-icon {
+    font-size: 1.3rem;
+}
+
+.shopping-group-count {
+    background-color: var(--category-color);
+    color: var(--text-white);
+    border-radius: var(--radius-circle);
+    min-width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0 6px;
+}
+
+.shopping-items {
+    list-style: none;
+    padding: 8px 0;
+}
+
+.shopping-item label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.shopping-item label:hover {
+    background-color: color-mix(in srgb, var(--category-color) 8%, #ffffff);
+}
+
+.shopping-item input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--category-color);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.shopping-item input[type="checkbox"]:checked + .shopping-item-name {
+    text-decoration: line-through;
+    color: var(--text-secondary);
+}
+
+.shopping-item-name {
+    flex: 1;
+}
+
+.shopping-item-count {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--category-color);
+    background-color: color-mix(in srgb, var(--category-color) 12%, #ffffff);
+    border-radius: 999px;
+    padding: 2px 8px;
+}
+
+.shopping-footer {
+    text-align: center;
+    margin-top: 24px;
+    font-size: 1.1rem;
+    color: var(--text-secondary);
+}
+
+/* ===== Menus Print Styles (complète le bloc print existant) ===== */
+@media print {
+    .print-meal {
+        display: flex;
+        align-items: center;
+        gap: 2.5mm;
+        font-size: 10.5pt;
+        padding: 1.5mm 0;
+        margin: 0;
+    }
+
+    .print-meal .print-emoji {
+        font-size: 12pt;
+    }
+
+    .print-meal strong {
+        color: #6c63ff;
+    }
+}
+
+.shopping-import-note {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+    padding: 10px 16px;
+    background-color: var(--bg-tertiary);
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}

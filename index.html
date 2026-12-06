@@ -327,9 +327,31 @@
                     <h2>Menus</h2>
                     <p class="subtitle">Planification des repas de la semaine</p>
                 </div>
-                <div class="coming-soon">
-                    <i class="fas fa-utensils"></i>
-                    <p>Cette section sera bient&ocirc;t disponible</p>
+
+                <div class="menu-actions no-print">
+                    <button class="btn-secondary" id="printMenuBtn">
+                        <i class="fas fa-print"></i> Imprimer
+                    </button>
+                    <button class="btn-secondary" id="importMenusBtn">
+                        <i class="fas fa-file-import"></i> Importer un Markdown
+                    </button>
+                    <input type="file" id="importMenusFile" accept=".md,.markdown,.txt" hidden>
+                </div>
+
+                <div class="menu-tabs no-print">
+                    <button class="menu-tab-btn active" data-tab="menuAgenda">
+                        <i class="fas fa-calendar-week"></i>
+                        <span>Agenda des menus</span>
+                    </button>
+                    <button class="menu-tab-btn" data-tab="menuCourses">
+                        <i class="fas fa-basket-shopping"></i>
+                        <span>Liste de courses</span>
+                    </button>
+                </div>
+
+                <div class="menu-tab-content">
+                    <div id="menuAgenda" class="menu-tab-pane active"></div>
+                    <div id="menuCourses" class="menu-tab-pane"></div>
                 </div>
             </section>
 
