@@ -3379,6 +3379,40 @@ class PlannificateurMaison {
         return (parseInt(member.age, 10) || 0) >= 18;
     }
 
+    getSchoolEscortIndex(dayIndex) {
+        const childGoesToSchool = this.members.some(member => this.isSchoolStatus(this.getDayStatusFor(member, dayIndex)));
+        if (!childGoesToSchool) return -1;
+
+        const adults = this.members
+            .map((member, index) => ({ member, index }))
+            .filter(entry => this.isAdult(entry.member));
+        if (adults.length === 0) return -1;
+
+        const priority = ['En cong\u00e9s', 'T\u00e9l\u00e9travail'];
+        for (const preferred of priority) {
+            const match = adults.find(entry => this.getDayStatusFor(entry.member, dayIndex) === preferred);
+            if (match) return match.index;
+        }
+        return adults[0].index;
+    }
+
+    getSchoolEscortTimes(dayIndex) {
+        let firstStart = null;
+        let lastEnd = null;
+        this.members.forEach(member => {
+            const status = this.getDayStatusFor(member, dayIndex);
+            if (!this.isSchoolStatus(status)) return;
+            firstStart = firstStart === null
+                ? this.schoolSchedule[0].start
+                : Math.min(firstStart, this.schoolSchedule[0].start);
+            const dayEnd = this.statusHasPart(status, 'Garderie')
+                ? this.garderieSchedule[this.garderieSchedule.length - 1].end
+                : this.schoolSchedule[this.schoolSchedule.length - 1].end;
+            lastEnd = lastEnd === null ? dayEnd : Math.max(lastEnd, dayEnd);
+        });
+        return firstStart === null ? null : { firstStart, lastEnd };
+    }
+
     getGarderieEscortIndex(dayIndex) {
         const childNeedsEscort = this.members.some(member =>
             this.isSchoolStatus(this.getDayStatusFor(member, dayIndex)) &&
@@ -3592,6 +3626,23 @@ class PlannificateurMaison {
                     label: 'Trajet garderie (retour)',
                     type: 'trajet'
                 });
+            });
+        }
+
+        const schoolEscortIndex = this.getSchoolEscortIndex(dayIndex);
+        const schoolEscortTimes = this.getSchoolEscortTimes(dayIndex);
+        if (schoolEscortIndex === memberIndex && schoolEscortTimes) {
+            blocks.push({
+                start: schoolEscortTimes.firstStart - this.schoolTravelMinutes,
+                end: schoolEscortTimes.firstStart,
+                label: 'Trajet \u00e9cole (aller \u2014 accompagnement)',
+                type: 'trajet'
+            });
+            blocks.push({
+                start: schoolEscortTimes.lastEnd,
+                end: schoolEscortTimes.lastEnd + this.schoolTravelMinutes,
+                label: 'Trajet \u00e9cole (retour \u2014 accompagnement)',
+                type: 'trajet'
             });
         }
 

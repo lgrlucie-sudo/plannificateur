@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (12)
+- Accompagnement à l'école : l'adulte désigné suit la priorité En congés, puis Télétravail, puis Sur site
+- Les trajets école de l'accompagnement (aller avant l'école, retour après l'école ou la garderie) apparaissent dans l'Agenda de l'adulte concerné
+
 06/12 (11)
 - Congés : plus de bloc « Journée de congés » — le planning reste affiché avec rituels, loisirs, repas et temps libre (sans travail ni école)
 - Agenda : les tâches ménagères distribuées dans le menu Tâches apparaissent dans le planning de chaque membre, placées dans les temps libres avec une période dédiée
