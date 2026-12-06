@@ -3889,6 +3889,7 @@ class PlannificateurMaison {
         randomLeisures.forEach(leisure => {
             const duration = parseInt(leisure.duration, 10) || 0;
             if (duration <= 0) return;
+            if (leisure.ecran && schoolDay) return;
             const effDuration = Math.min(duration, leisure.ecran ? screenRemaining() : Infinity);
             if (effDuration <= 0) return;
             const travel = parseInt(leisure.travel, 10) || 0;
