@@ -913,6 +913,11 @@ body {
     background-color: var(--danger-color);
 }
 
+.calendar-day-appointments span.reminder {
+    background-color: var(--warning-color);
+    color: var(--text-primary);
+}
+
 .calendar-day.today .calendar-day-appointments span {
     background-color: var(--text-white);
     color: var(--primary-color);

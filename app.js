@@ -1500,6 +1500,7 @@ class PlannificateurMaison {
             document.getElementById('medicationName').value = order.medicationName || '';
             document.getElementById('medicationPerson').value = order.personIndex || '';
             document.getElementById('medicationFrequency').value = order.frequency || '';
+            document.getElementById('medicationReminder').value = String(order.reminderMonths ?? 2);
             document.getElementById('medicationStartDate').value = order.startDate || '';
             document.getElementById('medicationNotes').value = order.notes || '';
         } else {
@@ -1510,6 +1511,7 @@ class PlannificateurMaison {
             document.getElementById('medicationName').value = '';
             document.getElementById('medicationPerson').value = '';
             document.getElementById('medicationFrequency').value = '';
+            document.getElementById('medicationReminder').value = '2';
             document.getElementById('medicationStartDate').value = '';
             document.getElementById('medicationNotes').value = '';
         }
@@ -1658,6 +1660,7 @@ class PlannificateurMaison {
         const medicationName = document.getElementById('medicationName').value.trim();
         const personIndex = parseInt(document.getElementById('medicationPerson').value);
         const frequency = parseInt(document.getElementById('medicationFrequency').value);
+        const reminderMonths = parseInt(document.getElementById('medicationReminder').value) || 0;
         const startDate = document.getElementById('medicationStartDate').value;
         const notes = document.getElementById('medicationNotes').value.trim();
         
@@ -1680,6 +1683,7 @@ class PlannificateurMaison {
             medicationName,
             personIndex,
             frequency,
+            reminderMonths,
             startDate,
             notes,
             createdAt: new Date().toISOString()
@@ -1945,6 +1949,12 @@ class PlannificateurMaison {
                                 <span><strong>Prochaine commande:</strong> ${formattedNextDate}</span>
                             </div>
                             ` : ''}
+                            ${(order.reminderMonths ?? 2) > 0 ? `
+                            <div class="medication-info-item">
+                                <i class="fas fa-bell"></i>
+                                <span><strong>Rappel RDV:</strong> ${(order.reminderMonths ?? 2) === 1 ? '1 mois avant' : `${order.reminderMonths ?? 2} mois avant`}</span>
+                            </div>
+                            ` : ''}
                             ${order.notes ? `
                             <div class="medication-info-item">
                                 <i class="fas fa-sticky-note"></i>
@@ -2026,6 +2036,14 @@ class PlannificateurMaison {
             return false;
         });
         
+        const monthReminders = this.medicationOrders.filter(order => {
+            const lead = order.reminderMonths ?? 2;
+            if (lead <= 0 || !order.startDate || !order.nextOrderDate) return false;
+            const nextDate = new Date(order.nextOrderDate);
+            const reminderDate = new Date(nextDate.getFullYear(), nextDate.getMonth() - lead, 1);
+            return reminderDate.getFullYear() === year && reminderDate.getMonth() === month;
+        });
+        
         // Create calendar days
         let html = '';
         
@@ -2055,11 +2073,19 @@ class PlannificateurMaison {
                 return false;
             });
             
+            const dayReminders = day === 1 ? monthReminders : [];
+            
             const hasAppointment = dayAppointments.length > 0;
-            const hasMedication = dayMedications.length > 0;
+            const hasMedication = dayMedications.length > 0 || dayReminders.length > 0;
             const dayClass = isToday ? 'today' : (hasAppointment || hasMedication ? 'has-appointment' : '');
             
             const dayLabels = [
+                ...dayReminders.map(order => {
+                    const person = this.members[order.personIndex]?.name;
+                    const rawLabel = person ? `Prendre RDV ${order.medicationName || ''} (${person})` : `Prendre RDV ${order.medicationName || ''}`;
+                    const safeTitle = this.escapeHtml(rawLabel).replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label reminder" title="${safeTitle}">${safeTitle}</span>`;
+                }),
                 ...dayAppointments.map(appt => {
                     const safeTitle = this.escapeHtml(appt.title || '').replace(/"/g, '&quot;');
                     return `<span class="calendar-event-label" title="${safeTitle}">${safeTitle}</span>`;
