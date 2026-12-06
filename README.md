@@ -4,6 +4,12 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (3)
+- Horaires scolaires ajustés : École 8h30-11h30 / 13h30-16h30 (trajet 10 min avant 8h30)
+- Heure du coucher par personne (fiche membre) : l'Agenda se termine au coucher, avec un bloc « Coucher »
+- Admin → Horaires & repas : heure du déjeuner et du dîner réglables pour toute la famille, repas affichés dans l'Agenda de chacun
+- Préparation des repas : durée réglable (30 min par défaut) ajoutée automatiquement avant chaque repas pour un adulte (télétravail prioritaire)
+
 06/12 (2)
 - Onglet Agenda refait : un onglet par personne avec sélecteur de jour et journée type générée automatiquement (École 9h-11h30 / 13h30-16h30, Cantine 11h30-13h30, Garderie 16h30-18h30, Télétravail 9h-12h / 14h-18h, Sur site 9h-12h / 14h-17h30)
 - Trajets automatiques : 10 min avant/après l'école ou la garderie, 30 min avant/après le travail sur site, et 20 min aller/retour garderie assignés à un adulte majeur

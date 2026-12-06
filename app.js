@@ -26,6 +26,10 @@ class PlannificateurMaison {
             ? { morning: storedRituals.morning || {}, evening: storedRituals.evening || {} }
             : { morning: {}, evening: {} };
         this.leisures = this.loadStoredData('leisures', []);
+        const storedFamilySettings = this.loadStoredData('familySettings', null);
+        this.familySettings = (storedFamilySettings && typeof storedFamilySettings === 'object' && !Array.isArray(storedFamilySettings))
+            ? storedFamilySettings
+            : { lunchTime: '12:00', dinnerTime: '19:00', prepDuration: 30, mealDuration: 60 };
         const storedMenuPlan = this.loadStoredData('menuPlan', null);
         this.menuPlan = (storedMenuPlan && Array.isArray(storedMenuPlan.dejeuner) && Array.isArray(storedMenuPlan.diner))
             ? storedMenuPlan
@@ -74,7 +78,7 @@ class PlannificateurMaison {
         this.statusOptions = ['Sur site', 'Télétravail', 'École', 'École/Cantine', 'École/Garderie', 'École/Cantine/Garderie', 'En congés'];
 
         // Agenda : horaires de journée type (minutes depuis minuit)
-        this.schoolSchedule = [{ start: 540, end: 690 }, { start: 810, end: 990 }];
+        this.schoolSchedule = [{ start: 510, end: 690 }, { start: 810, end: 990 }];
         this.cantineSchedule = [{ start: 690, end: 810 }];
         this.garderieSchedule = [{ start: 990, end: 1110 }];
         this.remoteWorkSchedule = [{ start: 540, end: 720 }, { start: 840, end: 1080 }];
@@ -83,8 +87,7 @@ class PlannificateurMaison {
         this.onSiteTravelMinutes = 30;
         this.garderieEscortMinutes = 20;
         this.dayStart = 420;
-        this.dayEnd = 1230;
-        this.lunchSlot = { start: 720, end: 840 };
+        this.defaultBedtime = 1230;
 
         // Agenda : état courant
         this.currentAgendaDay = 0;
@@ -423,6 +426,8 @@ class PlannificateurMaison {
             this.renderRituals();
         } else if (tab === 'leisures') {
             this.renderLeisures();
+        } else if (tab === 'hours') {
+            this.renderScheduleSettings();
         }
     }
     
@@ -492,6 +497,7 @@ class PlannificateurMaison {
             this.calculateAgeFromBirthday(member.birthday || '');
             document.getElementById('memberFatigue').value = member.fatigue || 1;
             document.getElementById('memberStress').value = member.stress || 1;
+            document.getElementById('memberBedtime').value = member.bedtime || '20:30';
             
             // Set schedule
             this.renderScheduleInputs(member.schedule || {});
@@ -505,6 +511,7 @@ class PlannificateurMaison {
             document.getElementById('memberAge').value = '';
             document.getElementById('memberFatigue').value = 1;
             document.getElementById('memberStress').value = 1;
+            document.getElementById('memberBedtime').value = '20:30';
             
             // Set default schedule
             const defaultSchedule = {};
@@ -541,6 +548,7 @@ class PlannificateurMaison {
         const birthday = document.getElementById('memberBirthday').value;
         const fatigue = parseInt(document.getElementById('memberFatigue').value) || 1;
         const stress = parseInt(document.getElementById('memberStress').value) || 1;
+        const bedtime = document.getElementById('memberBedtime').value || '20:30';
         
         if (!name) {
             alert('Veuillez entrer un prénom pour le membre');
@@ -557,7 +565,7 @@ class PlannificateurMaison {
         // Calculate age
         const age = this.calculateAgeFromBirthday(birthday);
         
-        const member = { name, birthday, age, fatigue, stress, schedule };
+        const member = { name, birthday, age, fatigue, stress, bedtime, schedule };
         
         if (this.currentEditIndex !== null) {
             // Update existing
@@ -618,6 +626,10 @@ class PlannificateurMaison {
                     <div class="info-item">
                         <i class="fas fa-calendar"></i>
                         <span><strong>Anniversaire:</strong> ${birthdayStr}</span>
+                    </div>
+                    <div class="info-item">
+                        <i class="fas fa-bed"></i>
+                        <span><strong>Coucher:</strong> ${this.escapeHtml(member.bedtime || '20:30')}</span>
                     </div>
                     <div class="info-item">
                         <i class="fas fa-tired"></i>
@@ -3254,7 +3266,7 @@ class PlannificateurMaison {
         return adults[0].index;
     }
 
-    computeFreeGaps(busyBlocks) {
+    computeFreeGaps(busyBlocks, endMinutes) {
         const busy = busyBlocks
             .map(block => ({ start: block.start, end: block.end }))
             .sort((a, b) => a.start - b.start);
@@ -3272,22 +3284,57 @@ class PlannificateurMaison {
         let cursor = this.dayStart;
         merged.forEach(interval => {
             if (interval.start > cursor) {
-                gaps.push({ start: cursor, end: Math.min(interval.start, this.dayEnd) });
+                gaps.push({ start: cursor, end: Math.min(interval.start, endMinutes) });
             }
             cursor = Math.max(cursor, interval.end);
         });
-        if (cursor < this.dayEnd) {
-            gaps.push({ start: cursor, end: this.dayEnd });
+        if (cursor < endMinutes) {
+            gaps.push({ start: cursor, end: endMinutes });
         }
         return gaps.filter(gap => gap.end > gap.start);
+    }
+
+    getBedtime(member) {
+        const bedtime = this.parseTimeToMinutes(member.bedtime);
+        return bedtime === null ? this.defaultBedtime : bedtime;
+    }
+
+    getMealTimes() {
+        const lunch = this.parseTimeToMinutes(this.familySettings.lunchTime);
+        const dinner = this.parseTimeToMinutes(this.familySettings.dinnerTime);
+        return {
+            lunch: lunch === null ? 720 : lunch,
+            dinner: dinner === null ? 1140 : dinner,
+            prep: parseInt(this.familySettings.prepDuration, 10) || 30,
+            duration: parseInt(this.familySettings.mealDuration, 10) || 60
+        };
+    }
+
+    getMealPreparerIndex(dayIndex) {
+        const adults = this.members
+            .map((member, index) => ({ member, index }))
+            .filter(entry => this.isAdult(entry.member));
+        if (adults.length === 0) return -1;
+
+        const remoteAdults = adults.filter(entry => this.getDayStatusFor(entry.member, dayIndex) === 'T\u00e9l\u00e9travail');
+        if (remoteAdults.length > 0) return remoteAdults[0].index;
+
+        const availableAdults = adults.filter(entry => this.getDayStatusFor(entry.member, dayIndex) !== 'En cong\u00e9s');
+        if (availableAdults.length > 0) return availableAdults[0].index;
+
+        return adults[0].index;
     }
 
     buildDayBlocks(member, memberIndex, dayIndex) {
         const status = this.getDayStatusFor(member, dayIndex);
         const blocks = [];
+        const bedtime = this.getBedtime(member);
 
         if (status === 'En cong\u00e9s') {
-            return [{ start: this.dayStart, end: this.dayEnd, label: 'Journ\u00e9e de cong\u00e9s', type: 'conges' }];
+            return [
+                { start: this.dayStart, end: Math.max(this.dayStart, bedtime - 15), label: 'Journ\u00e9e de cong\u00e9s', type: 'conges' },
+                { start: Math.max(this.dayStart, bedtime - 15), end: bedtime, label: 'Coucher', type: 'coucher' }
+            ];
         }
 
         if (this.isSchoolStatus(status)) {
@@ -3347,18 +3394,46 @@ class PlannificateurMaison {
             });
         }
 
+        const meals = this.getMealTimes();
+
         const lunchCovered = this.isSchoolStatus(status) && this.statusHasPart(status, 'Cantine');
         if (!lunchCovered) {
-            const lunchWindow = this.isSchoolStatus(status)
-                ? { start: 690, end: 810 }
-                : this.lunchSlot;
             blocks.push({
-                start: lunchWindow.start,
-                end: lunchWindow.end,
-                label: 'D\u00e9jeuner / temps libre',
+                start: meals.lunch,
+                end: meals.lunch + meals.duration,
+                label: 'D\u00e9jeuner',
                 type: 'repas'
             });
         }
+
+        blocks.push({
+            start: meals.dinner,
+            end: Math.min(meals.dinner + meals.duration, Math.max(meals.dinner, bedtime - 15)),
+            label: 'D\u00eener',
+            type: 'repas'
+        });
+
+        if (this.getMealPreparerIndex(dayIndex) === memberIndex && meals.prep > 0) {
+            blocks.push({
+                start: meals.lunch - meals.prep,
+                end: meals.lunch,
+                label: 'Pr\u00e9paration du d\u00e9jeuner',
+                type: 'prep-repas'
+            });
+            blocks.push({
+                start: meals.dinner - meals.prep,
+                end: meals.dinner,
+                label: 'Pr\u00e9paration du d\u00eener',
+                type: 'prep-repas'
+            });
+        }
+
+        blocks.push({
+            start: Math.max(this.dayStart, bedtime - 15),
+            end: bedtime,
+            label: 'Coucher',
+            type: 'coucher'
+        });
 
         const escortIndex = this.getGarderieEscortIndex(dayIndex);
         if (escortIndex === memberIndex) {
@@ -3386,7 +3461,7 @@ class PlannificateurMaison {
             blocks.push({ start, end, label: `Loisir : ${leisure.name}`, type: 'loisir' });
         });
 
-        let gaps = this.computeFreeGaps(blocks);
+        let gaps = this.computeFreeGaps(blocks, bedtime);
 
         const placeInGaps = (start, end) => {
             for (let i = 0; i < gaps.length; i++) {
@@ -3448,7 +3523,7 @@ class PlannificateurMaison {
         const eveningTasks = this.getRitualTasks('evening', member.name);
         if (eveningTasks.length > 0 && gaps.length > 0) {
             const lastGap = gaps[gaps.length - 1];
-            let cursor = Math.min(lastGap.end, this.dayEnd);
+            let cursor = lastGap.end;
             const placed = [];
             [...eveningTasks].reverse().forEach(task => {
                 const duration = parseInt(task.duration, 10) || 0;
@@ -3557,6 +3632,54 @@ class PlannificateurMaison {
         this.renderAgenda();
     }
 
+    // ===== Horaires & repas (Admin) =====
+    renderScheduleSettings() {
+        const lunchInput = document.getElementById('familyLunchTime');
+        const dinnerInput = document.getElementById('familyDinnerTime');
+        const prepInput = document.getElementById('familyPrepDuration');
+        const bedtimesContainer = document.getElementById('familyBedtimes');
+        if (!lunchInput || !dinnerInput || !prepInput) return;
+
+        lunchInput.value = this.familySettings.lunchTime || '12:00';
+        dinnerInput.value = this.familySettings.dinnerTime || '19:00';
+        prepInput.value = this.familySettings.prepDuration || 30;
+
+        if (bedtimesContainer) {
+            bedtimesContainer.innerHTML = this.members.length === 0
+                ? '<p class="ritual-empty">Aucun membre enregistr\u00e9</p>'
+                : this.members.map(member => `
+                    <div class="ritual-task-row">
+                        <span class="ritual-task-name">${this.escapeHtml(member.name)}</span>
+                        <span class="ritual-task-duration"><i class="fas fa-bed"></i> ${this.escapeHtml(member.bedtime || '20:30')}</span>
+                    </div>
+                `).join('');
+        }
+    }
+
+    saveScheduleSettings() {
+        const lunch = document.getElementById('familyLunchTime').value;
+        const dinner = document.getElementById('familyDinnerTime').value;
+        const prep = parseInt(document.getElementById('familyPrepDuration').value, 10);
+
+        if (!lunch || !dinner) {
+            alert('Veuillez indiquer l\u2019heure du d\u00e9jeuner et du d\u00eener');
+            return;
+        }
+        if (!prep || prep <= 0) {
+            alert('Veuillez indiquer une dur\u00e9e de pr\u00e9paration valide en minutes');
+            return;
+        }
+
+        this.familySettings = {
+            lunchTime: lunch,
+            dinnerTime: dinner,
+            prepDuration: prep,
+            mealDuration: parseInt(this.familySettings.mealDuration, 10) || 60
+        };
+        this.saveData();
+        this.renderScheduleSettings();
+    }
+
     // ===== Data Management =====
     saveData() {
         localStorage.setItem('members', JSON.stringify(this.members));
@@ -3571,6 +3694,7 @@ class PlannificateurMaison {
         localStorage.setItem('foods', JSON.stringify(this.foods));
         localStorage.setItem('rituals', JSON.stringify(this.rituals));
         localStorage.setItem('leisures', JSON.stringify(this.leisures));
+        localStorage.setItem('familySettings', JSON.stringify(this.familySettings));
     }
     
     renderAllAdminData() {
@@ -3579,6 +3703,7 @@ class PlannificateurMaison {
         this.renderMeals();
         this.renderRituals();
         this.renderLeisures();
+        this.renderScheduleSettings();
     }
     
     initializeAppointmentForms() {
