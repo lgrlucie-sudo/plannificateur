@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (21)
+- Nouveau bouton « Régénérer l'agenda » dans l'onglet Agenda : relance le calcul complet du planning avec une nouvelle répartition des loisirs aléatoires et des créneaux en commun
+- Les placements restent calculés à partir des règles (travail, école, rituels, repas, accompagnements, tâches, midi sur site) — seule la répartition aléatoire change à chaque clic
+
 06/12 (20)
 - Nouvelle option sur chaque loisir : « Possible sur site le midi ? » (Oui/Non)
 - Si Oui, le loisir peut être planifié dans le créneau du midi (12h00-14h00) même quand la personne est Sur site ; si Non (défaut), il reste interdit à midi et est placé ailleurs

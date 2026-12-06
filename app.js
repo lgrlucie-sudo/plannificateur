@@ -42,6 +42,7 @@ class PlannificateurMaison {
             ? storedMenuPlan
             : { dejeuner: Array(7).fill(''), diner: Array(7).fill('') };
         this.currentMenuTab = 'menuAgenda';
+        this.agendaSeed = parseInt(this.loadStoredData('agendaSeed', 0), 10) || 0;
         const storedImportedShopping = this.loadStoredData('importedShopping', null);
         this.importedShopping = (storedImportedShopping && Array.isArray(storedImportedShopping.groups))
             ? storedImportedShopping
@@ -3159,14 +3160,15 @@ class PlannificateurMaison {
                 return gaps;
             });
             if (availability.some(list => list === null)) return;
-            let chosen = null;
-            for (let start = 300; start + duration <= 1380 && chosen === null; start += 5) {
+            const validStarts = [];
+            for (let start = 300; start + duration <= 1380; start += 5) {
                 const ok = group.every((leisure, i) => availability[i].some(gap =>
                     start - travels[i] >= gap.start && start + duration + travels[i] <= gap.end
                 ));
-                if (ok) chosen = start;
+                if (ok) validStarts.push(start);
             }
-            if (chosen !== null) {
+            if (validStarts.length > 0) {
+                const chosen = validStarts[this.getAgendaSeed() % validStarts.length];
                 slots[this.normalizeLeisureName(group[0].name)] = {
                     start: chosen,
                     end: chosen + duration,
@@ -3381,6 +3383,16 @@ class PlannificateurMaison {
             hash = (hash * 31 + text.charCodeAt(i)) | 0;
         }
         return Math.abs(hash);
+    }
+
+    getAgendaSeed() {
+        return parseInt(this.agendaSeed, 10) || 0;
+    }
+
+    regenerateAgenda() {
+        this.agendaSeed = this.getAgendaSeed() + 1;
+        localStorage.setItem('agendaSeed', JSON.stringify(this.agendaSeed));
+        this.renderAgenda();
     }
 
     getDayStatusFor(member, dayIndex) {
@@ -3747,7 +3759,8 @@ class PlannificateurMaison {
             ? []
             : this.getPersonLeisures(member.name)
                 .filter(leisure => leisure.mode !== 'fixed' && this.leisureMatchesDay(leisure, dayIndex))
-                .sort((a, b) => this.hashString(member.name + dayIndex + a.name) - this.hashString(member.name + dayIndex + b.name));
+                .sort((a, b) => this.hashString(this.getAgendaSeed() + '|' + member.name + '|' + dayIndex + '|' + a.name)
+                    - this.hashString(this.getAgendaSeed() + '|' + member.name + '|' + dayIndex + '|' + b.name));
         randomLeisures.forEach(leisure => {
             const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
             if (!shared || !shared.people.includes(member.name)) return;
@@ -3774,7 +3787,7 @@ class PlannificateurMaison {
             const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
             if (shared && shared.people.includes(member.name)) return;
             const required = duration + travel * 2;
-            const offset = this.hashString(member.name + dayIndex + leisure.name);
+            const offset = this.hashString(this.getAgendaSeed() + '|' + member.name + '|' + dayIndex + '|' + leisure.name);
             let placedLeisure = false;
             for (let step = 0; step < gaps.length && !placedLeisure; step++) {
                 const gap = gaps[(offset + step) % gaps.length];

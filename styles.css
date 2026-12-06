@@ -2580,6 +2580,13 @@ input:read-only {
     margin-bottom: 16px;
 }
 
+.agenda-regen {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
 .agenda-days {
     display: flex;
     flex-wrap: wrap;
