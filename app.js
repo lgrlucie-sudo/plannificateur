@@ -470,7 +470,7 @@ class PlannificateurMaison {
                     </div>
                     <div class="info-item">
                         <i class="fas fa-tired"></i>
-                        <span><strong>Fatigue:</strong> ${member.fatigue}/5 
+                        <span><strong>Fatigue:</strong> ${member.fatigue === 6 ? '🤒 Malade' : member.fatigue + '/5'}
                         <span class="fatigue-indicator fatigue-${member.fatigue}"></span>
                         </span>
                     </div>
@@ -1591,6 +1591,8 @@ class PlannificateurMaison {
 
     // ===== Task Distribution =====
     getDailyBudget(member, dayIndex) {
+        if ((member.fatigue || 1) === 6) return 0;
+
         const status = this.getDayStatus(member, dayIndex);
         const isAdult = (member.age || 0) >= 18;
         const adultBudgets = { 'En congés': 120, 'Télétravail': 60, 'Sur site': 30, "À l'école": 60 };
