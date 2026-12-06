@@ -1683,11 +1683,14 @@ class PlannificateurMaison {
             const unassigned = [];
 
             dayTasks.forEach(({ task, weight }) => {
-                const eligible = entries.filter(entry =>
-                    (task.personIndex == null || this.members[task.personIndex] === entry.member) &&
-                    (task.personIndex != null || (entry.member.age || 0) >= (task.minAge || 0)) &&
-                    entry.remaining >= task.duration
-                );
+                const isDedicatedFor = entry =>
+                    task.personIndex != null && this.members[task.personIndex] === entry.member;
+
+                const eligible = entries.filter(entry => {
+                    if (entry.remaining < task.duration) return false;
+                    if (isDedicatedFor(entry)) return true;
+                    return (entry.member.age || 0) >= (task.minAge || 0);
+                });
 
                 if (eligible.length === 0) {
                     unassigned.push({ task, waited: weight - (task.priority || 2) });
@@ -1702,6 +1705,8 @@ class PlannificateurMaison {
                 };
 
                 eligible.sort((a, b) => {
+                    const rankDiff = (isDedicatedFor(a) ? 0 : 1) - (isDedicatedFor(b) ? 0 : 1);
+                    if (rankDiff !== 0) return rankDiff;
                     const budgetDiff = dailyBudget(a) - dailyBudget(b);
                     if (budgetDiff !== 0) return budgetDiff;
                     const ratioDiff = usageRatio(a) - usageRatio(b);
@@ -1771,7 +1776,7 @@ class PlannificateurMaison {
                 Répartition générée le ${new Date(this.distribution.generatedAt).toLocaleDateString('fr-FR')} —
                 budget par jour : adultes 60 min en télétravail, 30 min sur site, 120 min en congés ;
                 enfants 15 min à l'école, 30 min en congés ; décrémenté de 5 min par palier de fatigue à partir du niveau 2.
-                La charge est équilibrée : les petits budgets sont remplis en premier et, à budget égal, les tâches se répartissent à charge égale. Les tâches non journalières non placées sont reportées au lendemain avec +1 de poids, quelle que soit leur priorité.
+                Les tâches dédiées reviennent en priorité à leur personne ; si celle-ci n'a plus de temps disponible, elles sont réattribuées à un autre membre disponible. La charge est équilibrée : les petits budgets sont remplis en premier et, à budget égal, les tâches se répartissent à charge égale. Les tâches non journalières non placées sont reportées au lendemain avec +1 de poids, quelle que soit leur priorité.
             </p>
             <div class="distribution-grid">
                 ${this.distribution.days.map(day => this.renderDistributionDay(day)).join('')}
