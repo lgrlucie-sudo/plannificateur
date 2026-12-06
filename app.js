@@ -2065,7 +2065,9 @@ class PlannificateurMaison {
                     return `<span class="calendar-event-label" title="${safeTitle}">${safeTitle}</span>`;
                 }),
                 ...dayMedications.map(order => {
-                    const safeTitle = this.escapeHtml(order.title || '').replace(/"/g, '&quot;');
+                    const person = this.members[order.personIndex]?.name;
+                    const rawLabel = person ? `${order.medicationName || ''} (${person})` : (order.medicationName || '');
+                    const safeTitle = this.escapeHtml(rawLabel).replace(/"/g, '&quot;');
                     return `<span class="calendar-event-label medication" title="${safeTitle}">${safeTitle}</span>`;
                 })
             ].join('');
