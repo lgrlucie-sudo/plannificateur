@@ -3603,6 +3603,7 @@ class PlannificateurMaison {
         });
 
         const escortIndex = this.getGarderieEscortIndex(dayIndex);
+        const schoolEscortIndex = this.getSchoolEscortIndex(dayIndex);
         if (escortIndex === memberIndex) {
             this.garderieSchedule.forEach(slot => {
                 blocks.push({
@@ -3611,16 +3612,17 @@ class PlannificateurMaison {
                     label: 'Trajet garderie (aller)',
                     type: 'trajet'
                 });
-                blocks.push({
-                    start: slot.end,
-                    end: slot.end + this.garderieEscortMinutes,
-                    label: 'Trajet garderie (retour)',
-                    type: 'trajet'
-                });
+                if (schoolEscortIndex !== memberIndex) {
+                    blocks.push({
+                        start: slot.end,
+                        end: slot.end + this.garderieEscortMinutes,
+                        label: 'Trajet garderie (retour)',
+                        type: 'trajet'
+                    });
+                }
             });
         }
 
-        const schoolEscortIndex = this.getSchoolEscortIndex(dayIndex);
         const schoolEscortTimes = this.getSchoolEscortTimes(dayIndex);
         if (schoolEscortIndex === memberIndex && schoolEscortTimes) {
             blocks.push({

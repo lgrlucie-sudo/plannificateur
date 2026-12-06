@@ -4,6 +4,9 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (16)
+- Correction : quand le même adulte accompagne à l'école et à la garderie, un seul créneau de retour 18h30-18h40 au lieu de trois trajets qui se chevauchaient
+
 06/12 (15)
 - Loisirs aléatoires : les temps libres restants (ex : 18h40-19h00) sont occupés par un loisir même si sa durée configurée ne tient pas entièrement — il est tronqué à la place d'afficher « Temps libre »
 
