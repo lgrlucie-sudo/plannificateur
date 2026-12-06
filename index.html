@@ -301,12 +301,19 @@
             <section id="schedule" class="section">
                 <div class="section-header">
                     <h2>Agenda</h2>
-                    <p class="subtitle">Emploi du temps de la famille</p>
+                    <p class="subtitle">Journée type de chaque membre de la famille</p>
                 </div>
-                <div class="coming-soon">
-                    <i class="fas fa-calendar-alt"></i>
-                    <p>Cette section sera bient&ocirc;t disponible</p>
+
+                <div class="agenda-actions no-print">
+                    <button class="btn-secondary agenda-regen" onclick="app.regenerateAgenda()" title="Relance le calcul de l'agenda avec une nouvelle répartition aléatoire des loisirs">
+                        <i class="fas fa-shuffle"></i> Nouvelle répartition des loisirs
+                    </button>
+                    <div class="agenda-days" id="agendaDays"></div>
                 </div>
+
+                <div class="agenda-tabs no-print" id="agendaTabs"></div>
+
+                <div class="agenda-content" id="agendaContent"></div>
             </section>
 
             <!-- Menus Section -->
@@ -423,6 +430,18 @@
                         <i class="fas fa-utensils"></i>
                         <span>Repas</span>
                     </button>
+                    <button class="admin-tab-btn" data-tab="rituals">
+                        <i class="fas fa-sun"></i>
+                        <span>Rituels</span>
+                    </button>
+                    <button class="admin-tab-btn" data-tab="leisures">
+                        <i class="fas fa-gamepad"></i>
+                        <span>Loisirs</span>
+                    </button>
+                    <button class="admin-tab-btn" data-tab="hours">
+                        <i class="fas fa-clock"></i>
+                        <span>Horaires &amp; repas</span>
+                    </button>
                 </div>
 
                 <!-- Tab Content -->
@@ -474,13 +493,81 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Rituals Tab -->
+                    <div id="rituals" class="admin-tab-pane">
+                        <div class="admin-panel">
+                            <div class="panel-header">
+                                <h3>Rituels du matin et du soir</h3>
+                                <button class="btn-primary" id="addRitualTaskBtn">
+                                    <i class="fas fa-plus"></i>
+                                    Ajouter une tâche de rituel
+                                </button>
+                            </div>
+                            <p class="panel-hint">Définissez pour chaque personne les tâches de son rituel du matin et de son rituel du soir, avec leur durée. Elles sont placées automatiquement dans l'Agenda.</p>
+                            <div class="rituals-list" id="ritualsList">
+                                <!-- Rituals will be added here dynamically -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hours & Meals Tab -->
+                    <div id="hours" class="admin-tab-pane">
+                        <div class="admin-panel">
+                            <div class="panel-header">
+                                <h3>Horaires &amp; repas de la famille</h3>
+                                <button class="btn-primary" onclick="app.saveScheduleSettings()">
+                                    <i class="fas fa-save"></i>
+                                    Enregistrer
+                                </button>
+                            </div>
+                            <p class="panel-hint">Les repas apparaissent dans l'Agenda de toute la famille ; une préparation de repas est ajoutée avant chaque repas pour un adulte. Modifiez l'heure de réveil et de coucher de chaque membre ci-dessous puis cliquez sur Enregistrer.</p>
+                            <div class="settings-grid">
+                                <div class="form-group">
+                                    <label for="familyLunchTime">Heure du déjeuner</label>
+                                    <input type="time" id="familyLunchTime" value="12:00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="familyDinnerTime">Heure du dîner</label>
+                                    <input type="time" id="familyDinnerTime" value="19:00">
+                                </div>
+                                <div class="form-group">
+                                    <label for="familyPrepDuration">Préparation avant chaque repas (minutes)</label>
+                                    <input type="number" id="familyPrepDuration" min="5" step="5" value="30">
+                                </div>
+                                <div class="form-group">
+                                    <label for="familyMealDuration">Durée du repas (minutes)</label>
+                                    <input type="number" id="familyMealDuration" min="5" step="5" value="30">
+                                </div>
+                            </div>
+                            <h4><i class="fas fa-sun"></i> Heures de réveil &amp; de coucher</h4>
+                            <div class="ritual-tasks" id="familyBedtimes"></div>
+                        </div>
+                    </div>
+
+                    <!-- Leisures Tab -->
+                    <div id="leisures" class="admin-tab-pane">
+                        <div class="admin-panel">
+                            <div class="panel-header">
+                                <h3>Loisirs par personne</h3>
+                                <button class="btn-primary" id="addLeisureBtn">
+                                    <i class="fas fa-plus"></i>
+                                    Ajouter une activité
+                                </button>
+                            </div>
+                            <p class="panel-hint">Les activités fixes ont un horaire défini ; les activités aléatoires sont placées automatiquement dans les temps libres de l'Agenda.</p>
+                            <div class="leisures-list" id="leisuresList">
+                                <!-- Leisures will be added here dynamically -->
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </section>
         </main>
 
         <!-- Footer -->
         <footer class="footer">
-            <p>© 2024 Plannificateur Maison - Créé avec ❤️ pour une organisation simplifiée</p>
+            <p>© 2026 Plannificateur Maison - Créé avec ❤️ pour une organisation simplifiée</p>
         </footer>
     </div>
 
@@ -578,6 +665,10 @@
                         <option value="4">4 - Stressé</option>
                         <option value="5">5 - Très stressé</option>
                     </select>
+                </div>
+                <div class="form-group">
+                    <label for="memberBedtime">Heure de coucher</label>
+                    <input type="time" id="memberBedtime" value="20:30">
                 </div>
                 <div class="form-group">
                     <label>Emploi du temps hebdomadaire</label>
@@ -680,10 +771,19 @@
                     <input type="text" id="appointmentLocation" placeholder="Ex: Clinique Saint-Jean">
                 </div>
                 <div class="form-group">
-                    <label for="appointmentTargetMonth">Mois cible *</label>
-                    <select id="appointmentTargetMonth">
-                        <option value="">Sélectionnez un mois</option>
+                    <label for="appointmentPerson">Personne concernée</label>
+                    <select id="appointmentPerson">
+                        <option value="">Aucune personne sélectionnée</option>
                     </select>
+                </div>
+                <div class="form-group">
+                    <label for="appointmentTargetMonth">Mois cible *</label>
+                    <div class="form-row">
+                        <select id="appointmentTargetMonth">
+                            <option value="">Sélectionnez un mois</option>
+                        </select>
+                        <select id="appointmentTargetYear"></select>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="appointmentReminder">Rappel (mois avant) *</label>
@@ -779,6 +879,15 @@
                     </select>
                 </div>
                 <div class="form-group">
+                    <label for="medicationReminder">Rappel pour prendre rendez-vous</label>
+                    <select id="medicationReminder">
+                        <option value="0">Aucun rappel</option>
+                        <option value="1">1 mois avant</option>
+                        <option value="2" selected>2 mois avant</option>
+                        <option value="3">3 mois avant</option>
+                    </select>
+                </div>
+                <div class="form-group">
                     <label for="medicationStartDate">Date de début</label>
                     <input type="date" id="medicationStartDate">
                 </div>
@@ -867,6 +976,144 @@
             <div class="form-actions">
                 <button class="btn-secondary" onclick="app.closeAllForms()">Annuler</button>
                 <button class="btn-primary" onclick="app.saveFood()">
+                    <i class="fas fa-save"></i> Enregistrer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ritual Task Form Overlay -->
+    <div id="ritualFormOverlay" class="form-overlay">
+        <div class="form-modal">
+            <div class="form-header">
+                <h3 id="ritualFormTitle">Ajouter une tâche de rituel</h3>
+                <button class="form-close"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="form-body">
+                <div class="form-group">
+                    <label for="ritualPerson">Personne *</label>
+                    <select id="ritualPerson" onchange="app.updateRitualAccompagnant()">
+                        <option value="">Sélectionnez une personne</option>
+                    </select>
+                </div>
+                <div class="form-group" id="ritualAccompagnantGroup" style="display:none;">
+                    <label for="ritualAccompagnant">Accompagnant (optionnel)</label>
+                    <select id="ritualAccompagnant">
+                        <option value="">Aucun accompagnant</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="ritualKind">Rituel *</label>
+                    <select id="ritualKind">
+                        <option value="morning">Rituel du matin</option>
+                        <option value="evening">Rituel du soir</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="ritualTaskName">Tâche *</label>
+                    <input type="text" id="ritualTaskName" placeholder="Ex : Petit-déjeuner, Habillage, Lecture...">
+                </div>
+                <div class="form-group">
+                    <label for="ritualTaskDuration">Durée (minutes) *</label>
+                    <input type="number" id="ritualTaskDuration" min="5" step="5" value="10">
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="btn-secondary" onclick="app.closeAllForms()">Annuler</button>
+                <button class="btn-primary" onclick="app.saveRitual()">
+                    <i class="fas fa-save"></i> Enregistrer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leisure Form Overlay -->
+    <div id="leisureFormOverlay" class="form-overlay">
+        <div class="form-modal">
+            <div class="form-header">
+                <h3 id="leisureFormTitle">Ajouter une activité de loisir</h3>
+                <button class="form-close"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="form-body">
+                <div class="form-group">
+                    <label for="leisurePerson">Personne *</label>
+                    <select id="leisurePerson" onchange="app.updateLeisureAccompagnant()">
+                        <option value="">Sélectionnez une personne</option>
+                    </select>
+                </div>
+                <div class="form-group" id="leisureAccompagnantGroup" style="display:none;">
+                    <label for="leisureAccompagnant">Accompagnant (optionnel)</label>
+                    <select id="leisureAccompagnant">
+                        <option value="">Aucun accompagnant</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="leisureName">Activité *</label>
+                    <input type="text" id="leisureName" placeholder="Ex : Dessin, Vélo, Lecture...">
+                </div>
+                <div class="form-group">
+                    <label for="leisureType">Type d'activité</label>
+                    <select id="leisureType">
+                        <option value="loisir">Loisir</option>
+                        <option value="obligation">Obligation</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="leisureMode">Mode de planification *</label>
+                    <select id="leisureMode">
+                        <option value="random">Aléatoire (placée automatiquement dans les temps libres)</option>
+                        <option value="fixed">Fixe (horaire défini)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="leisureDuration">Durée (minutes) *</label>
+                    <input type="number" id="leisureDuration" min="5" step="5" value="30">
+                </div>
+                <div class="form-group">
+                    <label for="leisureDay">Jour de l'activité</label>
+                    <select id="leisureDay">
+                        <option value="-1">Tous les jours</option>
+                        <option value="0">Lundi</option>
+                        <option value="1">Mardi</option>
+                        <option value="2">Mercredi</option>
+                        <option value="3">Jeudi</option>
+                        <option value="4">Vendredi</option>
+                        <option value="5">Samedi</option>
+                        <option value="6">Dimanche</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="leisureTravel">Temps de trajet (minutes, aller)</label>
+                    <input type="number" id="leisureTravel" min="0" step="5" value="0" placeholder="0 si pas de trajet">
+                </div>
+                <div class="form-group">
+                    <label for="leisureSurSite">Possible sur site le midi ?</label>
+                    <select id="leisureSurSite">
+                        <option value="non">Non</option>
+                        <option value="oui">Oui</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="leisureEcran">Activité sur écran ?</label>
+                    <select id="leisureEcran">
+                        <option value="non">Non</option>
+                        <option value="oui">Oui</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="leisureStart">Heure de début (si fixe)</label>
+                        <input type="time" id="leisureStart">
+                    </div>
+                    <div class="form-group">
+                        <label for="leisureEnd">Heure de fin (si fixe)</label>
+                        <input type="time" id="leisureEnd">
+                    </div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="btn-secondary" onclick="app.closeAllForms()">Annuler</button>
+                <button class="btn-primary" onclick="app.saveLeisure()">
                     <i class="fas fa-save"></i> Enregistrer
                 </button>
             </div>

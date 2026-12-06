@@ -4,6 +4,135 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (31)
+- Une obligation réglée sur « Possible sur site le midi ? = Non » n'est jamais planifiée entre 12h00 et 14h00, pour toutes les personnes (elle ne peut pas non plus y être tronquée)
+- Avec « Oui », elle peut être placée le midi comme avant
+
+06/12 (30)
+- Les blocs d'obligations de l'agenda affichent « Obligation : … » au lieu de « Loisir : … »
+
+06/12 (29)
+- Correction : les obligations n'apparaissaient pas certains jours car un loisir aléatoire consommait le dernier créneau disponible ; les obligations sont maintenant **placées en priorité** avant les loisirs aléatoires
+- Les obligations sont posées au début du créneau (sans décalage aléatoire) pour laisser l'espace restant aux activités suivantes
+- Une petite obligation (ex. 5 min) peut se placer dans un petit temps libre
+
+06/12 (28)
+- Une obligation n'est planifiée qu'**une seule fois par jour** (elle ne remplit plus plusieurs temps libres)
+- Une obligation réglée sur « Tous les jours » apparaît bien chaque jour dans le planning (une fois par jour)
+
+06/12 (27)
+- Nouveau choix « Type d'activité » sur les cartes Loisir de l'Admin : Loisir ou Obligation, avec un badge rouge « Obligation »
+- Couleur des blocs d'agenda : Loisirs en vert, Obligations en rouge, Rituels en violet, École/Garderie/Cantine et Travail en bleu, Tâches en orange
+
+06/12 (26)
+- Correction : les loisirs Écran aléatoires pouvaient encore apparaître les jours d'école (École/Garderie, École/Cantine/Garderie) ; la règle « pas d'écran les jours d'école » s'applique maintenant à tous les modes
+
+06/12 (25)
+- Nouvelle option « Activité sur écran ? » (oui/non) sur les cartes Loisir de l'Admin, avec un badge orange « Écran »
+- Nouveau champ « Écran/sem. (min) » par personne, à côté de l'heure de coucher : le temps d'écran hebdomadaire est réparti entre les 7 jours (ex. 70 min/semaine = 10 min/jour)
+- Les loisirs cochés Écran ne peuvent pas dépasser le temps d'écran restant de la journée : la durée est tronquée au budget (fixe, en commun, aléatoire et remplissage des temps libres)
+- Aucun loisir de type Écran n'est planifié les jours d'école
+- Sans temps d'écran défini (vide ou 0), seule la règle « pas d'écran les jours d'école » s'applique
+
+06/12 (24)
+- Les blocs Loisir de l'agenda passent en vert
+- Le pied de page affiche 2026 au lieu de 2024
+
+06/12 (23)
+- Correction : un coucher réglé après minuit (ex. 1h00) était interprété comme 1h du matin en cours de journée, ce qui inversait le bloc Coucher (7h30 - 1h00) et cassait l'agenda
+- Un coucher avant 6h00 est maintenant compté comme le lendemain : la journée s'étend du réveil jusqu'à 1h00, le bloc Coucher s'affiche 0h45 - 1h00 et tous les blocs restent dans l'ordre chronologique
+- Les horaires après minuit s'affichent modulo 24h (ex. 25h00 affiché 1h00)
+
+06/12 (22)
+- Correction : les horaires des loisirs « Fixe » n'étaient pas enregistrés à la sauvegarde du formulaire — ils apparaissaient « Fixe · -- » et le bloc ne s'affichait jamais dans l'agenda
+- Les loisirs fixes créés avant cette correction doivent être modifiés une fois pour ressaisir leurs horaires
+- Le bouton « Régénérer l'agenda » devient « Nouvelle répartition des loisirs » avec une info-bulle explicative (l'intitulé précédent s'affichait mal)
+
+06/12 (21)
+- Nouveau bouton « Régénérer l'agenda » dans l'onglet Agenda : relance le calcul complet du planning avec une nouvelle répartition des loisirs aléatoires et des créneaux en commun
+- Les placements restent calculés à partir des règles (travail, école, rituels, repas, accompagnements, tâches, midi sur site) — seule la répartition aléatoire change à chaque clic
+
+06/12 (20)
+- Nouvelle option sur chaque loisir : « Possible sur site le midi ? » (Oui/Non)
+- Si Oui, le loisir peut être planifié dans le créneau du midi (12h00-14h00) même quand la personne est Sur site ; si Non (défaut), il reste interdit à midi et est placé ailleurs
+- L'option s'applique aussi aux loisirs en commun : un créneau commun à midi n'est proposé que si les participants concernés l'autorisent
+- Badge bleu « Possible sur site le midi » affiché sur la carte du loisir
+
+06/12 (19)
+- Les temps libres restants sont maintenant remplis avec un loisir pris parmi les activités disponibles, même si la durée indiquée ne tient pas (ex : un créneau de 15 min reçoit le loisir prévu pour 30 min, tronqué)
+- Si tous les loisirs sont déjà placés, ils sont réutilisés pour couvrir les temps libres restants ; les blocs identiques adjacents sont fusionnés
+- Correction au passage : les loisirs en commun retrouvent leur créneau partagé (la passe de remplissage ne doit pas s'appliquer aux calculs de disponibilité)
+
+06/12 (18)
+- Sur site : les loisirs aléatoires et les loisirs en commun ne sont plus placés dans le créneau du midi (12h00-14h00) car la personne est au bureau à ce moment-là
+- Le loisir est replacé dans un autre temps libre de la journée ; le créneau du midi reste affiché en temps libre
+- Pour les loisirs en commun, un créneau horaire commun est cherché en dehors du midi pour les participants Sur site
+
+06/12 (17)
+- Suppression du trajet garderie (aller) 16h10-16h30 dans l'agenda de l'adulte : aucun accompagnement n'est prévu à ce moment
+- Le retour reste couvert par le trajet école (retour — accompagnement) 18h30-18h40
+
+06/12 (16)
+- Correction : quand le même adulte accompagne à l'école et à la garderie, un seul créneau de retour 18h30-18h40 au lieu de trois trajets qui se chevauchaient
+
+06/12 (15)
+- Loisirs aléatoires : les temps libres restants (ex : 18h40-19h00) sont occupés par un loisir même si sa durée configurée ne tient pas entièrement — il est tronqué à la place d'afficher « Temps libre »
+
+06/12 (14)
+- Accompagnement garderie : même règle de priorité que l'école (En congés, puis Télétravail, puis Sur site)
+
+06/12 (13)
+- Correction : le rituel du soir est désormais réservé en priorité en fin de journée — les loisirs aléatoires ou communs ne peuvent plus l'empêcher d'apparaître dans le planning
+- Les loisirs sont replacés dans les autres temps libres ; seules les tâches du rituel qui ne tiennent physiquement pas avant le coucher restent absentes
+
+06/12 (12)
+- Accompagnement à l'école : l'adulte désigné suit la priorité En congés, puis Télétravail, puis Sur site
+- Les trajets école de l'accompagnement (aller avant l'école, retour après l'école ou la garderie) apparaissent dans l'Agenda de l'adulte concerné
+
+06/12 (11)
+- Congés : plus de bloc « Journée de congés » — le planning reste affiché avec rituels, loisirs, repas et temps libre (sans travail ni école)
+- Agenda : les tâches ménagères distribuées dans le menu Tâches apparaissent dans le planning de chaque membre, placées dans les temps libres avec une période dédiée
+
+06/12 (10)
+- Loisirs en commun : si plusieurs membres ont une activité aléatoire du même nom (ex : jeu de société), l'Agenda leur réserve une plage horaire commune pour jouer ensemble
+- Le bloc indique « (avec ...) » et un badge « En commun avec » apparaît sur les cartes Loisir ; sans créneau commun disponible, chaque personne garde son placement individuel
+
+06/12 (9)
+- Correction : les lignes Rituels / Loisirs avec plusieurs badges (accompagnant, jour, trajet) passent à la ligne au lieu de déborder de la carte
+
+06/12 (8)
+- Rituels et loisirs d'un mineur : accompagnant optionnel (adulte) dans les formulaires Admin
+- La tâche ou l'activité accompagnée apparaît aussi dans le planning de l'accompagnant, aux mêmes horaires (trajets inclus), avec badge « Accompagné par » sur les cartes
+
+06/12 (7)
+- Heure de réveil par membre, modifiable dans Admin → Horaires & repas à côté de l'heure de coucher
+- L'Agenda démarre la journée de chaque membre à son heure de réveil (par défaut 7h00)
+
+06/12 (6)
+- Durée des repas ramenée à 30 minutes (au lieu de 60) dans l'Agenda
+- Nouveau champ réglable « Durée du repas (minutes) » dans Admin → Horaires & repas
+
+06/12 (5)
+- Heures de coucher modifiables directement dans l'onglet Admin → Horaires & repas (champ par membre, enregistrées avec le bouton Enregistrer)
+
+06/12 (4)
+- Loisirs : jour de l'activité (tous les jours ou un jour précis) et temps de trajet réglables dans le formulaire
+- Le trajet d'un loisir apparaît dans l'Agenda avant et après l'activité (aller et retour)
+
+06/12 (3)
+- Horaires scolaires ajustés : École 8h30-11h30 / 13h30-16h30 (trajet 10 min avant 8h30)
+- Heure du coucher par personne (fiche membre) : l'Agenda se termine au coucher, avec un bloc « Coucher »
+- Admin → Horaires & repas : heure du déjeuner et du dîner réglables pour toute la famille, repas affichés dans l'Agenda de chacun
+- Préparation des repas : durée réglable (30 min par défaut) ajoutée automatiquement avant chaque repas pour un adulte (télétravail prioritaire)
+
+06/12 (2)
+- Onglet Agenda refait : un onglet par personne avec sélecteur de jour et journée type générée automatiquement (École 9h-11h30 / 13h30-16h30, Cantine 11h30-13h30, Garderie 16h30-18h30, Télétravail 9h-12h / 14h-18h, Sur site 9h-12h / 14h-17h30)
+- Trajets automatiques : 10 min avant/après l'école ou la garderie, 30 min avant/après le travail sur site, et 20 min aller/retour garderie assignés à un adulte majeur
+- Admin : nouveaux statuts hebdomadaires École, École/Cantine, École/Garderie, École/Cantine/Garderie
+- Admin : onglet Rituels — tâches du matin et du soir avec durée par personne, placées automatiquement dans l'Agenda
+- Admin : onglet Loisirs par personne — activités fixes (horaire défini) ou aléatoires (placées dans les temps libres)
+- Temps libres restants affichés comme « à planifier en auto »
+
 06/12
 - Section Menus : agenda des repas (déjeuner / dîner) pour les 7 jours de la semaine
 - Liste de courses générée automatiquement depuis les repas planifiés, triée par type d'ingrédient (Fruits, Légumes, Viandes, Produits laitiers, ...) avec cases à cocher

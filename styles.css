@@ -843,11 +843,12 @@ body {
 
 .calendar-day {
     aspect-ratio: 1;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    padding: 8px 5px;
+    padding: 6px 4px;
     background-color: var(--bg-secondary);
     border-radius: var(--radius-sm);
     font-size: 0.9rem;
@@ -884,22 +885,47 @@ body {
 }
 
 .calendar-day-appointments {
-    margin-top: auto;
+    margin-top: 4px;
     display: flex;
+    flex-direction: column;
     gap: 2px;
-    flex-wrap: wrap;
-    justify-content: center;
+    width: 100%;
+    min-width: 0;
 }
 
 .calendar-day-appointments span {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    border-radius: var(--radius-sm);
     background-color: var(--primary-color);
+    color: var(--text-white);
+    font-size: 0.58rem;
+    font-weight: 600;
+    line-height: 1.2;
+    padding: 1px 3px;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .calendar-day-appointments span.medication {
     background-color: var(--danger-color);
+}
+
+.calendar-day-appointments span.reminder {
+    background-color: var(--warning-color);
+    color: var(--text-primary);
+}
+
+.calendar-day.today .calendar-day-appointments span {
+    background-color: var(--text-white);
+    color: var(--primary-color);
+}
+
+.calendar-day.today .calendar-day-appointments span.medication {
+    background-color: var(--danger-color);
+    color: var(--text-white);
 }
 
 /* Checklist Inputs */
@@ -1185,6 +1211,16 @@ body {
     margin-bottom: 5px;
     font-weight: 500;
     color: var(--text-primary);
+}
+
+.form-row {
+    display: flex;
+    gap: 10px;
+}
+
+.form-row select {
+    flex: 1;
+    min-width: 0;
 }
 
 .form-group input[type="text"],
@@ -2573,4 +2609,380 @@ input:read-only {
     border-radius: var(--radius-md);
     color: var(--text-secondary);
     font-size: 0.9rem;
+}
+
+/* ===== Agenda : journée type par personne ===== */
+.agenda-actions {
+    margin-bottom: 16px;
+}
+
+.agenda-regen {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.agenda-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.agenda-day-btn {
+    padding: 8px 14px;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: var(--radius-md, 8px);
+    background: var(--bg-tertiary, #f5f5f5);
+    color: var(--text-secondary, #555);
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.2s ease;
+}
+
+.agenda-day-btn:hover {
+    background: var(--bg-secondary, #eee);
+}
+
+.agenda-day-btn.active {
+    background: var(--primary-color, #3498db);
+    border-color: var(--primary-color, #3498db);
+    color: #fff;
+}
+
+.agenda-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.agenda-tab-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: var(--radius-md, 8px);
+    background: var(--bg-tertiary, #f5f5f5);
+    color: var(--text-secondary, #555);
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.2s ease;
+}
+
+.agenda-tab-btn.active {
+    background: var(--primary-color, #3498db);
+    border-color: var(--primary-color, #3498db);
+    color: #fff;
+}
+
+.agenda-day-card {
+    background: var(--bg-primary, #fff);
+    border: 1px solid var(--border-color, #eee);
+    border-radius: var(--radius-lg, 12px);
+    padding: 20px;
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.08));
+}
+
+.agenda-day-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.agenda-day-header h3 {
+    margin: 0;
+}
+
+.agenda-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    background: rgba(52, 152, 219, 0.1);
+    border-radius: var(--radius-md, 8px);
+    color: var(--primary-color, #3498db);
+    font-size: 0.9rem;
+}
+
+.agenda-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.agenda-block {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 12px;
+    border-radius: var(--radius-md, 8px);
+    border-left: 4px solid #ccc;
+    background: var(--bg-tertiary, #f7f7f7);
+    font-size: 0.92rem;
+}
+
+.agenda-time {
+    min-width: 110px;
+    font-weight: 600;
+    color: var(--text-secondary, #555);
+    font-variant-numeric: tabular-nums;
+}
+
+.agenda-label {
+    flex: 1;
+}
+
+.agenda-block-rituel-matin,
+.agenda-block-rituel-soir {
+    border-left-color: #9b59b6;
+    background: rgba(155, 89, 182, 0.1);
+}
+
+.agenda-block-travail {
+    border-left-color: #2980b9;
+    background: rgba(41, 128, 185, 0.1);
+}
+
+.agenda-block-ecole {
+    border-left-color: #2980b9;
+    background: rgba(41, 128, 185, 0.1);
+}
+
+.agenda-block-cantine {
+    border-left-color: #2980b9;
+    background: rgba(41, 128, 185, 0.1);
+}
+
+.agenda-block-garderie {
+    border-left-color: #2980b9;
+    background: rgba(41, 128, 185, 0.1);
+}
+
+.agenda-block-trajet {
+    border-left-color: #7f8c8d;
+    background: rgba(127, 140, 141, 0.12);
+}
+
+.agenda-block-repas {
+    border-left-color: #e67e22;
+    background: rgba(230, 126, 34, 0.1);
+}
+
+.agenda-block-loisir {
+    border-left-color: #27ae60;
+    background: rgba(39, 174, 96, 0.1);
+}
+
+.agenda-block-obligation {
+    border-left-color: #e74c3c;
+    background: rgba(231, 76, 60, 0.1);
+}
+
+.agenda-block-libre {
+    border-left-style: dashed;
+    border-left-color: #b0b8bc;
+    background: transparent;
+    color: var(--text-secondary, #777);
+}
+
+.agenda-block-conges {
+    border-left-color: #f1c40f;
+    background: rgba(241, 196, 15, 0.1);
+}
+
+/* ===== Admin : Rituels et Loisirs ===== */
+.panel-hint {
+    margin: 0 0 16px;
+    color: var(--text-secondary, #777);
+    font-size: 0.9rem;
+}
+
+.ritual-section {
+    margin-bottom: 24px;
+}
+
+.ritual-section h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    font-size: 1.05rem;
+}
+
+.ritual-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+}
+
+.ritual-person-card {
+    background: var(--bg-primary, #fff);
+    border: 1px solid var(--border-color, #eee);
+    border-radius: var(--radius-lg, 12px);
+    padding: 16px;
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.08));
+}
+
+.ritual-person-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.ritual-total {
+    color: var(--text-secondary, #888);
+    font-size: 0.85rem;
+}
+
+.ritual-tasks {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.ritual-task-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 6px 10px;
+    background: var(--bg-tertiary, #f7f7f7);
+    border-radius: var(--radius-md, 8px);
+    font-size: 0.9rem;
+}
+
+.ritual-task-name {
+    flex: 1;
+    min-width: 130px;
+}
+
+.ritual-task-row .card-actions {
+    margin-left: auto;
+}
+
+.ritual-task-duration {
+    color: var(--text-secondary, #777);
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.ritual-empty {
+    margin: 0;
+    color: var(--text-secondary, #999);
+    font-size: 0.88rem;
+    font-style: italic;
+}
+
+.leisure-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+}
+
+.leisure-fixed {
+    background: rgba(41, 128, 185, 0.12);
+    color: #2980b9;
+}
+
+.leisure-random {
+    background: rgba(231, 76, 60, 0.12);
+    color: #e74c3c;
+}
+
+.rituals-list .ritual-section:last-child,
+.leisures-list .ritual-person-card:last-child {
+    margin-bottom: 0;
+}
+
+/* ===== Blocs tâches ménagères ===== */
+.agenda-block-tache {
+    border-left-color: #e67e22;
+    background: rgba(230, 126, 34, 0.12);
+}
+
+/* ===== Blocs coucher et préparation de repas ===== */
+.agenda-block-coucher {
+    border-left-color: #34495e;
+    background: rgba(52, 73, 94, 0.12);
+}
+
+.agenda-block-prep-repas {
+    border-left-color: #d35400;
+    background: rgba(211, 84, 0, 0.1);
+}
+
+/* ===== Admin : réglages horaires & repas ===== */
+.settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+/* ===== Badges jour et trajet des loisirs ===== */
+.leisure-day {
+    background: rgba(142, 68, 173, 0.12);
+    color: #8e44ad;
+}
+
+.leisure-travel {
+    background: rgba(127, 140, 141, 0.15);
+    color: #55636a;
+}
+
+.leisure-accompagnant {
+    background: rgba(155, 89, 182, 0.15);
+    color: #7d3c98;
+}
+
+.leisure-commun {
+    background: rgba(22, 160, 133, 0.15);
+    color: #16a085;
+}
+
+.leisure-sursite {
+    background: rgba(52, 152, 219, 0.15);
+    color: #2471a3;
+}
+
+.leisure-ecran {
+    background: rgba(243, 156, 18, 0.15);
+    color: #b9770e;
+}
+
+.leisure-obligation {
+    background: rgba(231, 76, 60, 0.15);
+    color: #c0392b;
+}
+
+.bedtime-input,
+.wake-input {
+    border: 1px solid var(--border-color, #ddd);
+    border-radius: var(--radius-md, 8px);
+    padding: 4px 8px;
+    font-size: 0.9rem;
+    background: var(--bg-primary, #fff);
+    color: var(--text-primary, #333);
+}
+
+.bedtime-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.8rem;
+    color: var(--text-secondary, #666);
+    white-space: nowrap;
 }

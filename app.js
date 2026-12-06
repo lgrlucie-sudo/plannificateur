@@ -21,11 +21,28 @@ class PlannificateurMaison {
             this.distribution = null;
         }
         this.foods = this.loadStoredData('foods', []);
+        const storedRituals = this.loadStoredData('rituals', null);
+        this.rituals = (storedRituals && typeof storedRituals === 'object' && !Array.isArray(storedRituals))
+            ? { morning: storedRituals.morning || {}, evening: storedRituals.evening || {} }
+            : { morning: {}, evening: {} };
+        this.leisures = this.loadStoredData('leisures', []);
+        const storedFamilySettings = this.loadStoredData('familySettings', null);
+        this.familySettings = (storedFamilySettings && typeof storedFamilySettings === 'object' && !Array.isArray(storedFamilySettings))
+            ? storedFamilySettings
+            : { lunchTime: '12:00', dinnerTime: '19:00', prepDuration: 30, mealDuration: 30 };
+        if (!this.loadStoredData('mealDurationMigrated', false)) {
+            if (parseInt(this.familySettings.mealDuration, 10) === 60) {
+                this.familySettings.mealDuration = 30;
+                localStorage.setItem('familySettings', JSON.stringify(this.familySettings));
+            }
+            localStorage.setItem('mealDurationMigrated', 'true');
+        }
         const storedMenuPlan = this.loadStoredData('menuPlan', null);
         this.menuPlan = (storedMenuPlan && Array.isArray(storedMenuPlan.dejeuner) && Array.isArray(storedMenuPlan.diner))
             ? storedMenuPlan
             : { dejeuner: Array(7).fill(''), diner: Array(7).fill('') };
         this.currentMenuTab = 'menuAgenda';
+        this.agendaSeed = parseInt(this.loadStoredData('agendaSeed', 0), 10) || 0;
         const storedImportedShopping = this.loadStoredData('importedShopping', null);
         this.importedShopping = (storedImportedShopping && Array.isArray(storedImportedShopping.groups))
             ? storedImportedShopping
@@ -61,10 +78,29 @@ class PlannificateurMaison {
         // Current editing item
         this.currentEditIndex = null;
         this.currentEditType = null;
+        this.editingRitual = null;
+        this.editingLeisureIndex = null;
         
         // Days of week
         this.daysOfWeek = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-        this.statusOptions = ['Sur site', 'Télétravail', "À l'école", 'En congés'];
+        this.statusOptions = ['Sur site', 'Télétravail', 'École', 'École/Cantine', 'École/Garderie', 'École/Cantine/Garderie', 'En congés'];
+
+        // Agenda : horaires de journée type (minutes depuis minuit)
+        this.schoolSchedule = [{ start: 510, end: 690 }, { start: 810, end: 990 }];
+        this.cantineSchedule = [{ start: 690, end: 810 }];
+        this.garderieSchedule = [{ start: 990, end: 1110 }];
+        this.remoteWorkSchedule = [{ start: 540, end: 720 }, { start: 840, end: 1080 }];
+        this.onSiteWorkSchedule = [{ start: 540, end: 720 }, { start: 840, end: 1050 }];
+        this.schoolTravelMinutes = 10;
+        this.onSiteTravelMinutes = 30;
+        this.garderieEscortMinutes = 20;
+        this.dayStart = 420;
+        this.defaultBedtime = 1230;
+
+        // Agenda : état courant
+        this.currentAgendaDay = 0;
+        this.currentAgendaPerson = 0;
+        this.ritualKindLabels = { morning: 'Rituel du matin', evening: 'Rituel du soir' };
 
         // House tasks options
         this.currentTaskTab = 'task-list';
@@ -167,6 +203,14 @@ class PlannificateurMaison {
         
         document.getElementById('addMealBtn')?.addEventListener('click', () => {
             this.openMealForm();
+        });
+
+        document.getElementById('addRitualTaskBtn')?.addEventListener('click', () => {
+            this.openRitualForm();
+        });
+
+        document.getElementById('addLeisureBtn')?.addEventListener('click', () => {
+            this.openLeisureForm();
         });
         
         // Form overlay close
@@ -351,6 +395,11 @@ class PlannificateurMaison {
         if (section === 'menus') {
             this.switchMenuTab(this.currentMenuTab);
         }
+
+        // If switching to agenda, refresh the per-person day view
+        if (section === 'schedule') {
+            this.renderAgenda();
+        }
     }
     
     switchMenuTab(tab) {
@@ -380,6 +429,14 @@ class PlannificateurMaison {
         document.querySelectorAll('.admin-tab-pane').forEach(pane => {
             pane.classList.toggle('active', pane.id === tab);
         });
+
+        if (tab === 'rituals') {
+            this.renderRituals();
+        } else if (tab === 'leisures') {
+            this.renderLeisures();
+        } else if (tab === 'hours') {
+            this.renderScheduleSettings();
+        }
     }
     
     switchAppointmentTab(tab) {
@@ -448,6 +505,7 @@ class PlannificateurMaison {
             this.calculateAgeFromBirthday(member.birthday || '');
             document.getElementById('memberFatigue').value = member.fatigue || 1;
             document.getElementById('memberStress').value = member.stress || 1;
+            document.getElementById('memberBedtime').value = member.bedtime || '20:30';
             
             // Set schedule
             this.renderScheduleInputs(member.schedule || {});
@@ -461,6 +519,7 @@ class PlannificateurMaison {
             document.getElementById('memberAge').value = '';
             document.getElementById('memberFatigue').value = 1;
             document.getElementById('memberStress').value = 1;
+            document.getElementById('memberBedtime').value = '20:30';
             
             // Set default schedule
             const defaultSchedule = {};
@@ -497,6 +556,7 @@ class PlannificateurMaison {
         const birthday = document.getElementById('memberBirthday').value;
         const fatigue = parseInt(document.getElementById('memberFatigue').value) || 1;
         const stress = parseInt(document.getElementById('memberStress').value) || 1;
+        const bedtime = document.getElementById('memberBedtime').value || '20:30';
         
         if (!name) {
             alert('Veuillez entrer un prénom pour le membre');
@@ -513,7 +573,7 @@ class PlannificateurMaison {
         // Calculate age
         const age = this.calculateAgeFromBirthday(birthday);
         
-        const member = { name, birthday, age, fatigue, stress, schedule };
+        const member = { name, birthday, age, fatigue, stress, bedtime, schedule };
         
         if (this.currentEditIndex !== null) {
             // Update existing
@@ -576,6 +636,10 @@ class PlannificateurMaison {
                         <span><strong>Anniversaire:</strong> ${birthdayStr}</span>
                     </div>
                     <div class="info-item">
+                        <i class="fas fa-bed"></i>
+                        <span><strong>Coucher:</strong> ${this.escapeHtml(member.bedtime || '20:30')}</span>
+                    </div>
+                    <div class="info-item">
                         <i class="fas fa-tired"></i>
                         <span><strong>Fatigue:</strong> ${member.fatigue === 6 ? '🤒 Malade' : member.fatigue + '/5'}
                         <span class="fatigue-indicator fatigue-${member.fatigue}"></span>
@@ -612,6 +676,10 @@ class PlannificateurMaison {
             'Sur site': 'status-site',
             'Télétravail': 'status-remote',
             "À l'école": 'status-school',
+            'École': 'status-school',
+            'École/Cantine': 'status-school',
+            'École/Garderie': 'status-school',
+            'École/Cantine/Garderie': 'status-school',
             'En congés': 'status-vacation'
         };
         return classes[status] || 'status-site';
@@ -1444,6 +1512,8 @@ class PlannificateurMaison {
             document.getElementById('appointmentTitle').value = appointment.title || '';
             document.getElementById('appointmentLocation').value = appointment.location || '';
             document.getElementById('appointmentTargetMonth').value = appointment.targetMonth || '';
+            document.getElementById('appointmentTargetYear').value = String(appointment.targetYear || new Date().getFullYear());
+            document.getElementById('appointmentPerson').value = appointment.personIndex === null || appointment.personIndex === undefined ? '' : String(appointment.personIndex);
             document.getElementById('appointmentReminder').value = appointment.reminderMonths || '';
             this.renderChecklistInputs('appointmentChecklist', appointment.checklist || []);
         } else {
@@ -1454,6 +1524,8 @@ class PlannificateurMaison {
             document.getElementById('appointmentTitle').value = '';
             document.getElementById('appointmentLocation').value = '';
             document.getElementById('appointmentTargetMonth').value = '';
+            document.getElementById('appointmentTargetYear').value = String(new Date().getFullYear());
+            document.getElementById('appointmentPerson').value = '';
             document.getElementById('appointmentReminder').value = '';
             this.renderChecklistInputs('appointmentChecklist', []);
         }
@@ -1500,6 +1572,7 @@ class PlannificateurMaison {
             document.getElementById('medicationName').value = order.medicationName || '';
             document.getElementById('medicationPerson').value = order.personIndex || '';
             document.getElementById('medicationFrequency').value = order.frequency || '';
+            document.getElementById('medicationReminder').value = String(order.reminderMonths ?? 2);
             document.getElementById('medicationStartDate').value = order.startDate || '';
             document.getElementById('medicationNotes').value = order.notes || '';
         } else {
@@ -1510,6 +1583,7 @@ class PlannificateurMaison {
             document.getElementById('medicationName').value = '';
             document.getElementById('medicationPerson').value = '';
             document.getElementById('medicationFrequency').value = '';
+            document.getElementById('medicationReminder').value = '2';
             document.getElementById('medicationStartDate').value = '';
             document.getElementById('medicationNotes').value = '';
         }
@@ -1579,6 +1653,9 @@ class PlannificateurMaison {
         const title = document.getElementById('appointmentTitle').value.trim();
         const location = document.getElementById('appointmentLocation').value.trim();
         const targetMonth = parseInt(document.getElementById('appointmentTargetMonth').value);
+        const targetYear = parseInt(document.getElementById('appointmentTargetYear').value) || new Date().getFullYear();
+        const personRaw = document.getElementById('appointmentPerson').value;
+        const personIndex = personRaw === '' ? null : parseInt(personRaw);
         const reminderMonths = parseInt(document.getElementById('appointmentReminder').value);
         const checklist = this.getChecklistFromContainer('appointmentChecklist');
         
@@ -1601,6 +1678,8 @@ class PlannificateurMaison {
             title,
             location,
             targetMonth,
+            targetYear,
+            personIndex,
             reminderMonths,
             checklist,
             createdAt: new Date().toISOString()
@@ -1639,6 +1718,7 @@ class PlannificateurMaison {
             location,
             date,
             time,
+            personIndex: this.tempAppointmentData?.personIndex ?? null,
             checklist,
             createdAt: new Date().toISOString()
         };
@@ -1658,6 +1738,7 @@ class PlannificateurMaison {
         const medicationName = document.getElementById('medicationName').value.trim();
         const personIndex = parseInt(document.getElementById('medicationPerson').value);
         const frequency = parseInt(document.getElementById('medicationFrequency').value);
+        const reminderMonths = parseInt(document.getElementById('medicationReminder').value) || 0;
         const startDate = document.getElementById('medicationStartDate').value;
         const notes = document.getElementById('medicationNotes').value.trim();
         
@@ -1680,6 +1761,7 @@ class PlannificateurMaison {
             medicationName,
             personIndex,
             frequency,
+            reminderMonths,
             startDate,
             notes,
             createdAt: new Date().toISOString()
@@ -1762,7 +1844,10 @@ class PlannificateurMaison {
         upcomingAppointments.sort((a, b) => a.targetMonth - b.targetMonth);
         
         container.innerHTML = upcomingAppointments.map((appt, index) => {
-            const targetMonthName = this.months[appt.targetMonth] || 'Mois inconnu';
+            const now = new Date();
+            const targetYear = appt.targetYear || (appt.targetMonth >= now.getMonth() ? now.getFullYear() : now.getFullYear() + 1);
+            const targetMonthName = `${this.months[appt.targetMonth] || 'Mois inconnu'} ${targetYear}`;
+            const person = appt.personIndex !== null && appt.personIndex !== undefined ? this.members[appt.personIndex]?.name : null;
             const actualIndex = this.appointments.indexOf(appt);
             
             return `
@@ -1783,6 +1868,7 @@ class PlannificateurMaison {
                 </div>
                 <div class="appointment-meta">
                     <span><i class="fas fa-calendar"></i> <strong>Mois cible:</strong> ${targetMonthName}</span>
+                    ${person ? `<span><i class="fas fa-user"></i> <strong>Personne:</strong> ${this.escapeHtml(person)}</span>` : ''}
                     <span><i class="fas fa-bell"></i> <strong>Rappel:</strong> ${appt.reminderMonths} mois avant</span>
                 </div>
                 ${appt.checklist && appt.checklist.length > 0 ? `
@@ -1945,6 +2031,12 @@ class PlannificateurMaison {
                                 <span><strong>Prochaine commande:</strong> ${formattedNextDate}</span>
                             </div>
                             ` : ''}
+                            ${(order.reminderMonths ?? 2) > 0 ? `
+                            <div class="medication-info-item">
+                                <i class="fas fa-bell"></i>
+                                <span><strong>Rappel RDV:</strong> ${(order.reminderMonths ?? 2) === 1 ? '1 mois avant' : `${order.reminderMonths ?? 2} mois avant`}</span>
+                            </div>
+                            ` : ''}
                             ${order.notes ? `
                             <div class="medication-info-item">
                                 <i class="fas fa-sticky-note"></i>
@@ -2026,6 +2118,26 @@ class PlannificateurMaison {
             return false;
         });
         
+        const monthReminders = this.medicationOrders.filter(order => {
+            const lead = order.reminderMonths ?? 2;
+            if (lead <= 0 || !order.startDate || !order.nextOrderDate) return false;
+            const nextDate = new Date(order.nextOrderDate);
+            const reminderDate = new Date(nextDate.getFullYear(), nextDate.getMonth() - lead, 1);
+            return reminderDate.getFullYear() === year && reminderDate.getMonth() === month;
+        });
+        
+        const now = new Date();
+        const upcomingYear = appt => appt.targetYear || (appt.targetMonth >= now.getMonth() ? now.getFullYear() : now.getFullYear() + 1);
+        const monthUpcoming = this.appointments.filter(appt => {
+            if (appt.date || appt.targetMonth === undefined || appt.targetMonth === null) return false;
+            return upcomingYear(appt) === year && appt.targetMonth === month;
+        });
+        const monthUpcomingReminders = this.appointments.filter(appt => {
+            if (appt.date || appt.targetMonth === undefined || appt.targetMonth === null) return false;
+            const reminderDate = new Date(upcomingYear(appt), appt.targetMonth - appt.reminderMonths, 1);
+            return reminderDate.getFullYear() === year && reminderDate.getMonth() === month;
+        });
+        
         // Create calendar days
         let html = '';
         
@@ -2055,19 +2167,52 @@ class PlannificateurMaison {
                 return false;
             });
             
-            const hasAppointment = dayAppointments.length > 0;
-            const hasMedication = dayMedications.length > 0;
+            const dayReminders = day === 1 ? monthReminders : [];
+            const dayUpcomingReminders = day === 1 ? monthUpcomingReminders : [];
+            const dayUpcoming = day === 1 ? monthUpcoming : [];
+            
+            const personSuffix = personIndex => {
+                const person = personIndex !== null && personIndex !== undefined ? this.members[personIndex]?.name : null;
+                return person ? ` (${person})` : '';
+            };
+            
+            const hasAppointment = dayAppointments.length > 0 || dayUpcoming.length > 0;
+            const hasMedication = dayMedications.length > 0 || dayReminders.length > 0 || dayUpcomingReminders.length > 0;
             const dayClass = isToday ? 'today' : (hasAppointment || hasMedication ? 'has-appointment' : '');
+            
+            const dayLabels = [
+                ...dayUpcomingReminders.map(appt => {
+                    const rawLabel = `Prendre RDV ${appt.title || ''}${personSuffix(appt.personIndex)}`;
+                    const safeTitle = this.escapeHtml(rawLabel).replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label reminder" title="${safeTitle}">${safeTitle}</span>`;
+                }),
+                ...dayReminders.map(order => {
+                    const person = this.members[order.personIndex]?.name;
+                    const rawLabel = person ? `Prendre RDV ${order.medicationName || ''} (${person})` : `Prendre RDV ${order.medicationName || ''}`;
+                    const safeTitle = this.escapeHtml(rawLabel).replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label reminder" title="${safeTitle}">${safeTitle}</span>`;
+                }),
+                ...dayUpcoming.map(appt => {
+                    const rawLabel = `${appt.title || ''}${personSuffix(appt.personIndex)}`;
+                    const safeTitle = this.escapeHtml(rawLabel).replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label" title="${safeTitle}">${safeTitle}</span>`;
+                }),
+                ...dayAppointments.map(appt => {
+                    const safeTitle = this.escapeHtml(`${appt.title || ''}${personSuffix(appt.personIndex)}`).replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label" title="${safeTitle}">${safeTitle}</span>`;
+                }),
+                ...dayMedications.map(order => {
+                    const person = this.members[order.personIndex]?.name;
+                    const rawLabel = person ? `${order.medicationName || ''} (${person})` : (order.medicationName || '');
+                    const safeTitle = this.escapeHtml(rawLabel).replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label medication" title="${safeTitle}">${safeTitle}</span>`;
+                })
+            ].join('');
             
             html += `
                 <div class="calendar-day ${dayClass}">
                     <span>${day}</span>
-                    ${hasAppointment || hasMedication ? `
-                        <div class="calendar-day-appointments">
-                            ${dayAppointments.map(() => '<span></span>').join('')}
-                            ${dayMedications.map(() => '<span class="medication"></span>').join('')}
-                        </div>
-                    ` : ''}
+                    ${dayLabels ? `<div class="calendar-day-appointments">${dayLabels}</div>` : ''}
                 </div>
             `;
         }
@@ -2867,6 +3012,1234 @@ class PlannificateurMaison {
         this.renderDistribution();
     }
 
+    // ===== Rituels (Admin) =====
+    getRitualTasks(kind, person) {
+        const list = (this.rituals[kind] || {})[person];
+        return Array.isArray(list) ? list : [];
+    }
+
+    updateAccompagnantSelect(personSelectId, accompagnantSelectId, selected = '') {
+        const personSelect = document.getElementById(personSelectId);
+        const group = document.getElementById(`${accompagnantSelectId}Group`);
+        const select = document.getElementById(accompagnantSelectId);
+        if (!personSelect || !group || !select) return;
+        const person = this.members.find(m => m.name === personSelect.value);
+        if (!person || this.isAdult(person)) {
+            group.style.display = 'none';
+            select.value = '';
+            return;
+        }
+        const adults = this.members.filter(m => this.isAdult(m) && m.name !== person.name);
+        select.innerHTML = '<option value="">Aucun accompagnant</option>' +
+            adults.map(m => `<option value="${this.escapeHtml(m.name)}">${this.escapeHtml(m.name)}</option>`).join('');
+        select.value = selected || '';
+        group.style.display = '';
+    }
+
+    updateRitualAccompagnant() {
+        this.updateAccompagnantSelect('ritualPerson', 'ritualAccompagnant');
+    }
+
+    updateLeisureAccompagnant() {
+        this.updateAccompagnantSelect('leisurePerson', 'leisureAccompagnant');
+    }
+
+    openRitualForm(kind = 'morning', person = null, taskIndex = null) {
+        const overlay = document.getElementById('ritualFormOverlay');
+        const personSelect = document.getElementById('ritualPerson');
+        personSelect.innerHTML = '<option value="">S\u00e9lectionnez une personne</option>' +
+            this.members.map(member => `<option value="${this.escapeHtml(member.name)}">${this.escapeHtml(member.name)}</option>`).join('');
+
+        if (taskIndex !== null && person) {
+            const task = this.getRitualTasks(kind, person)[taskIndex];
+            if (!task) return;
+            this.editingRitual = { kind, person, taskIndex };
+            document.getElementById('ritualFormTitle').textContent = 'Modifier la t\u00e2che du rituel';
+            document.getElementById('ritualPerson').value = person;
+            document.getElementById('ritualKind').value = kind;
+            document.getElementById('ritualTaskName').value = task.name || '';
+            document.getElementById('ritualTaskDuration').value = task.duration || 10;
+            this.updateAccompagnantSelect('ritualPerson', 'ritualAccompagnant', task.accompagnant || '');
+        } else {
+            this.editingRitual = null;
+            document.getElementById('ritualFormTitle').textContent = 'Ajouter une t\u00e2che de rituel';
+            document.getElementById('ritualPerson').value = person || '';
+            document.getElementById('ritualKind').value = kind;
+            document.getElementById('ritualTaskName').value = '';
+            document.getElementById('ritualTaskDuration').value = 10;
+            this.updateAccompagnantSelect('ritualPerson', 'ritualAccompagnant', '');
+        }
+
+        overlay.classList.add('active');
+    }
+
+    saveRitual() {
+        const person = document.getElementById('ritualPerson').value;
+        const kind = document.getElementById('ritualKind').value;
+        const name = document.getElementById('ritualTaskName').value.trim();
+        const duration = parseInt(document.getElementById('ritualTaskDuration').value, 10);
+
+        if (!person) {
+            alert('Veuillez s\u00e9lectionner une personne');
+            return;
+        }
+        if (!name) {
+            alert('Veuillez entrer le nom de la t\u00e2che');
+            return;
+        }
+        if (!duration || duration <= 0) {
+            alert('Veuillez entrer une dur\u00e9e valide en minutes');
+            return;
+        }
+
+        if (!this.rituals[kind]) {
+            this.rituals[kind] = {};
+        }
+        if (!Array.isArray(this.rituals[kind][person])) {
+            this.rituals[kind][person] = [];
+        }
+
+        const task = { name, duration };
+        const accompagnantSelect = document.getElementById('ritualAccompagnant');
+        const accompagnant = accompagnantSelect ? accompagnantSelect.value : '';
+        const personMember = this.members.find(m => m.name === person);
+        if (personMember && !this.isAdult(personMember) && accompagnant && accompagnant !== person) {
+            task.accompagnant = accompagnant;
+        }
+        if (this.editingRitual) {
+            const previous = this.editingRitual;
+            if (previous.kind === kind && previous.person === person) {
+                this.rituals[kind][person][previous.taskIndex] = task;
+            } else {
+                this.rituals[previous.kind][previous.person].splice(previous.taskIndex, 1);
+                this.rituals[kind][person].push(task);
+            }
+        } else {
+            this.rituals[kind][person].push(task);
+        }
+
+        this.editingRitual = null;
+        this.saveData();
+        this.closeAllForms();
+        this.renderRituals();
+    }
+
+    deleteRitual(kind, person, taskIndex) {
+        if (!confirm('\u00cates-vous s\u00fbr de vouloir supprimer cette t\u00e2che du rituel ?')) return;
+        const list = this.getRitualTasks(kind, person);
+        list.splice(taskIndex, 1);
+        this.saveData();
+        this.renderRituals();
+    }
+
+    renderRituals() {
+        const container = document.getElementById('ritualsList');
+        if (!container) return;
+
+        if (this.members.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-sun"></i>
+                    <p>Ajoutez d'abord des membres pour d\u00e9finir leurs rituels</p>
+                </div>
+            `;
+            return;
+        }
+
+        const renderKind = (kind, icon) => {
+            const cards = this.members.map(member => {
+                const tasks = this.getRitualTasks(kind, member.name);
+                const total = tasks.reduce((sum, task) => sum + (parseInt(task.duration, 10) || 0), 0);
+                const taskRows = tasks.length === 0
+                    ? '<p class="ritual-empty">Aucune t\u00e2che d\u00e9finie</p>'
+                    : tasks.map((task, taskIndex) => `
+                        <div class="ritual-task-row">
+                            <span class="ritual-task-name">${this.escapeHtml(task.name)}</span>
+                            <span class="ritual-task-duration">${task.duration} min</span>
+                            ${task.accompagnant ? `<span class="leisure-badge leisure-accompagnant"><i class="fas fa-user"></i> Accompagn\u00e9 par ${this.escapeHtml(task.accompagnant)}</span>` : ''}
+                            <span class="card-actions">
+                                <button class="btn-edit" onclick="app.openRitualForm('${kind}', '${this.escapeHtml(member.name).replace(/'/g, "\\'")}', ${taskIndex})">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn-delete" onclick="app.deleteRitual('${kind}', '${this.escapeHtml(member.name).replace(/'/g, "\\'")}', ${taskIndex})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </span>
+                        </div>
+                    `).join('');
+                return `
+                    <div class="ritual-person-card">
+                        <div class="ritual-person-header">
+                            <span class="member-name">${this.escapeHtml(member.name)}</span>
+                            <span class="ritual-total">${tasks.length} t\u00e2che(s) \u00b7 ${total} min</span>
+                        </div>
+                        <div class="ritual-tasks">${taskRows}</div>
+                        <button class="btn-secondary" onclick="app.openRitualForm('${kind}', '${this.escapeHtml(member.name).replace(/'/g, "\\'")}')">
+                            <i class="fas fa-plus"></i> Ajouter une t\u00e2che
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="ritual-section">
+                    <h4><i class="fas ${icon}"></i> ${this.ritualKindLabels[kind]}</h4>
+                    <div class="ritual-cards">${cards}</div>
+                </div>
+            `;
+        };
+
+        container.innerHTML = renderKind('morning', 'fa-sun') + renderKind('evening', 'fa-moon');
+    }
+
+    // ===== Loisirs (Admin) =====
+    getPersonLeisures(person) {
+        return this.leisures.filter(leisure => leisure.person === person);
+    }
+
+    leisureMatchesDay(leisure, dayIndex) {
+        return leisure.day === undefined || leisure.day === null || leisure.day === -1 || leisure.day === dayIndex;
+    }
+
+    normalizeLeisureName(name) {
+        return (name || '').trim().toLowerCase();
+    }
+
+    leisureBlockLabel(leisure) {
+        const prefix = leisure.type === 'obligation' ? 'Obligation' : 'Loisir';
+        return `${prefix} : ${leisure.name}`;
+    }
+
+    getSharedLeisureGroups(dayIndex) {
+        const groups = {};
+        this.leisures.forEach(leisure => {
+            if (leisure.mode === 'fixed') return;
+            if (!this.leisureMatchesDay(leisure, dayIndex)) return;
+            const key = this.normalizeLeisureName(leisure.name);
+            if (!key) return;
+            (groups[key] = groups[key] || []).push(leisure);
+        });
+        return Object.values(groups).filter(group => new Set(group.map(l => l.person)).size >= 2);
+    }
+
+    getSharedLeisureSlots(dayIndex) {
+        const slots = {};
+        this.getSharedLeisureGroups(dayIndex).forEach(group => {
+            const duration = Math.max(...group.map(l => parseInt(l.duration, 10) || 0));
+            if (duration <= 0) return;
+            const travels = group.map(l => parseInt(l.travel, 10) || 0);
+            const availability = group.map(leisure => {
+                const memberIndex = this.members.findIndex(m => m.name === leisure.person);
+                const member = this.members[memberIndex];
+                if (!member) return [];
+                if (leisure.ecran && this.isSchoolStatus(this.getDayStatusFor(member, dayIndex))) return [];
+                const blocks = this.buildDayBlocks(member, memberIndex, dayIndex, { skipRandomLeisures: true, skipAccompagnements: true });
+                const busy = blocks.filter(b => b.type !== 'libre');
+                let gaps = this.computeFreeGaps(busy, this.getBedtime(member), this.getWakeTime(member));
+                const middayWindow = this.getSurSiteMiddayWindow(member, dayIndex);
+                if (!this.leisureAllowedMidday(leisure)) {
+                    const window = leisure.type === 'obligation' ? { start: 720, end: 840 } : middayWindow;
+                    if (window) {
+                        gaps = gaps.filter(gap => gap.end <= window.start || gap.start >= window.end);
+                    }
+                }
+                return gaps;
+            });
+            if (availability.some(list => list === null)) return;
+            const validStarts = [];
+            for (let start = 300; start + duration <= 1380; start += 5) {
+                const ok = group.every((leisure, i) => availability[i].some(gap =>
+                    start - travels[i] >= gap.start && start + duration + travels[i] <= gap.end
+                ));
+                if (ok) validStarts.push(start);
+            }
+            if (validStarts.length > 0) {
+                const chosen = validStarts[this.getAgendaSeed() % validStarts.length];
+                slots[this.normalizeLeisureName(group[0].name)] = {
+                    start: chosen,
+                    end: chosen + duration,
+                    people: group.map(l => l.person)
+                };
+            }
+        });
+        return slots;
+    }
+
+    openLeisureForm(leisureIndex = null) {
+        const overlay = document.getElementById('leisureFormOverlay');
+        const personSelect = document.getElementById('leisurePerson');
+        personSelect.innerHTML = '<option value="">S\u00e9lectionnez une personne</option>' +
+            this.members.map(member => `<option value="${this.escapeHtml(member.name)}">${this.escapeHtml(member.name)}</option>`).join('');
+
+        if (leisureIndex !== null && this.leisures[leisureIndex]) {
+            const leisure = this.leisures[leisureIndex];
+            this.editingLeisureIndex = leisureIndex;
+            document.getElementById('leisureFormTitle').textContent = 'Modifier une activit\u00e9 de loisir';
+            document.getElementById('leisurePerson').value = leisure.person || '';
+            document.getElementById('leisureName').value = leisure.name || '';
+            document.getElementById('leisureType').value = leisure.type === 'obligation' ? 'obligation' : 'loisir';
+            document.getElementById('leisureMode').value = leisure.mode || 'random';
+            document.getElementById('leisureDuration').value = leisure.duration || 30;
+            document.getElementById('leisureDay').value = (leisure.day === undefined || leisure.day === null) ? -1 : leisure.day;
+            document.getElementById('leisureTravel').value = leisure.travel || 0;
+            document.getElementById('leisureSurSite').value = leisure.possibleSurSite ? 'oui' : 'non';
+            document.getElementById('leisureEcran').value = leisure.ecran ? 'oui' : 'non';
+            document.getElementById('leisureStart').value = leisure.start || '';
+            document.getElementById('leisureEnd').value = leisure.end || '';
+            this.updateAccompagnantSelect('leisurePerson', 'leisureAccompagnant', leisure.accompagnant || '');
+        } else {
+            this.editingLeisureIndex = null;
+            document.getElementById('leisureFormTitle').textContent = 'Ajouter une activit\u00e9 de loisir';
+            document.getElementById('leisurePerson').value = '';
+            document.getElementById('leisureName').value = '';
+            document.getElementById('leisureType').value = 'loisir';
+            document.getElementById('leisureMode').value = 'random';
+            document.getElementById('leisureDuration').value = 30;
+            document.getElementById('leisureDay').value = -1;
+            document.getElementById('leisureTravel').value = 0;
+            document.getElementById('leisureSurSite').value = 'non';
+            document.getElementById('leisureEcran').value = 'non';
+            document.getElementById('leisureStart').value = '';
+            document.getElementById('leisureEnd').value = '';
+            this.updateAccompagnantSelect('leisurePerson', 'leisureAccompagnant', '');
+        }
+
+        overlay.classList.add('active');
+    }
+
+    saveLeisure() {
+        const person = document.getElementById('leisurePerson').value;
+        const name = document.getElementById('leisureName').value.trim();
+        const type = document.getElementById('leisureType').value === 'obligation' ? 'obligation' : 'loisir';
+        const mode = document.getElementById('leisureMode').value;
+        const duration = parseInt(document.getElementById('leisureDuration').value, 10);
+        const day = parseInt(document.getElementById('leisureDay').value, 10);
+        const travel = parseInt(document.getElementById('leisureTravel').value, 10) || 0;
+        const possibleSurSite = document.getElementById('leisureSurSite').value === 'oui';
+        const ecran = document.getElementById('leisureEcran').value === 'oui';
+        const start = document.getElementById('leisureStart').value;
+        const end = document.getElementById('leisureEnd').value;
+
+        if (!person) {
+            alert('Veuillez s\u00e9lectionner une personne');
+            return;
+        }
+        if (!name) {
+            alert('Veuillez entrer le nom de l\u2019activit\u00e9');
+            return;
+        }
+        if (!duration || duration <= 0) {
+            alert('Veuillez entrer une dur\u00e9e valide en minutes');
+            return;
+        }
+        if (mode === 'fixed' && (!start || !end)) {
+            alert('Veuillez indiquer l\u2019heure de d\u00e9but et de fin de l\u2019activit\u00e9 fixe');
+            return;
+        }
+        if (travel < 0) {
+            alert('Le temps de trajet doit \u00eatre positif');
+            return;
+        }
+
+        const leisure = { person, name, type, mode, duration, day, travel, possibleSurSite, ecran, start, end };
+        const accompagnantSelect = document.getElementById('leisureAccompagnant');
+        const accompagnant = accompagnantSelect ? accompagnantSelect.value : '';
+        const personMember = this.members.find(m => m.name === person);
+        if (personMember && !this.isAdult(personMember) && accompagnant && accompagnant !== person) {
+            leisure.accompagnant = accompagnant;
+        }
+
+        if (this.editingLeisureIndex !== null) {
+            this.leisures[this.editingLeisureIndex] = leisure;
+        } else {
+            this.leisures.push(leisure);
+        }
+
+        this.editingLeisureIndex = null;
+        this.saveData();
+        this.closeAllForms();
+        this.renderLeisures();
+    }
+
+    deleteLeisure(leisureIndex) {
+        if (!confirm('\u00cates-vous s\u00fbr de vouloir supprimer cette activit\u00e9 ?')) return;
+        this.leisures.splice(leisureIndex, 1);
+        this.saveData();
+        this.renderLeisures();
+    }
+
+    renderLeisures() {
+        const container = document.getElementById('leisuresList');
+        if (!container) return;
+
+        if (this.members.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-gamepad"></i>
+                    <p>Ajoutez d'abord des membres pour d\u00e9finir leurs loisirs</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = this.members.map((member, memberIndex) => {
+            const leisures = this.getPersonLeisures(member.name);
+            const rows = leisures.length === 0
+                ? '<p class="ritual-empty">Aucune activit\u00e9 d\u00e9finie</p>'
+                : leisures.map(leisure => {
+                    const globalIndex = this.leisures.indexOf(leisure);
+                    const dayLabel = (leisure.day === undefined || leisure.day === null || leisure.day === -1)
+                        ? 'Tous les jours'
+                        : this.daysOfWeek[leisure.day];
+                    const dayBadge = `<span class="leisure-badge leisure-day"><i class="fas fa-calendar-day"></i> ${this.escapeHtml(dayLabel)}</span>`;
+                    const travelBadge = (leisure.travel || 0) > 0
+                        ? `<span class="leisure-badge leisure-travel"><i class="fas fa-car"></i> Trajet ${leisure.travel} min</span>`
+                        : '';
+                    const accompagnantBadge = leisure.accompagnant
+                        ? `<span class="leisure-badge leisure-accompagnant"><i class="fas fa-user"></i> Accompagn\u00e9 par ${this.escapeHtml(leisure.accompagnant)}</span>`
+                        : '';
+                    const commonWith = this.leisures
+                        .filter(other => other !== leisure
+                            && other.person !== leisure.person
+                            && other.mode !== 'fixed'
+                            && leisure.mode !== 'fixed'
+                            && this.normalizeLeisureName(other.name) === this.normalizeLeisureName(leisure.name))
+                        .map(other => other.person)
+                        .filter((name, index, list) => name && list.indexOf(name) === index);
+                    const commonBadge = commonWith.length > 0
+                        ? `<span class="leisure-badge leisure-commun"><i class="fas fa-users"></i> En commun avec ${this.escapeHtml(commonWith.join(', '))}</span>`
+                        : '';
+                    const detail = leisure.mode === 'fixed'
+                        ? `<span class="leisure-badge leisure-fixed"><i class="fas fa-clock"></i> Fixe \u00b7 ${this.escapeHtml(leisure.start)} - ${this.escapeHtml(leisure.end)}</span>`
+                        : `<span class="leisure-badge leisure-random"><i class="fas fa-dice"></i> Al\u00e9atoire \u00b7 ${leisure.duration} min</span>`;
+                    const surSiteBadge = leisure.possibleSurSite
+                        ? `<span class="leisure-badge leisure-sursite"><i class="fas fa-building"></i> Possible sur site le midi</span>`
+                        : '';
+                    const ecranBadge = leisure.ecran
+                        ? `<span class="leisure-badge leisure-ecran"><i class="fas fa-tv"></i> Écran</span>`
+                        : '';
+                    const obligationBadge = leisure.type === 'obligation'
+                        ? `<span class="leisure-badge leisure-obligation"><i class="fas fa-exclamation-circle"></i> Obligation</span>`
+                        : '';
+                    return `
+                        <div class="ritual-task-row">
+                            <span class="ritual-task-name">${this.escapeHtml(leisure.name)}</span>
+                            ${obligationBadge}
+                            ${dayBadge}
+                            ${detail}
+                            ${travelBadge}
+                            ${surSiteBadge}
+                            ${ecranBadge}
+                            ${accompagnantBadge}
+                            ${commonBadge}
+                            <span class="card-actions">
+                                <button class="btn-edit" onclick="app.openLeisureForm(${globalIndex})">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button class="btn-delete" onclick="app.deleteLeisure(${globalIndex})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </span>
+                        </div>
+                    `;
+                }).join('');
+            return `
+                <div class="ritual-person-card">
+                    <div class="ritual-person-header">
+                        <span class="member-name">${this.escapeHtml(member.name)}</span>
+                        <span class="ritual-total">${leisures.length} activit\u00e9(s)</span>
+                    </div>
+                    <div class="ritual-tasks">${rows}</div>
+                    <button class="btn-secondary" onclick="app.openLeisureForm()">
+                        <i class="fas fa-plus"></i> Ajouter une activit\u00e9
+                    </button>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // ===== Agenda : journ\u00e9e type par personne =====
+    normalizeStatus(status) {
+        if (status === "\u00c0 l'\u00e9cole") return '\u00c9cole';
+        return status;
+    }
+
+    isSchoolStatus(status) {
+        return typeof status === 'string' && status.indexOf('\u00c9cole') === 0;
+    }
+
+    statusHasPart(status, part) {
+        return typeof status === 'string' && status.split('/').indexOf(part) !== -1;
+    }
+
+    formatMinutes(minutes) {
+        const m = ((Math.max(0, Math.round(minutes)) % 1440) + 1440) % 1440;
+        return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
+    }
+
+    hashString(text) {
+        let hash = 0;
+        for (let i = 0; i < text.length; i++) {
+            hash = (hash * 31 + text.charCodeAt(i)) | 0;
+        }
+        return Math.abs(hash);
+    }
+
+    getAgendaSeed() {
+        return parseInt(this.agendaSeed, 10) || 0;
+    }
+
+    regenerateAgenda() {
+        this.agendaSeed = this.getAgendaSeed() + 1;
+        localStorage.setItem('agendaSeed', JSON.stringify(this.agendaSeed));
+        this.renderAgenda();
+    }
+
+    getDayStatusFor(member, dayIndex) {
+        return this.normalizeStatus(this.getDayStatus(member, dayIndex));
+    }
+
+    isAdult(member) {
+        return (parseInt(member.age, 10) || 0) >= 18;
+    }
+
+    getEscortAdultIndex(dayIndex) {
+        const adults = this.members
+            .map((member, index) => ({ member, index }))
+            .filter(entry => this.isAdult(entry.member));
+        if (adults.length === 0) return -1;
+
+        const priority = ['En cong\u00e9s', 'T\u00e9l\u00e9travail'];
+        for (const preferred of priority) {
+            const match = adults.find(entry => this.getDayStatusFor(entry.member, dayIndex) === preferred);
+            if (match) return match.index;
+        }
+        return adults[0].index;
+    }
+
+    getSchoolEscortIndex(dayIndex) {
+        const childGoesToSchool = this.members.some(member => this.isSchoolStatus(this.getDayStatusFor(member, dayIndex)));
+        if (!childGoesToSchool) return -1;
+        return this.getEscortAdultIndex(dayIndex);
+    }
+
+    getSchoolEscortTimes(dayIndex) {
+        let firstStart = null;
+        let lastEnd = null;
+        this.members.forEach(member => {
+            const status = this.getDayStatusFor(member, dayIndex);
+            if (!this.isSchoolStatus(status)) return;
+            firstStart = firstStart === null
+                ? this.schoolSchedule[0].start
+                : Math.min(firstStart, this.schoolSchedule[0].start);
+            const dayEnd = this.statusHasPart(status, 'Garderie')
+                ? this.garderieSchedule[this.garderieSchedule.length - 1].end
+                : this.schoolSchedule[this.schoolSchedule.length - 1].end;
+            lastEnd = lastEnd === null ? dayEnd : Math.max(lastEnd, dayEnd);
+        });
+        return firstStart === null ? null : { firstStart, lastEnd };
+    }
+
+    getGarderieEscortIndex(dayIndex) {
+        const childNeedsEscort = this.members.some(member =>
+            this.isSchoolStatus(this.getDayStatusFor(member, dayIndex)) &&
+            this.statusHasPart(this.getDayStatusFor(member, dayIndex), 'Garderie')
+        );
+        if (!childNeedsEscort) return -1;
+        return this.getEscortAdultIndex(dayIndex);
+    }
+
+    computeFreeGaps(busyBlocks, endMinutes, startMinutes = this.dayStart) {
+        const busy = busyBlocks
+            .map(block => ({ start: block.start, end: block.end }))
+            .sort((a, b) => a.start - b.start);
+        const merged = [];
+        busy.forEach(interval => {
+            const last = merged[merged.length - 1];
+            if (last && interval.start <= last.end) {
+                last.end = Math.max(last.end, interval.end);
+            } else {
+                merged.push({ start: interval.start, end: interval.end });
+            }
+        });
+
+        const gaps = [];
+        let cursor = startMinutes;
+        merged.forEach(interval => {
+            if (interval.start > cursor) {
+                gaps.push({ start: cursor, end: Math.min(interval.start, endMinutes) });
+            }
+            cursor = Math.max(cursor, interval.end);
+        });
+        if (cursor < endMinutes) {
+            gaps.push({ start: cursor, end: endMinutes });
+        }
+        return gaps.filter(gap => gap.end > gap.start);
+    }
+
+    getBedtime(member) {
+        const bedtime = this.parseTimeToMinutes(member.bedtime);
+        if (bedtime === null) return this.defaultBedtime;
+        return bedtime < 360 ? bedtime + 1440 : bedtime;
+    }
+
+    getWakeTime(member) {
+        const wake = this.parseTimeToMinutes(member.wakeTime);
+        return wake === null ? this.dayStart : wake;
+    }
+
+    getSurSiteMiddayWindow(member, dayIndex) {
+        if (this.getDayStatusFor(member, dayIndex) !== 'Sur site') return null;
+        const slots = this.onSiteWorkSchedule;
+        if (slots.length < 2) return null;
+        return { start: slots[0].end, end: slots[slots.length - 1].start };
+    }
+
+    leisureAllowedMidday(leisure) {
+        return Boolean(leisure && leisure.possibleSurSite);
+    }
+
+    getDailyScreenBudget(member) {
+        const weekly = parseInt(member.screenTime, 10) || 0;
+        return weekly > 0 ? Math.round(weekly / 7) : null;
+    }
+
+    getMealTimes() {
+        const lunch = this.parseTimeToMinutes(this.familySettings.lunchTime);
+        const dinner = this.parseTimeToMinutes(this.familySettings.dinnerTime);
+        return {
+            lunch: lunch === null ? 720 : lunch,
+            dinner: dinner === null ? 1140 : dinner,
+            prep: parseInt(this.familySettings.prepDuration, 10) || 30,
+            duration: parseInt(this.familySettings.mealDuration, 10) || 60
+        };
+    }
+
+    getMealPreparerIndex(dayIndex) {
+        const adults = this.members
+            .map((member, index) => ({ member, index }))
+            .filter(entry => this.isAdult(entry.member));
+        if (adults.length === 0) return -1;
+
+        const remoteAdults = adults.filter(entry => this.getDayStatusFor(entry.member, dayIndex) === 'T\u00e9l\u00e9travail');
+        if (remoteAdults.length > 0) return remoteAdults[0].index;
+
+        const availableAdults = adults.filter(entry => this.getDayStatusFor(entry.member, dayIndex) !== 'En cong\u00e9s');
+        if (availableAdults.length > 0) return availableAdults[0].index;
+
+        return adults[0].index;
+    }
+
+    getDayTaskAssignments(member, dayIndex) {
+        if (!this.isValidDistribution(this.distribution)) return [];
+        const day = this.distribution.days.find(d => d.dayIndex === dayIndex);
+        if (!day || !Array.isArray(day.entries)) return [];
+        const entry = day.entries.find(e => e.member && e.member.name === member.name);
+        if (!entry || !Array.isArray(entry.assigned)) return [];
+        return entry.assigned.filter(t => t && !t.done && t.title);
+    }
+
+    buildDayBlocks(member, memberIndex, dayIndex, options = {}) {
+        const status = this.getDayStatusFor(member, dayIndex);
+        const blocks = [];
+        const bedtime = this.getBedtime(member);
+        const wake = this.getWakeTime(member);
+
+        if (this.isSchoolStatus(status)) {
+            this.schoolSchedule.forEach((slot, index) => {
+                blocks.push({
+                    start: slot.start,
+                    end: slot.end,
+                    label: index === 0 ? '\u00c9cole (matin)' : '\u00c9cole (apr\u00e8s-midi)',
+                    type: 'ecole'
+                });
+                if (this.statusHasPart(status, 'Cantine') && index === 0) {
+                    this.cantineSchedule.forEach(slot2 => {
+                        blocks.push({ start: slot2.start, end: slot2.end, label: 'Cantine', type: 'cantine' });
+                    });
+                }
+            });
+            if (this.statusHasPart(status, 'Garderie')) {
+                this.garderieSchedule.forEach(slot => {
+                    blocks.push({ start: slot.start, end: slot.end, label: 'Garderie', type: 'garderie' });
+                });
+            }
+            const firstStart = Math.min(...blocks.map(block => block.start));
+            const lastEnd = Math.max(...blocks.map(block => block.end));
+            blocks.push({
+                start: firstStart - this.schoolTravelMinutes,
+                end: firstStart,
+                label: 'Trajet (aller)',
+                type: 'trajet'
+            });
+            blocks.push({
+                start: lastEnd,
+                end: lastEnd + this.schoolTravelMinutes,
+                label: 'Trajet (retour)',
+                type: 'trajet'
+            });
+        } else if (status === 'T\u00e9l\u00e9travail') {
+            this.remoteWorkSchedule.forEach(slot => {
+                blocks.push({ start: slot.start, end: slot.end, label: 'Travail (t\u00e9l\u00e9travail)', type: 'travail' });
+            });
+        } else if (status === 'Sur site') {
+            const firstStart = this.onSiteWorkSchedule[0].start;
+            const lastEnd = this.onSiteWorkSchedule[this.onSiteWorkSchedule.length - 1].end;
+            blocks.push({
+                start: firstStart - this.onSiteTravelMinutes,
+                end: firstStart,
+                label: 'Trajet vers le travail (aller)',
+                type: 'trajet'
+            });
+            this.onSiteWorkSchedule.forEach(slot => {
+                blocks.push({ start: slot.start, end: slot.end, label: 'Travail (sur site)', type: 'travail' });
+            });
+            blocks.push({
+                start: lastEnd,
+                end: lastEnd + this.onSiteTravelMinutes,
+                label: 'Trajet retour du travail',
+                type: 'trajet'
+            });
+        }
+
+        const meals = this.getMealTimes();
+
+        const lunchCovered = this.isSchoolStatus(status) && this.statusHasPart(status, 'Cantine');
+        if (!lunchCovered) {
+            blocks.push({
+                start: meals.lunch,
+                end: meals.lunch + meals.duration,
+                label: 'D\u00e9jeuner',
+                type: 'repas'
+            });
+        }
+
+        blocks.push({
+            start: meals.dinner,
+            end: Math.min(meals.dinner + meals.duration, Math.max(meals.dinner, bedtime - 15)),
+            label: 'D\u00eener',
+            type: 'repas'
+        });
+
+        if (this.getMealPreparerIndex(dayIndex) === memberIndex && meals.prep > 0) {
+            blocks.push({
+                start: meals.lunch - meals.prep,
+                end: meals.lunch,
+                label: 'Pr\u00e9paration du d\u00e9jeuner',
+                type: 'prep-repas'
+            });
+            blocks.push({
+                start: meals.dinner - meals.prep,
+                end: meals.dinner,
+                label: 'Pr\u00e9paration du d\u00eener',
+                type: 'prep-repas'
+            });
+        }
+
+        blocks.push({
+            start: Math.max(wake, bedtime - 15),
+            end: bedtime,
+            label: 'Coucher',
+            type: 'coucher'
+        });
+
+        const escortIndex = this.getGarderieEscortIndex(dayIndex);
+        const schoolEscortIndex = this.getSchoolEscortIndex(dayIndex);
+        if (escortIndex === memberIndex) {
+            this.garderieSchedule.forEach(slot => {
+                if (schoolEscortIndex !== memberIndex) {
+                    blocks.push({
+                        start: slot.end,
+                        end: slot.end + this.garderieEscortMinutes,
+                        label: 'Trajet garderie (retour)',
+                        type: 'trajet'
+                    });
+                }
+            });
+        }
+
+        const schoolEscortTimes = this.getSchoolEscortTimes(dayIndex);
+        if (schoolEscortIndex === memberIndex && schoolEscortTimes) {
+            blocks.push({
+                start: schoolEscortTimes.firstStart - this.schoolTravelMinutes,
+                end: schoolEscortTimes.firstStart,
+                label: 'Trajet \u00e9cole (aller \u2014 accompagnement)',
+                type: 'trajet'
+            });
+            blocks.push({
+                start: schoolEscortTimes.lastEnd,
+                end: schoolEscortTimes.lastEnd + this.schoolTravelMinutes,
+                label: 'Trajet \u00e9cole (retour \u2014 accompagnement)',
+                type: 'trajet'
+            });
+        }
+
+        const schoolDay = this.isSchoolStatus(status);
+        const screenBudget = this.getDailyScreenBudget(member);
+        let screenUsed = 0;
+        const screenRemaining = () => screenBudget === null ? Infinity : Math.max(0, screenBudget - screenUsed);
+
+        this.getPersonLeisures(member.name).forEach(leisure => {
+            if (leisure.mode !== 'fixed' || !leisure.start || !leisure.end) return;
+            if (!this.leisureMatchesDay(leisure, dayIndex)) return;
+            const start = this.parseTimeToMinutes(leisure.start);
+            const end = this.parseTimeToMinutes(leisure.end);
+            if (start === null || end === null || end <= start) return;
+            let effEnd = end;
+            if (leisure.ecran) {
+                if (schoolDay) return;
+                const remaining = screenRemaining();
+                if (remaining <= 0) return;
+                effEnd = Math.min(end, start + remaining);
+            }
+            const travel = parseInt(leisure.travel, 10) || 0;
+            if (travel > 0) {
+                blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+            }
+            blocks.push({ start, end: effEnd, label: this.leisureBlockLabel(leisure), type: leisure.type === 'obligation' ? 'obligation' : 'loisir', accompagnant: leisure.accompagnant || '' });
+            if (travel > 0) {
+                blocks.push({ start: effEnd, end: effEnd + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+            }
+            if (leisure.ecran) screenUsed += effEnd - start;
+        });
+
+        if (!options.skipAccompagnements) {
+            this.members.forEach((other, otherIndex) => {
+                if (otherIndex === memberIndex) return;
+                if (this.isAdult(other)) return;
+                const otherBlocks = this.buildDayBlocks(other, otherIndex, dayIndex, { skipAccompagnements: true });
+                otherBlocks.forEach(block => {
+                    if (block.accompagnant && block.accompagnant === member.name) {
+                        blocks.push({ start: block.start, end: block.end, label: `${block.label} \u2014 avec ${other.name}`, type: block.type });
+                    }
+                });
+            });
+        }
+
+        let gaps = this.computeFreeGaps(blocks, bedtime, wake);
+
+        const placeInGaps = (start, end) => {
+            for (let i = 0; i < gaps.length; i++) {
+                const gap = gaps[i];
+                if (start >= gap.start && end <= gap.end) {
+                    const pieces = [];
+                    if (start > gap.start) pieces.push({ start: gap.start, end: start });
+                    if (gap.end > end) pieces.push({ start: end, end: gap.end });
+                    gaps.splice(i, 1, ...pieces);
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        const morningTasks = this.getRitualTasks('morning', member.name);
+        if (morningTasks.length > 0 && gaps.length > 0) {
+            const firstGap = gaps[0];
+            let cursor = firstGap.start;
+            const placed = [];
+            morningTasks.forEach(task => {
+                const duration = parseInt(task.duration, 10) || 0;
+                if (duration <= 0 || cursor + duration > firstGap.end) return;
+                placed.push({ start: cursor, end: cursor + duration, label: task.name, type: 'rituel-matin', accompagnant: task.accompagnant || '' });
+                cursor += duration;
+            });
+            if (placed.length > 0) {
+                placed.forEach(block => blocks.push(block));
+                gaps[0] = { start: cursor, end: firstGap.end };
+                if (gaps[0].end <= gaps[0].start) gaps.shift();
+            }
+        }
+
+        const eveningTasks = this.getRitualTasks('evening', member.name);
+        if (eveningTasks.length > 0 && gaps.length > 0) {
+            const lastGap = gaps[gaps.length - 1];
+            let cursor = lastGap.end;
+            const placed = [];
+            [...eveningTasks].reverse().forEach(task => {
+                const duration = parseInt(task.duration, 10) || 0;
+                if (duration <= 0 || cursor - duration < lastGap.start) return;
+                placed.unshift({ start: cursor - duration, end: cursor, label: task.name, type: 'rituel-soir', accompagnant: task.accompagnant || '' });
+                cursor -= duration;
+            });
+            if (placed.length > 0) {
+                placed.forEach(block => blocks.push(block));
+                gaps[gaps.length - 1] = { start: lastGap.start, end: cursor };
+                if (gaps[gaps.length - 1].end <= gaps[gaps.length - 1].start) gaps.pop();
+            }
+        }
+
+        const middayWindow = this.getSurSiteMiddayWindow(member, dayIndex);
+        const isMiddayGap = gap => middayWindow && gap.start < middayWindow.end && gap.end > middayWindow.start;
+        const universalMiddayGap = gap => gap.start < 840 && gap.end > 720;
+        const middayBlocked = (leisure, gap) => {
+            if (this.leisureAllowedMidday(leisure)) return false;
+            return leisure.type === 'obligation' ? universalMiddayGap(gap) : isMiddayGap(gap);
+        };
+        const placedLeisureNames = new Set();
+        const sharedSlots = (options.skipRandomLeisures || options.skipAccompagnements)
+            ? {}
+            : this.getSharedLeisureSlots(dayIndex);
+        const randomLeisures = options.skipRandomLeisures
+            ? []
+            : this.getPersonLeisures(member.name)
+                .filter(leisure => leisure.mode !== 'fixed' && this.leisureMatchesDay(leisure, dayIndex))
+                .sort((a, b) => {
+                    const oa = a.type === 'obligation' ? 0 : 1;
+                    const ob = b.type === 'obligation' ? 0 : 1;
+                    if (oa !== ob) return oa - ob;
+                    return this.hashString(this.getAgendaSeed() + '|' + member.name + '|' + dayIndex + '|' + a.name)
+                        - this.hashString(this.getAgendaSeed() + '|' + member.name + '|' + dayIndex + '|' + b.name);
+                });
+        randomLeisures.forEach(leisure => {
+            const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
+            if (!shared || !shared.people.includes(member.name)) return;
+            if (middayBlocked(leisure, shared)) return;
+            if (leisure.ecran && (schoolDay || shared.end - shared.start > screenRemaining())) return;
+            const travel = parseInt(leisure.travel, 10) || 0;
+            const others = shared.people.filter(p => p !== member.name);
+            const label = others.length > 0
+                ? `${this.leisureBlockLabel(leisure)} (avec ${others.join(', ')})`
+                : this.leisureBlockLabel(leisure);
+            if (travel > 0) {
+                blocks.push({ start: shared.start - travel, end: shared.start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+            }
+            blocks.push({ start: shared.start, end: shared.end, label, type: leisure.type === 'obligation' ? 'obligation' : 'loisir', accompagnant: leisure.accompagnant || '' });
+            placedLeisureNames.add(leisure.name);
+            if (leisure.ecran) screenUsed += shared.end - shared.start;
+            if (travel > 0) {
+                blocks.push({ start: shared.end, end: shared.end + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+            }
+            placeInGaps(shared.start - travel, shared.end + travel);
+        });
+        randomLeisures.forEach(leisure => {
+            const duration = parseInt(leisure.duration, 10) || 0;
+            if (duration <= 0) return;
+            if (leisure.ecran && schoolDay) return;
+            const effDuration = Math.min(duration, leisure.ecran ? screenRemaining() : Infinity);
+            if (effDuration <= 0) return;
+            const travel = parseInt(leisure.travel, 10) || 0;
+            const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
+            if (shared && shared.people.includes(member.name)) return;
+            const required = duration + travel * 2;
+            const offset = this.hashString(this.getAgendaSeed() + '|' + member.name + '|' + dayIndex + '|' + leisure.name);
+            let placedLeisure = false;
+            for (let step = 0; step < gaps.length && !placedLeisure; step++) {
+                const gap = gaps[(offset + step) % gaps.length];
+                if (middayBlocked(leisure, gap)) continue;
+                if (gap.end - gap.start >= required) {
+                    const slack = gap.end - gap.start - required;
+                    const start = leisure.type === 'obligation'
+                        ? gap.start + travel
+                        : gap.start + travel + Math.floor((slack / 5) * ((offset % 100) / 100)) * 5;
+                    if (travel > 0) {
+                        blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+                    }
+                    blocks.push({ start, end: start + effDuration, label: this.leisureBlockLabel(leisure), type: leisure.type === 'obligation' ? 'obligation' : 'loisir', accompagnant: leisure.accompagnant || '' });
+                    if (travel > 0) {
+                        blocks.push({ start: start + effDuration, end: start + effDuration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+                    }
+                    placeInGaps(start - travel, start + effDuration + travel);
+                    placedLeisureNames.add(leisure.name);
+                    if (leisure.ecran) screenUsed += effDuration;
+                    placedLeisure = true;
+                }
+            }
+            if (!placedLeisure) {
+                for (let step = 0; step < gaps.length && !placedLeisure; step++) {
+                    const gap = gaps[(offset + step) % gaps.length];
+                    if (middayBlocked(leisure, gap)) continue;
+                    const gapLength = gap.end - gap.start;
+                    if (gapLength < Math.min(15, effDuration)) continue;
+                    let start = gap.start;
+                    let placedDuration = Math.min(effDuration, gapLength);
+                    let withTravel = false;
+                    if (travel > 0 && gapLength >= travel * 2 + 10) {
+                        start = gap.start + travel;
+                        placedDuration = Math.min(effDuration, gapLength - travel * 2);
+                        withTravel = true;
+                    }
+                    if (placedDuration <= 0) continue;
+                    if (withTravel) {
+                        blocks.push({ start: start - travel, end: start, label: `Trajet \u2014 ${leisure.name} (aller)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+                    }
+                    blocks.push({ start, end: start + placedDuration, label: this.leisureBlockLabel(leisure), type: leisure.type === 'obligation' ? 'obligation' : 'loisir', accompagnant: leisure.accompagnant || '' });
+                    if (withTravel) {
+                        blocks.push({ start: start + placedDuration, end: start + placedDuration + travel, label: `Trajet \u2014 ${leisure.name} (retour)`, type: 'trajet', accompagnant: leisure.accompagnant || '' });
+                    }
+                    placeInGaps(withTravel ? start - travel : start, start + placedDuration + (withTravel ? travel : 0));
+                    placedLeisureNames.add(leisure.name);
+                    if (leisure.ecran) screenUsed += placedDuration;
+                    placedLeisure = true;
+                }
+            }
+        });
+
+        const dayTasks = this.getDayTaskAssignments(member, dayIndex);
+        dayTasks.forEach(task => {
+            const duration = parseInt(task.duration, 10) || 0;
+            if (duration <= 0) return;
+            for (let i = 0; i < gaps.length; i++) {
+                const gap = gaps[i];
+                if (gap.end - gap.start >= duration) {
+                    blocks.push({ start: gap.start, end: gap.start + duration, label: `T\u00e2che : ${task.title}`, type: 'tache' });
+                    gaps[i] = { start: gap.start + duration, end: gap.end };
+                    if (gaps[i].end <= gaps[i].start) gaps.splice(i, 1);
+                    break;
+                }
+            }
+        });
+
+        const fillPool = randomLeisures.filter(leisure => {
+            if ((parseInt(leisure.duration, 10) || 0) <= 0) return false;
+            const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
+            return !(shared && shared.people.includes(member.name));
+        });
+        if (fillPool.length > 0) {
+            const orderedPool = [
+                ...fillPool.filter(leisure => !placedLeisureNames.has(leisure.name)),
+                ...fillPool.filter(leisure => placedLeisureNames.has(leisure.name))
+            ];
+            const usedObligations = new Set(fillPool
+                .filter(leisure => leisure.type === 'obligation' && placedLeisureNames.has(leisure.name))
+                .map(leisure => leisure.name));
+            const leisureFitsGap = (leisure, gap) => {
+                if (middayBlocked(leisure, gap)) return false;
+                if (leisure.ecran && (schoolDay || screenRemaining() <= 0)) return false;
+                if (leisure.type === 'obligation' && usedObligations.has(leisure.name)) return false;
+                return true;
+            };
+            let poolIndex = 0;
+            let lastFillName = '';
+            let lastFillBlock = null;
+            let guard = 0;
+            while (guard++ < 200) {
+                const gapIndex = gaps.findIndex(gap => {
+                    if (gap.end - gap.start < 15) return false;
+                    return orderedPool.some(leisure => leisureFitsGap(leisure, gap));
+                });
+                if (gapIndex === -1) break;
+                const gap = gaps[gapIndex];
+                const poolForGap = orderedPool.filter(leisure => leisureFitsGap(leisure, gap));
+                let leisure = poolForGap[poolIndex % poolForGap.length];
+                if (leisure.name === lastFillName && poolForGap.length > 1) {
+                    poolIndex += 1;
+                    leisure = poolForGap[poolIndex % poolForGap.length];
+                }
+                poolIndex += 1;
+                lastFillName = leisure.name;
+                const placedDuration = Math.min(parseInt(leisure.duration, 10) || 0, gap.end - gap.start, leisure.ecran ? screenRemaining() : Infinity);
+                if (placedDuration <= 0) continue;
+                const accompagnant = leisure.accompagnant || '';
+                const fillType = leisure.type === 'obligation' ? 'obligation' : 'loisir';
+                if (lastFillBlock
+                    && lastFillBlock.label === this.leisureBlockLabel(leisure)
+                    && lastFillBlock.end === gap.start
+                    && lastFillBlock.accompagnant === accompagnant
+                    && lastFillBlock.type === fillType) {
+                    lastFillBlock.end = gap.start + placedDuration;
+                } else {
+                    lastFillBlock = { start: gap.start, end: gap.start + placedDuration, label: this.leisureBlockLabel(leisure), type: fillType, accompagnant };
+                    blocks.push(lastFillBlock);
+                }
+                if (leisure.ecran) screenUsed += placedDuration;
+                if (leisure.type === 'obligation') usedObligations.add(leisure.name);
+                placeInGaps(gap.start, gap.start + placedDuration);
+            }
+        }
+
+        gaps.forEach(gap => {
+            if (gap.end - gap.start >= 20) {
+                blocks.push({
+                    start: gap.start,
+                    end: gap.end,
+                    label: 'Temps libre (\u00e0 planifier en auto)',
+                    type: 'libre'
+                });
+            }
+        });
+
+        blocks.sort((a, b) => a.start - b.start || a.end - b.end);
+        const merged = [];
+        blocks.forEach(block => {
+            const prev = merged[merged.length - 1];
+            if (prev
+                && (prev.type === 'loisir' || prev.type === 'obligation')
+                && prev.type === block.type
+                && prev.label === block.label
+                && prev.accompagnant === block.accompagnant
+                && prev.end === block.start) {
+                prev.end = block.end;
+            } else {
+                merged.push(block);
+            }
+        });
+        return merged;
+    }
+
+    parseTimeToMinutes(value) {
+        if (typeof value !== 'string' || value.indexOf(':') === -1) return null;
+        const parts = value.split(':');
+        const hours = parseInt(parts[0], 10);
+        const minutes = parseInt(parts[1], 10);
+        if (isNaN(hours) || isNaN(minutes)) return null;
+        return hours * 60 + minutes;
+    }
+
+    renderAgenda() {
+        const daysContainer = document.getElementById('agendaDays');
+        const tabsContainer = document.getElementById('agendaTabs');
+        const contentContainer = document.getElementById('agendaContent');
+        if (!daysContainer || !tabsContainer || !contentContainer) return;
+
+        daysContainer.innerHTML = this.daysOfWeek.map((day, index) => `
+            <button class="agenda-day-btn ${index === this.currentAgendaDay ? 'active' : ''}" onclick="app.selectAgendaDay(${index})">${day}</button>
+        `).join('');
+
+        if (this.members.length === 0) {
+            tabsContainer.innerHTML = '';
+            contentContainer.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-calendar-alt"></i>
+                    <p>Ajoutez des membres dans l'Admin pour voir leur agenda</p>
+                </div>
+            `;
+            return;
+        }
+
+        if (this.currentAgendaPerson >= this.members.length) {
+            this.currentAgendaPerson = 0;
+        }
+
+        tabsContainer.innerHTML = this.members.map((member, index) => `
+            <button class="agenda-tab-btn ${index === this.currentAgendaPerson ? 'active' : ''}" onclick="app.selectAgendaPerson(${index})">
+                <i class="fas fa-user"></i>
+                <span>${this.escapeHtml(member.name)}</span>
+            </button>
+        `).join('');
+
+        const member = this.members[this.currentAgendaPerson];
+        const status = this.getDayStatusFor(member, this.currentAgendaDay);
+        const blocks = this.buildDayBlocks(member, this.currentAgendaPerson, this.currentAgendaDay);
+
+        const escortIndex = this.getGarderieEscortIndex(this.currentAgendaDay);
+        const escortNote = escortIndex === this.currentAgendaPerson
+            ? '<p class="agenda-note"><i class="fas fa-car"></i> Accompagnement garderie pr\u00e9vu aujourd\u2019hui (retour)</p>'
+            : '';
+
+        contentContainer.innerHTML = `
+            <div class="agenda-day-card">
+                <div class="agenda-day-header">
+                    <h3>${this.escapeHtml(member.name)} \u2014 ${this.daysOfWeek[this.currentAgendaDay]}</h3>
+                    <span class="status-badge ${this.getStatusClass(status)}">${status}</span>
+                </div>
+                ${escortNote}
+                <div class="agenda-timeline">
+                    ${blocks.map(block => `
+                        <div class="agenda-block agenda-block-${block.type}">
+                            <span class="agenda-time">${this.formatMinutes(block.start)} - ${this.formatMinutes(block.end)}</span>
+                            <span class="agenda-label">${this.escapeHtml(block.label)}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    selectAgendaDay(dayIndex) {
+        this.currentAgendaDay = dayIndex;
+        this.renderAgenda();
+    }
+
+    selectAgendaPerson(personIndex) {
+        this.currentAgendaPerson = personIndex;
+        this.renderAgenda();
+    }
+
+    // ===== Horaires & repas (Admin) =====
+    renderScheduleSettings() {
+        const lunchInput = document.getElementById('familyLunchTime');
+        const dinnerInput = document.getElementById('familyDinnerTime');
+        const prepInput = document.getElementById('familyPrepDuration');
+        const mealDurationInput = document.getElementById('familyMealDuration');
+        const bedtimesContainer = document.getElementById('familyBedtimes');
+        if (!lunchInput || !dinnerInput || !prepInput || !mealDurationInput) return;
+
+        lunchInput.value = this.familySettings.lunchTime || '12:00';
+        dinnerInput.value = this.familySettings.dinnerTime || '19:00';
+        prepInput.value = this.familySettings.prepDuration || 30;
+        mealDurationInput.value = this.familySettings.mealDuration || 30;
+
+        if (bedtimesContainer) {
+            bedtimesContainer.innerHTML = this.members.length === 0
+                ? '<p class="ritual-empty">Aucun membre enregistr\u00e9</p>'
+                : this.members.map((member, index) => `
+                    <div class="ritual-task-row">
+                        <span class="ritual-task-name">${this.escapeHtml(member.name)}</span>
+                        <span class="bedtime-label"><i class="fas fa-sun"></i> R\u00e9veil</span>
+                        <input type="time" class="wake-input" data-member-index="${index}" value="${this.escapeHtml(member.wakeTime || '07:00')}">
+                        <span class="bedtime-label"><i class="fas fa-bed"></i> Coucher</span>
+                        <input type="time" class="bedtime-input" data-member-index="${index}" value="${this.escapeHtml(member.bedtime || '20:30')}">
+                        <span class="bedtime-label"><i class="fas fa-tv"></i> Écran/sem. (min)</span>
+                        <input type="number" class="screen-input" data-member-index="${index}" min="0" step="15" value="${parseInt(member.screenTime, 10) || 0}">
+                    </div>
+                `).join('');
+        }
+    }
+
+    saveScheduleSettings() {
+        const lunch = document.getElementById('familyLunchTime').value;
+        const dinner = document.getElementById('familyDinnerTime').value;
+        const prep = parseInt(document.getElementById('familyPrepDuration').value, 10);
+        const mealDuration = parseInt(document.getElementById('familyMealDuration').value, 10);
+
+        if (!lunch || !dinner) {
+            alert('Veuillez indiquer l\u2019heure du d\u00e9jeuner et du d\u00eener');
+            return;
+        }
+        if (!prep || prep <= 0) {
+            alert('Veuillez indiquer une dur\u00e9e de pr\u00e9paration valide en minutes');
+            return;
+        }
+        if (!mealDuration || mealDuration <= 0) {
+            alert('Veuillez indiquer une dur\u00e9e de repas valide en minutes');
+            return;
+        }
+
+        document.querySelectorAll('#familyBedtimes .wake-input').forEach(input => {
+            const memberIndex = parseInt(input.dataset.memberIndex, 10);
+            const member = this.members[memberIndex];
+            if (member) {
+                member.wakeTime = input.value || '07:00';
+            }
+        });
+
+        document.querySelectorAll('#familyBedtimes .bedtime-input').forEach(input => {
+            const memberIndex = parseInt(input.dataset.memberIndex, 10);
+            const member = this.members[memberIndex];
+            if (member) {
+                member.bedtime = input.value || '20:30';
+            }
+        });
+
+        document.querySelectorAll('#familyBedtimes .screen-input').forEach(input => {
+            const memberIndex = parseInt(input.dataset.memberIndex, 10);
+            const member = this.members[memberIndex];
+            if (member) {
+                member.screenTime = Math.max(0, parseInt(input.value, 10) || 0);
+            }
+        });
+
+        this.familySettings = {
+            lunchTime: lunch,
+            dinnerTime: dinner,
+            prepDuration: prep,
+            mealDuration
+        };
+        this.saveData();
+        this.renderScheduleSettings();
+        this.renderMembers();
+    }
+
     // ===== Data Management =====
     saveData() {
         localStorage.setItem('members', JSON.stringify(this.members));
@@ -2879,12 +4252,18 @@ class PlannificateurMaison {
         localStorage.setItem('houseTasks', JSON.stringify(this.houseTasks));
         localStorage.setItem('taskDistribution', JSON.stringify(this.distribution));
         localStorage.setItem('foods', JSON.stringify(this.foods));
+        localStorage.setItem('rituals', JSON.stringify(this.rituals));
+        localStorage.setItem('leisures', JSON.stringify(this.leisures));
+        localStorage.setItem('familySettings', JSON.stringify(this.familySettings));
     }
     
     renderAllAdminData() {
         this.renderMembers();
         this.renderStores();
         this.renderMeals();
+        this.renderRituals();
+        this.renderLeisures();
+        this.renderScheduleSettings();
     }
     
     initializeAppointmentForms() {
@@ -2894,6 +4273,25 @@ class PlannificateurMaison {
             monthSelect.innerHTML = '<option value="">Sélectionnez un mois</option>' +
                 this.months.map((month, index) => `
                     <option value="${index}">${month}</option>
+                `).join('');
+        }
+        
+        // Initialize year options for appointment form
+        const yearSelect = document.getElementById('appointmentTargetYear');
+        if (yearSelect) {
+            const currentYear = new Date().getFullYear();
+            yearSelect.innerHTML = Array.from({ length: 6 }, (_, offset) => currentYear + offset)
+                .map(yearOption => `<option value="${yearOption}">${yearOption}</option>`)
+                .join('');
+            yearSelect.value = String(currentYear);
+        }
+        
+        // Initialize person options for appointment form
+        const appointmentPersonSelect = document.getElementById('appointmentPerson');
+        if (appointmentPersonSelect) {
+            appointmentPersonSelect.innerHTML = '<option value="">Aucune personne sélectionnée</option>' +
+                this.members.map((member, index) => `
+                    <option value="${index}">${this.escapeHtml(member.name)}</option>
                 `).join('');
         }
         
