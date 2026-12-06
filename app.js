@@ -1512,6 +1512,8 @@ class PlannificateurMaison {
             document.getElementById('appointmentTitle').value = appointment.title || '';
             document.getElementById('appointmentLocation').value = appointment.location || '';
             document.getElementById('appointmentTargetMonth').value = appointment.targetMonth || '';
+            document.getElementById('appointmentTargetYear').value = String(appointment.targetYear || new Date().getFullYear());
+            document.getElementById('appointmentPerson').value = appointment.personIndex === null || appointment.personIndex === undefined ? '' : String(appointment.personIndex);
             document.getElementById('appointmentReminder').value = appointment.reminderMonths || '';
             this.renderChecklistInputs('appointmentChecklist', appointment.checklist || []);
         } else {
@@ -1522,6 +1524,8 @@ class PlannificateurMaison {
             document.getElementById('appointmentTitle').value = '';
             document.getElementById('appointmentLocation').value = '';
             document.getElementById('appointmentTargetMonth').value = '';
+            document.getElementById('appointmentTargetYear').value = String(new Date().getFullYear());
+            document.getElementById('appointmentPerson').value = '';
             document.getElementById('appointmentReminder').value = '';
             this.renderChecklistInputs('appointmentChecklist', []);
         }
@@ -1568,6 +1572,7 @@ class PlannificateurMaison {
             document.getElementById('medicationName').value = order.medicationName || '';
             document.getElementById('medicationPerson').value = order.personIndex || '';
             document.getElementById('medicationFrequency').value = order.frequency || '';
+            document.getElementById('medicationReminder').value = String(order.reminderMonths ?? 2);
             document.getElementById('medicationStartDate').value = order.startDate || '';
             document.getElementById('medicationNotes').value = order.notes || '';
         } else {
@@ -1578,6 +1583,7 @@ class PlannificateurMaison {
             document.getElementById('medicationName').value = '';
             document.getElementById('medicationPerson').value = '';
             document.getElementById('medicationFrequency').value = '';
+            document.getElementById('medicationReminder').value = '2';
             document.getElementById('medicationStartDate').value = '';
             document.getElementById('medicationNotes').value = '';
         }
@@ -1647,6 +1653,9 @@ class PlannificateurMaison {
         const title = document.getElementById('appointmentTitle').value.trim();
         const location = document.getElementById('appointmentLocation').value.trim();
         const targetMonth = parseInt(document.getElementById('appointmentTargetMonth').value);
+        const targetYear = parseInt(document.getElementById('appointmentTargetYear').value) || new Date().getFullYear();
+        const personRaw = document.getElementById('appointmentPerson').value;
+        const personIndex = personRaw === '' ? null : parseInt(personRaw);
         const reminderMonths = parseInt(document.getElementById('appointmentReminder').value);
         const checklist = this.getChecklistFromContainer('appointmentChecklist');
         
@@ -1669,6 +1678,8 @@ class PlannificateurMaison {
             title,
             location,
             targetMonth,
+            targetYear,
+            personIndex,
             reminderMonths,
             checklist,
             createdAt: new Date().toISOString()
@@ -1707,6 +1718,7 @@ class PlannificateurMaison {
             location,
             date,
             time,
+            personIndex: this.tempAppointmentData?.personIndex ?? null,
             checklist,
             createdAt: new Date().toISOString()
         };
@@ -1726,6 +1738,7 @@ class PlannificateurMaison {
         const medicationName = document.getElementById('medicationName').value.trim();
         const personIndex = parseInt(document.getElementById('medicationPerson').value);
         const frequency = parseInt(document.getElementById('medicationFrequency').value);
+        const reminderMonths = parseInt(document.getElementById('medicationReminder').value) || 0;
         const startDate = document.getElementById('medicationStartDate').value;
         const notes = document.getElementById('medicationNotes').value.trim();
         
@@ -1748,6 +1761,7 @@ class PlannificateurMaison {
             medicationName,
             personIndex,
             frequency,
+            reminderMonths,
             startDate,
             notes,
             createdAt: new Date().toISOString()
@@ -1830,7 +1844,10 @@ class PlannificateurMaison {
         upcomingAppointments.sort((a, b) => a.targetMonth - b.targetMonth);
         
         container.innerHTML = upcomingAppointments.map((appt, index) => {
-            const targetMonthName = this.months[appt.targetMonth] || 'Mois inconnu';
+            const now = new Date();
+            const targetYear = appt.targetYear || (appt.targetMonth >= now.getMonth() ? now.getFullYear() : now.getFullYear() + 1);
+            const targetMonthName = `${this.months[appt.targetMonth] || 'Mois inconnu'} ${targetYear}`;
+            const person = appt.personIndex !== null && appt.personIndex !== undefined ? this.members[appt.personIndex]?.name : null;
             const actualIndex = this.appointments.indexOf(appt);
             
             return `
@@ -1851,6 +1868,7 @@ class PlannificateurMaison {
                 </div>
                 <div class="appointment-meta">
                     <span><i class="fas fa-calendar"></i> <strong>Mois cible:</strong> ${targetMonthName}</span>
+                    ${person ? `<span><i class="fas fa-user"></i> <strong>Personne:</strong> ${this.escapeHtml(person)}</span>` : ''}
                     <span><i class="fas fa-bell"></i> <strong>Rappel:</strong> ${appt.reminderMonths} mois avant</span>
                 </div>
                 ${appt.checklist && appt.checklist.length > 0 ? `
@@ -2013,6 +2031,12 @@ class PlannificateurMaison {
                                 <span><strong>Prochaine commande:</strong> ${formattedNextDate}</span>
                             </div>
                             ` : ''}
+                            ${(order.reminderMonths ?? 2) > 0 ? `
+                            <div class="medication-info-item">
+                                <i class="fas fa-bell"></i>
+                                <span><strong>Rappel RDV:</strong> ${(order.reminderMonths ?? 2) === 1 ? '1 mois avant' : `${order.reminderMonths ?? 2} mois avant`}</span>
+                            </div>
+                            ` : ''}
                             ${order.notes ? `
                             <div class="medication-info-item">
                                 <i class="fas fa-sticky-note"></i>
@@ -2094,6 +2118,26 @@ class PlannificateurMaison {
             return false;
         });
         
+        const monthReminders = this.medicationOrders.filter(order => {
+            const lead = order.reminderMonths ?? 2;
+            if (lead <= 0 || !order.startDate || !order.nextOrderDate) return false;
+            const nextDate = new Date(order.nextOrderDate);
+            const reminderDate = new Date(nextDate.getFullYear(), nextDate.getMonth() - lead, 1);
+            return reminderDate.getFullYear() === year && reminderDate.getMonth() === month;
+        });
+        
+        const now = new Date();
+        const upcomingYear = appt => appt.targetYear || (appt.targetMonth >= now.getMonth() ? now.getFullYear() : now.getFullYear() + 1);
+        const monthUpcoming = this.appointments.filter(appt => {
+            if (appt.date || appt.targetMonth === undefined || appt.targetMonth === null) return false;
+            return upcomingYear(appt) === year && appt.targetMonth === month;
+        });
+        const monthUpcomingReminders = this.appointments.filter(appt => {
+            if (appt.date || appt.targetMonth === undefined || appt.targetMonth === null) return false;
+            const reminderDate = new Date(upcomingYear(appt), appt.targetMonth - appt.reminderMonths, 1);
+            return reminderDate.getFullYear() === year && reminderDate.getMonth() === month;
+        });
+        
         // Create calendar days
         let html = '';
         
@@ -2123,19 +2167,52 @@ class PlannificateurMaison {
                 return false;
             });
             
-            const hasAppointment = dayAppointments.length > 0;
-            const hasMedication = dayMedications.length > 0;
+            const dayReminders = day === 1 ? monthReminders : [];
+            const dayUpcomingReminders = day === 1 ? monthUpcomingReminders : [];
+            const dayUpcoming = day === 1 ? monthUpcoming : [];
+            
+            const personSuffix = personIndex => {
+                const person = personIndex !== null && personIndex !== undefined ? this.members[personIndex]?.name : null;
+                return person ? ` (${person})` : '';
+            };
+            
+            const hasAppointment = dayAppointments.length > 0 || dayUpcoming.length > 0;
+            const hasMedication = dayMedications.length > 0 || dayReminders.length > 0 || dayUpcomingReminders.length > 0;
             const dayClass = isToday ? 'today' : (hasAppointment || hasMedication ? 'has-appointment' : '');
+            
+            const dayLabels = [
+                ...dayUpcomingReminders.map(appt => {
+                    const rawLabel = `Prendre RDV ${appt.title || ''}${personSuffix(appt.personIndex)}`;
+                    const safeTitle = this.escapeHtml(rawLabel).replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label reminder" title="${safeTitle}">${safeTitle}</span>`;
+                }),
+                ...dayReminders.map(order => {
+                    const person = this.members[order.personIndex]?.name;
+                    const rawLabel = person ? `Prendre RDV ${order.medicationName || ''} (${person})` : `Prendre RDV ${order.medicationName || ''}`;
+                    const safeTitle = this.escapeHtml(rawLabel).replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label reminder" title="${safeTitle}">${safeTitle}</span>`;
+                }),
+                ...dayUpcoming.map(appt => {
+                    const rawLabel = `${appt.title || ''}${personSuffix(appt.personIndex)}`;
+                    const safeTitle = this.escapeHtml(rawLabel).replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label" title="${safeTitle}">${safeTitle}</span>`;
+                }),
+                ...dayAppointments.map(appt => {
+                    const safeTitle = this.escapeHtml(`${appt.title || ''}${personSuffix(appt.personIndex)}`).replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label" title="${safeTitle}">${safeTitle}</span>`;
+                }),
+                ...dayMedications.map(order => {
+                    const person = this.members[order.personIndex]?.name;
+                    const rawLabel = person ? `${order.medicationName || ''} (${person})` : (order.medicationName || '');
+                    const safeTitle = this.escapeHtml(rawLabel).replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label medication" title="${safeTitle}">${safeTitle}</span>`;
+                })
+            ].join('');
             
             html += `
                 <div class="calendar-day ${dayClass}">
                     <span>${day}</span>
-                    ${hasAppointment || hasMedication ? `
-                        <div class="calendar-day-appointments">
-                            ${dayAppointments.map(() => '<span></span>').join('')}
-                            ${dayMedications.map(() => '<span class="medication"></span>').join('')}
-                        </div>
-                    ` : ''}
+                    ${dayLabels ? `<div class="calendar-day-appointments">${dayLabels}</div>` : ''}
                 </div>
             `;
         }
@@ -4114,6 +4191,25 @@ class PlannificateurMaison {
             monthSelect.innerHTML = '<option value="">Sélectionnez un mois</option>' +
                 this.months.map((month, index) => `
                     <option value="${index}">${month}</option>
+                `).join('');
+        }
+        
+        // Initialize year options for appointment form
+        const yearSelect = document.getElementById('appointmentTargetYear');
+        if (yearSelect) {
+            const currentYear = new Date().getFullYear();
+            yearSelect.innerHTML = Array.from({ length: 6 }, (_, offset) => currentYear + offset)
+                .map(yearOption => `<option value="${yearOption}">${yearOption}</option>`)
+                .join('');
+            yearSelect.value = String(currentYear);
+        }
+        
+        // Initialize person options for appointment form
+        const appointmentPersonSelect = document.getElementById('appointmentPerson');
+        if (appointmentPersonSelect) {
+            appointmentPersonSelect.innerHTML = '<option value="">Aucune personne sélectionnée</option>' +
+                this.members.map((member, index) => `
+                    <option value="${index}">${this.escapeHtml(member.name)}</option>
                 `).join('');
         }
         

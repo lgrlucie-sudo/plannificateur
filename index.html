@@ -771,10 +771,19 @@
                     <input type="text" id="appointmentLocation" placeholder="Ex: Clinique Saint-Jean">
                 </div>
                 <div class="form-group">
-                    <label for="appointmentTargetMonth">Mois cible *</label>
-                    <select id="appointmentTargetMonth">
-                        <option value="">Sélectionnez un mois</option>
+                    <label for="appointmentPerson">Personne concernée</label>
+                    <select id="appointmentPerson">
+                        <option value="">Aucune personne sélectionnée</option>
                     </select>
+                </div>
+                <div class="form-group">
+                    <label for="appointmentTargetMonth">Mois cible *</label>
+                    <div class="form-row">
+                        <select id="appointmentTargetMonth">
+                            <option value="">Sélectionnez un mois</option>
+                        </select>
+                        <select id="appointmentTargetYear"></select>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="appointmentReminder">Rappel (mois avant) *</label>
@@ -867,6 +876,15 @@
                         <option value="3">Tous les 3 mois</option>
                         <option value="6">Tous les 6 mois</option>
                         <option value="12">Tous les ans</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="medicationReminder">Rappel pour prendre rendez-vous</label>
+                    <select id="medicationReminder">
+                        <option value="0">Aucun rappel</option>
+                        <option value="1">1 mois avant</option>
+                        <option value="2" selected>2 mois avant</option>
+                        <option value="3">3 mois avant</option>
                     </select>
                 </div>
                 <div class="form-group">

@@ -843,11 +843,12 @@ body {
 
 .calendar-day {
     aspect-ratio: 1;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: flex-start;
-    padding: 8px 5px;
+    padding: 6px 4px;
     background-color: var(--bg-secondary);
     border-radius: var(--radius-sm);
     font-size: 0.9rem;
@@ -884,22 +885,47 @@ body {
 }
 
 .calendar-day-appointments {
-    margin-top: auto;
+    margin-top: 4px;
     display: flex;
+    flex-direction: column;
     gap: 2px;
-    flex-wrap: wrap;
-    justify-content: center;
+    width: 100%;
+    min-width: 0;
 }
 
 .calendar-day-appointments span {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    border-radius: var(--radius-sm);
     background-color: var(--primary-color);
+    color: var(--text-white);
+    font-size: 0.58rem;
+    font-weight: 600;
+    line-height: 1.2;
+    padding: 1px 3px;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .calendar-day-appointments span.medication {
     background-color: var(--danger-color);
+}
+
+.calendar-day-appointments span.reminder {
+    background-color: var(--warning-color);
+    color: var(--text-primary);
+}
+
+.calendar-day.today .calendar-day-appointments span {
+    background-color: var(--text-white);
+    color: var(--primary-color);
+}
+
+.calendar-day.today .calendar-day-appointments span.medication {
+    background-color: var(--danger-color);
+    color: var(--text-white);
 }
 
 /* Checklist Inputs */
@@ -1185,6 +1211,16 @@ body {
     margin-bottom: 5px;
     font-weight: 500;
     color: var(--text-primary);
+}
+
+.form-row {
+    display: flex;
+    gap: 10px;
+}
+
+.form-row select {
+    flex: 1;
+    min-width: 0;
 }
 
 .form-group input[type="text"],
