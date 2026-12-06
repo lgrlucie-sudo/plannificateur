@@ -3709,6 +3709,24 @@ class PlannificateurMaison {
             }
         }
 
+        const eveningTasks = this.getRitualTasks('evening', member.name);
+        if (eveningTasks.length > 0 && gaps.length > 0) {
+            const lastGap = gaps[gaps.length - 1];
+            let cursor = lastGap.end;
+            const placed = [];
+            [...eveningTasks].reverse().forEach(task => {
+                const duration = parseInt(task.duration, 10) || 0;
+                if (duration <= 0 || cursor - duration < lastGap.start) return;
+                placed.unshift({ start: cursor - duration, end: cursor, label: task.name, type: 'rituel-soir', accompagnant: task.accompagnant || '' });
+                cursor -= duration;
+            });
+            if (placed.length > 0) {
+                placed.forEach(block => blocks.push(block));
+                gaps[gaps.length - 1] = { start: lastGap.start, end: cursor };
+                if (gaps[gaps.length - 1].end <= gaps[gaps.length - 1].start) gaps.pop();
+            }
+        }
+
         const sharedSlots = (options.skipRandomLeisures || options.skipAccompagnements)
             ? {}
             : this.getSharedLeisureSlots(dayIndex);
@@ -3772,24 +3790,6 @@ class PlannificateurMaison {
                 }
             }
         });
-
-        const eveningTasks = this.getRitualTasks('evening', member.name);
-        if (eveningTasks.length > 0 && gaps.length > 0) {
-            const lastGap = gaps[gaps.length - 1];
-            let cursor = lastGap.end;
-            const placed = [];
-            [...eveningTasks].reverse().forEach(task => {
-                const duration = parseInt(task.duration, 10) || 0;
-                if (duration <= 0 || cursor - duration < lastGap.start) return;
-                placed.unshift({ start: cursor - duration, end: cursor, label: task.name, type: 'rituel-soir', accompagnant: task.accompagnant || '' });
-                cursor -= duration;
-            });
-            if (placed.length > 0) {
-                placed.forEach(block => blocks.push(block));
-                gaps[gaps.length - 1] = { start: lastGap.start, end: cursor };
-                if (gaps[gaps.length - 1].end <= gaps[gaps.length - 1].start) gaps.pop();
-            }
-        }
 
         gaps.forEach(gap => {
             if (gap.end - gap.start >= 20) {
