@@ -3151,7 +3151,12 @@ class PlannificateurMaison {
                 if (!member) return [];
                 const blocks = this.buildDayBlocks(member, memberIndex, dayIndex, { skipRandomLeisures: true, skipAccompagnements: true });
                 const busy = blocks.filter(b => b.type !== 'libre');
-                return this.computeFreeGaps(busy, this.getBedtime(member), this.getWakeTime(member));
+                let gaps = this.computeFreeGaps(busy, this.getBedtime(member), this.getWakeTime(member));
+                const middayWindow = this.getSurSiteMiddayWindow(member, dayIndex);
+                if (middayWindow) {
+                    gaps = gaps.filter(gap => gap.end <= middayWindow.start || gap.start >= middayWindow.end);
+                }
+                return gaps;
             });
             if (availability.some(list => list === null)) return;
             let chosen = null;
@@ -3463,6 +3468,13 @@ class PlannificateurMaison {
         return wake === null ? this.dayStart : wake;
     }
 
+    getSurSiteMiddayWindow(member, dayIndex) {
+        if (this.getDayStatusFor(member, dayIndex) !== 'Sur site') return null;
+        const slots = this.onSiteWorkSchedule;
+        if (slots.length < 2) return null;
+        return { start: slots[0].end, end: slots[slots.length - 1].start };
+    }
+
     getMealTimes() {
         const lunch = this.parseTimeToMinutes(this.familySettings.lunchTime);
         const dinner = this.parseTimeToMinutes(this.familySettings.dinnerTime);
@@ -3714,6 +3726,8 @@ class PlannificateurMaison {
             }
         }
 
+        const middayWindow = this.getSurSiteMiddayWindow(member, dayIndex);
+        const isMiddayGap = gap => middayWindow && gap.start < middayWindow.end && gap.end > middayWindow.start;
         const sharedSlots = (options.skipRandomLeisures || options.skipAccompagnements)
             ? {}
             : this.getSharedLeisureSlots(dayIndex);
@@ -3723,6 +3737,7 @@ class PlannificateurMaison {
         randomLeisures.forEach(leisure => {
             const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
             if (!shared || !shared.people.includes(member.name)) return;
+            if (isMiddayGap(shared)) return;
             const travel = parseInt(leisure.travel, 10) || 0;
             const others = shared.people.filter(p => p !== member.name);
             const label = others.length > 0
@@ -3748,6 +3763,7 @@ class PlannificateurMaison {
             let placedLeisure = false;
             for (let step = 0; step < gaps.length && !placedLeisure; step++) {
                 const gap = gaps[(offset + step) % gaps.length];
+                if (isMiddayGap(gap)) continue;
                 if (gap.end - gap.start >= required) {
                     const slack = gap.end - gap.start - required;
                     const start = gap.start + travel + Math.floor((slack / 5) * ((offset % 100) / 100)) * 5;
@@ -3765,6 +3781,7 @@ class PlannificateurMaison {
             if (!placedLeisure) {
                 for (let step = 0; step < gaps.length && !placedLeisure; step++) {
                     const gap = gaps[(offset + step) % gaps.length];
+                    if (isMiddayGap(gap)) continue;
                     const gapLength = gap.end - gap.start;
                     if (gapLength < 20) continue;
                     let start = gap.start;

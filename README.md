@@ -4,6 +4,11 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (18)
+- Sur site : les loisirs aléatoires et les loisirs en commun ne sont plus placés dans le créneau du midi (12h00-14h00) car la personne est au bureau à ce moment-là
+- Le loisir est replacé dans un autre temps libre de la journée ; le créneau du midi reste affiché en temps libre
+- Pour les loisirs en commun, un créneau horaire commun est cherché en dehors du midi pour les participants Sur site
+
 06/12 (17)
 - Suppression du trajet garderie (aller) 16h10-16h30 dans l'agenda de l'adulte : aucun accompagnement n'est prévu à ce moment
 - Le retour reste couvert par le trajet école (retour — accompagnement) 18h30-18h40
