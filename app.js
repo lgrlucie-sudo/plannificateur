@@ -2059,15 +2059,21 @@ class PlannificateurMaison {
             const hasMedication = dayMedications.length > 0;
             const dayClass = isToday ? 'today' : (hasAppointment || hasMedication ? 'has-appointment' : '');
             
+            const dayLabels = [
+                ...dayAppointments.map(appt => {
+                    const safeTitle = this.escapeHtml(appt.title || '').replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label" title="${safeTitle}">${safeTitle}</span>`;
+                }),
+                ...dayMedications.map(order => {
+                    const safeTitle = this.escapeHtml(order.title || '').replace(/"/g, '&quot;');
+                    return `<span class="calendar-event-label medication" title="${safeTitle}">${safeTitle}</span>`;
+                })
+            ].join('');
+            
             html += `
                 <div class="calendar-day ${dayClass}">
                     <span>${day}</span>
-                    ${hasAppointment || hasMedication ? `
-                        <div class="calendar-day-appointments">
-                            ${dayAppointments.map(() => '<span></span>').join('')}
-                            ${dayMedications.map(() => '<span class="medication"></span>').join('')}
-                        </div>
-                    ` : ''}
+                    ${dayLabels ? `<div class="calendar-day-appointments">${dayLabels}</div>` : ''}
                 </div>
             `;
         }
