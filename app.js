@@ -29,7 +29,14 @@ class PlannificateurMaison {
         const storedFamilySettings = this.loadStoredData('familySettings', null);
         this.familySettings = (storedFamilySettings && typeof storedFamilySettings === 'object' && !Array.isArray(storedFamilySettings))
             ? storedFamilySettings
-            : { lunchTime: '12:00', dinnerTime: '19:00', prepDuration: 30, mealDuration: 60 };
+            : { lunchTime: '12:00', dinnerTime: '19:00', prepDuration: 30, mealDuration: 30 };
+        if (!this.loadStoredData('mealDurationMigrated', false)) {
+            if (parseInt(this.familySettings.mealDuration, 10) === 60) {
+                this.familySettings.mealDuration = 30;
+                localStorage.setItem('familySettings', JSON.stringify(this.familySettings));
+            }
+            localStorage.setItem('mealDurationMigrated', 'true');
+        }
         const storedMenuPlan = this.loadStoredData('menuPlan', null);
         this.menuPlan = (storedMenuPlan && Array.isArray(storedMenuPlan.dejeuner) && Array.isArray(storedMenuPlan.diner))
             ? storedMenuPlan
@@ -3666,12 +3673,14 @@ class PlannificateurMaison {
         const lunchInput = document.getElementById('familyLunchTime');
         const dinnerInput = document.getElementById('familyDinnerTime');
         const prepInput = document.getElementById('familyPrepDuration');
+        const mealDurationInput = document.getElementById('familyMealDuration');
         const bedtimesContainer = document.getElementById('familyBedtimes');
-        if (!lunchInput || !dinnerInput || !prepInput) return;
+        if (!lunchInput || !dinnerInput || !prepInput || !mealDurationInput) return;
 
         lunchInput.value = this.familySettings.lunchTime || '12:00';
         dinnerInput.value = this.familySettings.dinnerTime || '19:00';
         prepInput.value = this.familySettings.prepDuration || 30;
+        mealDurationInput.value = this.familySettings.mealDuration || 30;
 
         if (bedtimesContainer) {
             bedtimesContainer.innerHTML = this.members.length === 0
@@ -3689,6 +3698,7 @@ class PlannificateurMaison {
         const lunch = document.getElementById('familyLunchTime').value;
         const dinner = document.getElementById('familyDinnerTime').value;
         const prep = parseInt(document.getElementById('familyPrepDuration').value, 10);
+        const mealDuration = parseInt(document.getElementById('familyMealDuration').value, 10);
 
         if (!lunch || !dinner) {
             alert('Veuillez indiquer l\u2019heure du d\u00e9jeuner et du d\u00eener');
@@ -3696,6 +3706,10 @@ class PlannificateurMaison {
         }
         if (!prep || prep <= 0) {
             alert('Veuillez indiquer une dur\u00e9e de pr\u00e9paration valide en minutes');
+            return;
+        }
+        if (!mealDuration || mealDuration <= 0) {
+            alert('Veuillez indiquer une dur\u00e9e de repas valide en minutes');
             return;
         }
 
@@ -3711,7 +3725,7 @@ class PlannificateurMaison {
             lunchTime: lunch,
             dinnerTime: dinner,
             prepDuration: prep,
-            mealDuration: parseInt(this.familySettings.mealDuration, 10) || 60
+            mealDuration
         };
         this.saveData();
         this.renderScheduleSettings();

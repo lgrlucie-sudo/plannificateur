@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (6)
+- Durée des repas ramenée à 30 minutes (au lieu de 60) dans l'Agenda
+- Nouveau champ réglable « Durée du repas (minutes) » dans Admin → Horaires & repas
+
 06/12 (5)
 - Heures de coucher modifiables directement dans l'onglet Admin → Horaires & repas (champ par membre, enregistrées avec le bouton Enregistrer)
 
