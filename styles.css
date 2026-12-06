@@ -2883,11 +2883,21 @@ input:read-only {
     color: #55636a;
 }
 
-.bedtime-input {
+.bedtime-input,
+.wake-input {
     border: 1px solid var(--border-color, #ddd);
     border-radius: var(--radius-md, 8px);
     padding: 4px 8px;
     font-size: 0.9rem;
     background: var(--bg-primary, #fff);
     color: var(--text-primary, #333);
+}
+
+.bedtime-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.8rem;
+    color: var(--text-secondary, #666);
+    white-space: nowrap;
 }

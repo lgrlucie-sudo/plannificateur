@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (7)
+- Heure de réveil par membre, modifiable dans Admin → Horaires & repas à côté de l'heure de coucher
+- L'Agenda démarre la journée de chaque membre à son heure de réveil (par défaut 7h00)
+
 06/12 (6)
 - Durée des repas ramenée à 30 minutes (au lieu de 60) dans l'Agenda
 - Nouveau champ réglable « Durée du repas (minutes) » dans Admin → Horaires & repas

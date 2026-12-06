@@ -3292,7 +3292,7 @@ class PlannificateurMaison {
         return adults[0].index;
     }
 
-    computeFreeGaps(busyBlocks, endMinutes) {
+    computeFreeGaps(busyBlocks, endMinutes, startMinutes = this.dayStart) {
         const busy = busyBlocks
             .map(block => ({ start: block.start, end: block.end }))
             .sort((a, b) => a.start - b.start);
@@ -3307,7 +3307,7 @@ class PlannificateurMaison {
         });
 
         const gaps = [];
-        let cursor = this.dayStart;
+        let cursor = startMinutes;
         merged.forEach(interval => {
             if (interval.start > cursor) {
                 gaps.push({ start: cursor, end: Math.min(interval.start, endMinutes) });
@@ -3323,6 +3323,11 @@ class PlannificateurMaison {
     getBedtime(member) {
         const bedtime = this.parseTimeToMinutes(member.bedtime);
         return bedtime === null ? this.defaultBedtime : bedtime;
+    }
+
+    getWakeTime(member) {
+        const wake = this.parseTimeToMinutes(member.wakeTime);
+        return wake === null ? this.dayStart : wake;
     }
 
     getMealTimes() {
@@ -3355,11 +3360,12 @@ class PlannificateurMaison {
         const status = this.getDayStatusFor(member, dayIndex);
         const blocks = [];
         const bedtime = this.getBedtime(member);
+        const wake = this.getWakeTime(member);
 
         if (status === 'En cong\u00e9s') {
             return [
-                { start: this.dayStart, end: Math.max(this.dayStart, bedtime - 15), label: 'Journ\u00e9e de cong\u00e9s', type: 'conges' },
-                { start: Math.max(this.dayStart, bedtime - 15), end: bedtime, label: 'Coucher', type: 'coucher' }
+                { start: wake, end: Math.max(wake, bedtime - 15), label: 'Journ\u00e9e de cong\u00e9s', type: 'conges' },
+                { start: Math.max(wake, bedtime - 15), end: bedtime, label: 'Coucher', type: 'coucher' }
             ];
         }
 
@@ -3455,7 +3461,7 @@ class PlannificateurMaison {
         }
 
         blocks.push({
-            start: Math.max(this.dayStart, bedtime - 15),
+            start: Math.max(wake, bedtime - 15),
             end: bedtime,
             label: 'Coucher',
             type: 'coucher'
@@ -3495,7 +3501,7 @@ class PlannificateurMaison {
             }
         });
 
-        let gaps = this.computeFreeGaps(blocks, bedtime);
+        let gaps = this.computeFreeGaps(blocks, bedtime, wake);
 
         const placeInGaps = (start, end) => {
             for (let i = 0; i < gaps.length; i++) {
@@ -3687,7 +3693,10 @@ class PlannificateurMaison {
                 ? '<p class="ritual-empty">Aucun membre enregistr\u00e9</p>'
                 : this.members.map((member, index) => `
                     <div class="ritual-task-row">
-                        <span class="ritual-task-name"><i class="fas fa-bed"></i> ${this.escapeHtml(member.name)}</span>
+                        <span class="ritual-task-name">${this.escapeHtml(member.name)}</span>
+                        <span class="bedtime-label"><i class="fas fa-sun"></i> R\u00e9veil</span>
+                        <input type="time" class="wake-input" data-member-index="${index}" value="${this.escapeHtml(member.wakeTime || '07:00')}">
+                        <span class="bedtime-label"><i class="fas fa-bed"></i> Coucher</span>
                         <input type="time" class="bedtime-input" data-member-index="${index}" value="${this.escapeHtml(member.bedtime || '20:30')}">
                     </div>
                 `).join('');
@@ -3712,6 +3721,14 @@ class PlannificateurMaison {
             alert('Veuillez indiquer une dur\u00e9e de repas valide en minutes');
             return;
         }
+
+        document.querySelectorAll('#familyBedtimes .wake-input').forEach(input => {
+            const memberIndex = parseInt(input.dataset.memberIndex, 10);
+            const member = this.members[memberIndex];
+            if (member) {
+                member.wakeTime = input.value || '07:00';
+            }
+        });
 
         document.querySelectorAll('#familyBedtimes .bedtime-input').forEach(input => {
             const memberIndex = parseInt(input.dataset.memberIndex, 10);
