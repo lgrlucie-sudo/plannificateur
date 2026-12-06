@@ -3979,9 +3979,13 @@ class PlannificateurMaison {
                 ...fillPool.filter(leisure => !placedLeisureNames.has(leisure.name)),
                 ...fillPool.filter(leisure => placedLeisureNames.has(leisure.name))
             ];
+            const usedObligations = new Set(fillPool
+                .filter(leisure => leisure.type === 'obligation' && placedLeisureNames.has(leisure.name))
+                .map(leisure => leisure.name));
             const leisureFitsGap = (leisure, gap) => {
                 if (isMiddayGap(gap) && !this.leisureAllowedMidday(leisure)) return false;
                 if (leisure.ecran && (schoolDay || screenRemaining() <= 0)) return false;
+                if (leisure.type === 'obligation' && usedObligations.has(leisure.name)) return false;
                 return true;
             };
             let poolIndex = 0;
@@ -4018,6 +4022,7 @@ class PlannificateurMaison {
                     blocks.push(lastFillBlock);
                 }
                 if (leisure.ecran) screenUsed += placedDuration;
+                if (leisure.type === 'obligation') usedObligations.add(leisure.name);
                 placeInGaps(gap.start, gap.start + placedDuration);
             }
         }

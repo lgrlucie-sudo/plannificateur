@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (28)
+- Une obligation n'est planifiée qu'**une seule fois par jour** (elle ne remplit plus plusieurs temps libres)
+- Une obligation réglée sur « Tous les jours » apparaît bien chaque jour dans le planning (une fois par jour)
+
 06/12 (27)
 - Nouveau choix « Type d'activité » sur les cartes Loisir de l'Admin : Loisir ou Obligation, avec un badge rouge « Obligation »
 - Couleur des blocs d'agenda : Loisirs en vert, Obligations en rouge, Rituels en violet, École/Garderie/Cantine et Travail en bleu, Tâches en orange
