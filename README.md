@@ -4,6 +4,9 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (14)
+- Accompagnement garderie : même règle de priorité que l'école (En congés, puis Télétravail, puis Sur site)
+
 06/12 (13)
 - Correction : le rituel du soir est désormais réservé en priorité en fin de journée — les loisirs aléatoires ou communs ne peuvent plus l'empêcher d'apparaître dans le planning
 - Les loisirs sont replacés dans les autres temps libres ; seules les tâches du rituel qui ne tiennent physiquement pas avant le coucher restent absentes

@@ -3379,10 +3379,7 @@ class PlannificateurMaison {
         return (parseInt(member.age, 10) || 0) >= 18;
     }
 
-    getSchoolEscortIndex(dayIndex) {
-        const childGoesToSchool = this.members.some(member => this.isSchoolStatus(this.getDayStatusFor(member, dayIndex)));
-        if (!childGoesToSchool) return -1;
-
+    getEscortAdultIndex(dayIndex) {
         const adults = this.members
             .map((member, index) => ({ member, index }))
             .filter(entry => this.isAdult(entry.member));
@@ -3394,6 +3391,12 @@ class PlannificateurMaison {
             if (match) return match.index;
         }
         return adults[0].index;
+    }
+
+    getSchoolEscortIndex(dayIndex) {
+        const childGoesToSchool = this.members.some(member => this.isSchoolStatus(this.getDayStatusFor(member, dayIndex)));
+        if (!childGoesToSchool) return -1;
+        return this.getEscortAdultIndex(dayIndex);
     }
 
     getSchoolEscortTimes(dayIndex) {
@@ -3419,19 +3422,7 @@ class PlannificateurMaison {
             this.statusHasPart(this.getDayStatusFor(member, dayIndex), 'Garderie')
         );
         if (!childNeedsEscort) return -1;
-
-        const adults = this.members
-            .map((member, index) => ({ member, index }))
-            .filter(entry => this.isAdult(entry.member));
-        if (adults.length === 0) return -1;
-
-        const remoteAdults = adults.filter(entry => this.getDayStatusFor(entry.member, dayIndex) === 'T\u00e9l\u00e9travail');
-        if (remoteAdults.length > 0) return remoteAdults[0].index;
-
-        const availableAdults = adults.filter(entry => this.getDayStatusFor(entry.member, dayIndex) !== 'En cong\u00e9s');
-        if (availableAdults.length > 0) return availableAdults[0].index;
-
-        return adults[0].index;
+        return this.getEscortAdultIndex(dayIndex);
     }
 
     computeFreeGaps(busyBlocks, endMinutes, startMinutes = this.dayStart) {
