@@ -2775,8 +2775,8 @@ input:read-only {
 }
 
 .agenda-block-loisir {
-    border-left-color: #e74c3c;
-    background: rgba(231, 76, 60, 0.1);
+    border-left-color: #27ae60;
+    background: rgba(39, 174, 96, 0.1);
 }
 
 .agenda-block-libre {
