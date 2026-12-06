@@ -4,6 +4,9 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (9)
+- Correction : les lignes Rituels / Loisirs avec plusieurs badges (accompagnant, jour, trajet) passent à la ligne au lieu de déborder de la carte
+
 06/12 (8)
 - Rituels et loisirs d'un mineur : accompagnant optionnel (adulte) dans les formulaires Admin
 - La tâche ou l'activité accompagnée apparaît aussi dans le planning de l'accompagnant, aux mêmes horaires (trajets inclus), avec badge « Accompagné par » sur les cartes
