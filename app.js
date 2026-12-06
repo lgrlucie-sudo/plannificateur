@@ -3153,7 +3153,7 @@ class PlannificateurMaison {
                 const busy = blocks.filter(b => b.type !== 'libre');
                 let gaps = this.computeFreeGaps(busy, this.getBedtime(member), this.getWakeTime(member));
                 const middayWindow = this.getSurSiteMiddayWindow(member, dayIndex);
-                if (middayWindow) {
+                if (middayWindow && !this.leisureAllowedMidday(leisure)) {
                     gaps = gaps.filter(gap => gap.end <= middayWindow.start || gap.start >= middayWindow.end);
                 }
                 return gaps;
@@ -3193,6 +3193,7 @@ class PlannificateurMaison {
             document.getElementById('leisureDuration').value = leisure.duration || 30;
             document.getElementById('leisureDay').value = (leisure.day === undefined || leisure.day === null) ? -1 : leisure.day;
             document.getElementById('leisureTravel').value = leisure.travel || 0;
+            document.getElementById('leisureSurSite').value = leisure.possibleSurSite ? 'oui' : 'non';
             document.getElementById('leisureStart').value = leisure.start || '';
             document.getElementById('leisureEnd').value = leisure.end || '';
             this.updateAccompagnantSelect('leisurePerson', 'leisureAccompagnant', leisure.accompagnant || '');
@@ -3205,6 +3206,7 @@ class PlannificateurMaison {
             document.getElementById('leisureDuration').value = 30;
             document.getElementById('leisureDay').value = -1;
             document.getElementById('leisureTravel').value = 0;
+            document.getElementById('leisureSurSite').value = 'non';
             document.getElementById('leisureStart').value = '';
             document.getElementById('leisureEnd').value = '';
             this.updateAccompagnantSelect('leisurePerson', 'leisureAccompagnant', '');
@@ -3220,6 +3222,7 @@ class PlannificateurMaison {
         const duration = parseInt(document.getElementById('leisureDuration').value, 10);
         const day = parseInt(document.getElementById('leisureDay').value, 10);
         const travel = parseInt(document.getElementById('leisureTravel').value, 10) || 0;
+        const possibleSurSite = document.getElementById('leisureSurSite').value === 'oui';
         const start = document.getElementById('leisureStart').value;
         const end = document.getElementById('leisureEnd').value;
 
@@ -3244,7 +3247,7 @@ class PlannificateurMaison {
             return;
         }
 
-        const leisure = { person, name, mode, duration, day, travel };
+        const leisure = { person, name, mode, duration, day, travel, possibleSurSite };
         const accompagnantSelect = document.getElementById('leisureAccompagnant');
         const accompagnant = accompagnantSelect ? accompagnantSelect.value : '';
         const personMember = this.members.find(m => m.name === person);
@@ -3315,12 +3318,16 @@ class PlannificateurMaison {
                     const detail = leisure.mode === 'fixed'
                         ? `<span class="leisure-badge leisure-fixed"><i class="fas fa-clock"></i> Fixe \u00b7 ${this.escapeHtml(leisure.start)} - ${this.escapeHtml(leisure.end)}</span>`
                         : `<span class="leisure-badge leisure-random"><i class="fas fa-dice"></i> Al\u00e9atoire \u00b7 ${leisure.duration} min</span>`;
+                    const surSiteBadge = leisure.possibleSurSite
+                        ? `<span class="leisure-badge leisure-sursite"><i class="fas fa-building"></i> Possible sur site le midi</span>`
+                        : '';
                     return `
                         <div class="ritual-task-row">
                             <span class="ritual-task-name">${this.escapeHtml(leisure.name)}</span>
                             ${dayBadge}
                             ${detail}
                             ${travelBadge}
+                            ${surSiteBadge}
                             ${accompagnantBadge}
                             ${commonBadge}
                             <span class="card-actions">
@@ -3473,6 +3480,10 @@ class PlannificateurMaison {
         const slots = this.onSiteWorkSchedule;
         if (slots.length < 2) return null;
         return { start: slots[0].end, end: slots[slots.length - 1].start };
+    }
+
+    leisureAllowedMidday(leisure) {
+        return Boolean(leisure && leisure.possibleSurSite);
     }
 
     getMealTimes() {
@@ -3740,7 +3751,7 @@ class PlannificateurMaison {
         randomLeisures.forEach(leisure => {
             const shared = sharedSlots[this.normalizeLeisureName(leisure.name)];
             if (!shared || !shared.people.includes(member.name)) return;
-            if (isMiddayGap(shared)) return;
+            if (isMiddayGap(shared) && !this.leisureAllowedMidday(leisure)) return;
             const travel = parseInt(leisure.travel, 10) || 0;
             const others = shared.people.filter(p => p !== member.name);
             const label = others.length > 0
@@ -3767,7 +3778,7 @@ class PlannificateurMaison {
             let placedLeisure = false;
             for (let step = 0; step < gaps.length && !placedLeisure; step++) {
                 const gap = gaps[(offset + step) % gaps.length];
-                if (isMiddayGap(gap)) continue;
+                if (isMiddayGap(gap) && !this.leisureAllowedMidday(leisure)) continue;
                 if (gap.end - gap.start >= required) {
                     const slack = gap.end - gap.start - required;
                     const start = gap.start + travel + Math.floor((slack / 5) * ((offset % 100) / 100)) * 5;
@@ -3786,7 +3797,7 @@ class PlannificateurMaison {
             if (!placedLeisure) {
                 for (let step = 0; step < gaps.length && !placedLeisure; step++) {
                     const gap = gaps[(offset + step) % gaps.length];
-                    if (isMiddayGap(gap)) continue;
+                    if (isMiddayGap(gap) && !this.leisureAllowedMidday(leisure)) continue;
                     const gapLength = gap.end - gap.start;
                     if (gapLength < 15) continue;
                     let start = gap.start;
@@ -3842,13 +3853,20 @@ class PlannificateurMaison {
             let lastFillBlock = null;
             let guard = 0;
             while (guard++ < 200) {
-                const gapIndex = gaps.findIndex(gap => !isMiddayGap(gap) && gap.end - gap.start >= 15);
+                const gapIndex = gaps.findIndex(gap => {
+                    if (gap.end - gap.start < 15) return false;
+                    if (!isMiddayGap(gap)) return true;
+                    return orderedPool.some(leisure => this.leisureAllowedMidday(leisure));
+                });
                 if (gapIndex === -1) break;
                 const gap = gaps[gapIndex];
-                let leisure = orderedPool[poolIndex % orderedPool.length];
-                if (leisure.name === lastFillName && orderedPool.length > 1) {
+                const poolForGap = isMiddayGap(gap)
+                    ? orderedPool.filter(leisure => this.leisureAllowedMidday(leisure))
+                    : orderedPool;
+                let leisure = poolForGap[poolIndex % poolForGap.length];
+                if (leisure.name === lastFillName && poolForGap.length > 1) {
                     poolIndex += 1;
-                    leisure = orderedPool[poolIndex % orderedPool.length];
+                    leisure = poolForGap[poolIndex % poolForGap.length];
                 }
                 poolIndex += 1;
                 lastFillName = leisure.name;

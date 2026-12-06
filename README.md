@@ -4,6 +4,12 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (20)
+- Nouvelle option sur chaque loisir : « Possible sur site le midi ? » (Oui/Non)
+- Si Oui, le loisir peut être planifié dans le créneau du midi (12h00-14h00) même quand la personne est Sur site ; si Non (défaut), il reste interdit à midi et est placé ailleurs
+- L'option s'applique aussi aux loisirs en commun : un créneau commun à midi n'est proposé que si les participants concernés l'autorisent
+- Badge bleu « Possible sur site le midi » affiché sur la carte du loisir
+
 06/12 (19)
 - Les temps libres restants sont maintenant remplis avec un loisir pris parmi les activités disponibles, même si la durée indiquée ne tient pas (ex : un créneau de 15 min reçoit le loisir prévu pour 30 min, tronqué)
 - Si tous les loisirs sont déjà placés, ils sont réutilisés pour couvrir les temps libres restants ; les blocs identiques adjacents sont fusionnés
