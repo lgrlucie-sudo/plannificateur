@@ -3308,6 +3308,14 @@ input:read-only {
     color: var(--text-primary);
 }
 
+.recap-table th:not(:first-child) {
+    text-align: right;
+}
+
+.recap-table th:first-child {
+    width: 40%;
+}
+
 .recap-table td.amount {
     text-align: right;
     font-variant-numeric: tabular-nums;
