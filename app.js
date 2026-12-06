@@ -1704,7 +1704,7 @@ class PlannificateurMaison {
             });
 
             carry = unassigned
-                .filter(u => u.task.recurrence !== 'quotidienne' && (u.task.priority || 2) === 3)
+                .filter(u => u.task.recurrence !== 'quotidienne')
                 .map(u => ({ task: u.task, weight: (u.task.priority || 2) + u.waited + 1 }));
 
             days.push({ dayName, dayIndex, entries, unassigned });
@@ -1759,7 +1759,7 @@ class PlannificateurMaison {
                 Répartition générée le ${new Date(this.distribution.generatedAt).toLocaleDateString('fr-FR')} —
                 budget par jour : adultes 60 min en télétravail, 30 min sur site, 120 min en congés ;
                 enfants 15 min à l'école, 30 min en congés ; décrémenté de 5 min par palier de fatigue à partir du niveau 2.
-                Les tâches non journalières de priorité haute non placées sont reportées au lendemain avec +1 de poids.
+                Les tâches non journalières non placées sont reportées au lendemain avec +1 de poids, quelle que soit leur priorité.
             </p>
             <div class="distribution-grid">
                 ${this.distribution.days.map(day => this.renderDistributionDay(day)).join('')}
