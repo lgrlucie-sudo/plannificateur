@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (39)
+- Suppression des blocs « Préparation du déjeuner / dîner » générés automatiquement avant chaque repas (créait un doublon avec les obligations de préparation créées manuellement)
+- Le champ « Préparation avant chaque repas » est retiré des réglages Horaires & repas
+
 06/12 (38)
 - Récapitulatif : nouvelle carte « Solde actuel » en tête, affichant la somme cumulée du ou des comptes sélectionnés à l'instant T (affichée même si le mois sélectionné n'a aucune opération)
 
