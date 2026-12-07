@@ -76,6 +76,8 @@ class PlannificateurMaison {
         this.currentRecapMonth = `${nowForAccounts.getFullYear()}-${String(nowForAccounts.getMonth() + 1).padStart(2, '0')}`;
         this.currentRecapYear = 'all';
         this.currentRecapAccount = 'all';
+        this.currentStatsMonth = `${nowForAccounts.getFullYear()}-${String(nowForAccounts.getMonth() + 1).padStart(2, '0')}`;
+        this.currentStatsAccount = 'all';
         this.accountEntryFilters = { year: 'all', month: 'all', type: 'all' };
         this.monthNames = ['Janvier', 'F\u00e9vrier', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Ao\u00fbt', 'Septembre', 'Octobre', 'Novembre', 'D\u00e9cembre'];
         
@@ -321,6 +323,14 @@ class PlannificateurMaison {
         document.getElementById('accountRecapAccount')?.addEventListener('change', (e) => {
             this.currentRecapAccount = e.target.value;
             this.renderAccountsRecap();
+        });
+        document.getElementById('accountStatsAccount')?.addEventListener('change', (e) => {
+            this.currentStatsAccount = e.target.value;
+            this.renderAccountStats();
+        });
+        document.getElementById('accountStatsMonth')?.addEventListener('change', (e) => {
+            this.currentStatsMonth = e.target.value;
+            this.renderAccountStats();
         });
         document.getElementById('accountRecapYear')?.addEventListener('change', (e) => {
             this.currentRecapYear = e.target.value;
@@ -2830,8 +2840,8 @@ class PlannificateurMaison {
     }
 
     switchAccountsTab(tab) {
-        if (tab === 'accountRecap') {
-            this.currentAccountsTab = 'accountRecap';
+        if (tab === 'accountRecap' || tab === 'accountStats') {
+            this.currentAccountsTab = tab;
         } else {
             if (this.accounts.includes(tab)) {
                 this.currentAccount = tab;
@@ -2850,6 +2860,7 @@ class PlannificateurMaison {
 
         this.renderAccountDetails();
         this.renderAccountsRecap();
+        this.renderAccountStats();
     }
 
     renderAccountTabs() {
@@ -2865,6 +2876,10 @@ class PlannificateurMaison {
             <button class="accounts-tab-btn ${this.currentAccountsTab === 'accountRecap' ? 'active' : ''}" data-tab="accountRecap">
                 <i class="fas fa-chart-pie"></i>
                 <span>R\u00e9capitulatif</span>
+            </button>
+            <button class="accounts-tab-btn ${this.currentAccountsTab === 'accountStats' ? 'active' : ''}" data-tab="accountStats">
+                <i class="fas fa-arrow-trend-up"></i>
+                <span>Statistiques</span>
             </button>
         `;
     }
@@ -3341,6 +3356,241 @@ class PlannificateurMaison {
                             <td class="amount depense">${this.formatMoney(depenses)}</td>
                             <td class="amount epargne">${this.formatMoney(epargnes)}</td>
                             <td class="amount">${this.formatMoney(epargnes - depenses)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        `;
+    }
+
+    computeMonthTotals(entries, filterAccount) {
+        const includeVirements = filterAccount !== 'all';
+        const depenses = entries
+            .filter(entry => entry.type === 'depense'
+                || (includeVirements && entry.type === 'virement' && entry.account === filterAccount))
+            .reduce((sum, entry) => sum + entry.amount, 0);
+        const epargnes = entries
+            .filter(entry => entry.type === 'epargne'
+                || (includeVirements && entry.type === 'virement' && entry.toAccount === filterAccount))
+            .reduce((sum, entry) => sum + entry.amount, 0);
+        return { depenses, epargnes, net: epargnes - depenses };
+    }
+
+    getNextMonthKey(month) {
+        const [year, monthNumber] = month.split('-').map(Number);
+        const nextYear = monthNumber === 12 ? year + 1 : year;
+        const nextMonth = monthNumber === 12 ? 1 : monthNumber + 1;
+        return `${nextYear}-${String(nextMonth).padStart(2, '0')}`;
+    }
+
+    getNextMonthLabel(month) {
+        const [year, monthNumber] = month.split('-').map(Number);
+        const label = new Date(year, monthNumber, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+        return label.charAt(0).toUpperCase() + label.slice(1);
+    }
+
+    renderAccountStats() {
+        const monthSelect = document.getElementById('accountStatsMonth');
+        const accountSelect = document.getElementById('accountStatsAccount');
+        const container = document.getElementById('accountStatsContent');
+        if (!monthSelect || !container) return;
+
+        if (accountSelect && accountSelect.options.length === 0) {
+            accountSelect.innerHTML = `<option value="all">Tous les comptes</option>` +
+                this.accounts.map(name =>
+                    `<option value="${this.escapeHtml(name)}">${this.escapeHtml(name)}</option>`
+                ).join('');
+        }
+        if (accountSelect) {
+            accountSelect.value = this.currentStatsAccount;
+        }
+
+        const months = this.getAccountMonths().sort();
+        if (!months.includes(this.currentStatsMonth)) {
+            this.currentStatsMonth = months[months.length - 1];
+        }
+        const optionsHtml = months.map(month =>
+            `<option value="${month}">${this.getMonthLabel(month)}</option>`
+        ).join('');
+        if (monthSelect.innerHTML !== optionsHtml) {
+            monthSelect.innerHTML = optionsHtml;
+        }
+        monthSelect.value = this.currentStatsMonth;
+
+        const filterAccount = this.currentStatsAccount;
+        const scopedEntries = this.accountEntries.filter(entry =>
+            filterAccount === 'all' || entry.account === filterAccount || entry.toAccount === filterAccount
+        );
+
+        if (scopedEntries.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="fas fa-arrow-trend-up"></i>
+                    <p>Aucune op\u00e9ration enregistr\u00e9e pour les statistiques</p>
+                </div>
+            `;
+            return;
+        }
+
+        const historyEntries = scopedEntries.filter(entry =>
+            (entry.date || '').slice(0, 7) <= this.currentStatsMonth
+        );
+        const selectedEntries = scopedEntries.filter(entry =>
+            (entry.date || '').slice(0, 7) === this.currentStatsMonth
+        );
+
+        const selectedTotals = this.computeMonthTotals(selectedEntries, filterAccount);
+        const historyTotals = this.computeMonthTotals(historyEntries, filterAccount);
+
+        const byMonth = {};
+        historyEntries.forEach(entry => {
+            const key = (entry.date || '').slice(0, 7);
+            if (!byMonth[key]) {
+                byMonth[key] = [];
+            }
+            byMonth[key].push(entry);
+        });
+        const historyMonths = Object.keys(byMonth).sort();
+        const monthsCount = historyMonths.length;
+        const avgDepenses = monthsCount ? historyTotals.depenses / monthsCount : 0;
+        const avgEpargnes = monthsCount ? historyTotals.epargnes / monthsCount : 0;
+        const avgNet = monthsCount ? historyTotals.net / monthsCount : 0;
+
+        const currentTotal = filterAccount === 'all'
+            ? this.accounts.reduce((sum, name) => sum + this.getAccountTotal(name), 0)
+            : this.getAccountTotal(filterAccount);
+        const nextMonthLabel = this.getNextMonthLabel(this.currentStatsMonth);
+        const projectedTotal = currentTotal + avgNet;
+
+        const historyRows = historyMonths.map(key => {
+            const totals = this.computeMonthTotals(byMonth[key], filterAccount);
+            return `
+                <tr>
+                    <td>${this.getMonthLabel(key)}</td>
+                    <td class="amount depense">${totals.depenses > 0 ? this.formatMoney(totals.depenses) : '\u2014'}</td>
+                    <td class="amount epargne">${totals.epargnes > 0 ? this.formatMoney(totals.epargnes) : '\u2014'}</td>
+                    <td class="amount ${totals.net < 0 ? 'depense' : 'epargne'}">${this.formatMoney(totals.net)}</td>
+                </tr>
+            `;
+        }).join('');
+
+        container.innerHTML = `
+            <div class="stats-section-title">
+                <i class="fas fa-calendar"></i>
+                ${this.getMonthLabel(this.currentStatsMonth)}
+            </div>
+            <div class="recap-summary">
+                <div class="recap-card depense">
+                    <i class="fas fa-arrow-down"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(selectedTotals.depenses)}</span>
+                        <span class="recap-label">D\u00e9penses du mois</span>
+                    </div>
+                </div>
+                <div class="recap-card epargne">
+                    <i class="fas fa-arrow-up"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(selectedTotals.epargnes)}</span>
+                        <span class="recap-label">\u00c9pargnes du mois</span>
+                    </div>
+                </div>
+                <div class="recap-card net">
+                    <i class="fas fa-scale-balanced"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(selectedTotals.net)}</span>
+                        <span class="recap-label">B\u00e9n\u00e9fice net du mois</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stats-section-title">
+                <i class="fas fa-calculator"></i>
+                Moyennes depuis le d\u00e9but
+                <span class="stats-sub">(${monthsCount} mois avec op\u00e9rations)</span>
+            </div>
+            <div class="recap-summary">
+                <div class="recap-card depense">
+                    <i class="fas fa-arrow-down"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(avgDepenses)}</span>
+                        <span class="recap-label">D\u00e9penses moyennes / mois</span>
+                    </div>
+                </div>
+                <div class="recap-card epargne">
+                    <i class="fas fa-arrow-up"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(avgEpargnes)}</span>
+                        <span class="recap-label">\u00c9pargnes moyennes / mois</span>
+                    </div>
+                </div>
+                <div class="recap-card net">
+                    <i class="fas fa-scale-balanced"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(avgNet)}</span>
+                        <span class="recap-label">B\u00e9n\u00e9fice net moyen / mois</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stats-section-title">
+                <i class="fas fa-arrow-trend-up"></i>
+                Pr\u00e9vision ${nextMonthLabel}
+                <span class="stats-sub">(moyenne depuis le d\u00e9but)</span>
+            </div>
+            <div class="recap-summary">
+                <div class="recap-card depense">
+                    <i class="fas fa-arrow-down"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(avgDepenses)}</span>
+                        <span class="recap-label">D\u00e9penses pr\u00e9vues</span>
+                    </div>
+                </div>
+                <div class="recap-card epargne">
+                    <i class="fas fa-arrow-up"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(avgEpargnes)}</span>
+                        <span class="recap-label">\u00c9pargnes pr\u00e9vues</span>
+                    </div>
+                </div>
+                <div class="recap-card net">
+                    <i class="fas fa-scale-balanced"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(avgNet)}</span>
+                        <span class="recap-label">B\u00e9n\u00e9fice net pr\u00e9vu</span>
+                    </div>
+                </div>
+                <div class="recap-card net stats-forecast">
+                    <i class="fas fa-piggy-bank"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(projectedTotal)}</span>
+                        <span class="recap-label">Solde estim\u00e9 fin ${nextMonthLabel}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stats-section-title">
+                <i class="fas fa-table-list"></i>
+                Historique mois par mois
+            </div>
+            <div class="recap-table-wrap">
+                <table class="recap-table">
+                    <thead>
+                        <tr>
+                            <th>Mois</th>
+                            <th>D\u00e9penses</th>
+                            <th>\u00c9pargnes</th>
+                            <th>B\u00e9n\u00e9fice net</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${historyRows}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td>Total depuis le d\u00e9but</td>
+                            <td class="amount depense">${this.formatMoney(historyTotals.depenses)}</td>
+                            <td class="amount epargne">${this.formatMoney(historyTotals.epargnes)}</td>
+                            <td class="amount">${this.formatMoney(historyTotals.net)}</td>
                         </tr>
                     </tfoot>
                 </table>

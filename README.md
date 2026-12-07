@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (37)
+- Nouvel onglet Statistiques dans les comptes : dépenses / épargnes / bénéfice net du mois sélectionné, moyennes mensuelles depuis le début (dépenses, épargnes, bénéfice net) et prévision du mois suivant (M+1) avec solde estimé, calculées sur la moyenne depuis le début
+- Historique mois par mois (dépenses, épargnes, bénéfice net) avec total depuis le début ; filtres par compte et par mois, virements inclus pour un compte précis et exclus du global
+
 06/12 (36)
 - Filtres sur chaque onglet de compte : par année, par mois et par type (Dépenses / Épargnes / Virements), avec bouton de réinitialisation
 - Récapitulatif mensuel : filtre par année et option « Tous les mois » (totaux et libellés adaptés : du mois, de l'année ou totales)

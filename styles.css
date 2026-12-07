@@ -3370,3 +3370,32 @@ input:read-only {
 .account-filters select {
     min-width: 170px;
 }
+
+.stats-section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 24px 0 12px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.stats-section-title:first-child {
+    margin-top: 0;
+}
+
+.stats-section-title i {
+    color: var(--primary-color);
+}
+
+.stats-sub {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.stats-forecast {
+    border: 2px solid var(--primary-color);
+    background: #F5F4FF;
+}
