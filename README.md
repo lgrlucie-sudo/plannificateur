@@ -4,6 +4,9 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (38)
+- Récapitulatif : nouvelle carte « Solde actuel » en tête, affichant la somme cumulée du ou des comptes sélectionnés à l'instant T (affichée même si le mois sélectionné n'a aucune opération)
+
 06/12 (37)
 - Nouvel onglet Statistiques dans les comptes : dépenses / épargnes / bénéfice net du mois sélectionné, moyennes mensuelles depuis le début (dépenses, épargnes, bénéfice net) et prévision du mois suivant (M+1) avec solde estimé, calculées sur la moyenne depuis le début
 - Historique mois par mois (dépenses, épargnes, bénéfice net) avec total depuis le début ; filtres par compte et par mois, virements inclus pour un compte précis et exclus du global

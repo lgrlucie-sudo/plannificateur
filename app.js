@@ -3257,8 +3257,24 @@ class PlannificateurMaison {
             ? '\u00c9pargnes du mois'
             : (this.currentRecapYear !== 'all' ? '\u00c9pargnes ' + this.currentRecapYear : '\u00c9pargnes totales');
 
+        const scopeTotal = filterAccount === 'all'
+            ? this.accounts.reduce((sum, name) => sum + this.getAccountTotal(name), 0)
+            : this.getAccountTotal(filterAccount);
+        const scopeName = filterAccount === 'all' ? 'Tous les comptes' : filterAccount;
+        const soldeCard = `
+            <div class="recap-summary">
+                <div class="recap-card net stats-forecast">
+                    <i class="fas fa-wallet"></i>
+                    <div class="recap-info">
+                        <span class="recap-value">${this.formatMoney(scopeTotal)}</span>
+                        <span class="recap-label">Solde actuel \u2014 ${this.escapeHtml(scopeName)}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+
         if (monthEntries.length === 0) {
-            container.innerHTML = `
+            container.innerHTML = soldeCard + `
                 <div class="empty-state">
                     <i class="fas fa-chart-pie"></i>
                     <p>Aucune op\u00e9ration enregistr\u00e9e pour ${this.escapeHtml(scopeLabel)}</p>
@@ -3313,7 +3329,7 @@ class PlannificateurMaison {
                 `;
             }).join('');
 
-        container.innerHTML = `
+        container.innerHTML = soldeCard + `
             <div class="recap-summary">
                 <div class="recap-card depense">
                     <i class="fas fa-arrow-down"></i>
