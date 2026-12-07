@@ -2919,11 +2919,6 @@ input:read-only {
     background: rgba(52, 73, 94, 0.12);
 }
 
-.agenda-block-prep-repas {
-    border-left-color: #d35400;
-    background: rgba(211, 84, 0, 0.1);
-}
-
 /* ===== Admin : réglages horaires & repas ===== */
 .settings-grid {
     display: grid;

@@ -4579,24 +4579,8 @@ class PlannificateurMaison {
         return {
             lunch: lunch === null ? 720 : lunch,
             dinner: dinner === null ? 1140 : dinner,
-            prep: parseInt(this.familySettings.prepDuration, 10) || 30,
             duration: parseInt(this.familySettings.mealDuration, 10) || 60
         };
-    }
-
-    getMealPreparerIndex(dayIndex) {
-        const adults = this.members
-            .map((member, index) => ({ member, index }))
-            .filter(entry => this.isAdult(entry.member));
-        if (adults.length === 0) return -1;
-
-        const remoteAdults = adults.filter(entry => this.getDayStatusFor(entry.member, dayIndex) === 'T\u00e9l\u00e9travail');
-        if (remoteAdults.length > 0) return remoteAdults[0].index;
-
-        const availableAdults = adults.filter(entry => this.getDayStatusFor(entry.member, dayIndex) !== 'En cong\u00e9s');
-        if (availableAdults.length > 0) return availableAdults[0].index;
-
-        return adults[0].index;
     }
 
     getDayTaskAssignments(member, dayIndex) {
@@ -4689,21 +4673,6 @@ class PlannificateurMaison {
             label: 'D\u00eener',
             type: 'repas'
         });
-
-        if (this.getMealPreparerIndex(dayIndex) === memberIndex && meals.prep > 0) {
-            blocks.push({
-                start: meals.lunch - meals.prep,
-                end: meals.lunch,
-                label: 'Pr\u00e9paration du d\u00e9jeuner',
-                type: 'prep-repas'
-            });
-            blocks.push({
-                start: meals.dinner - meals.prep,
-                end: meals.dinner,
-                label: 'Pr\u00e9paration du d\u00eener',
-                type: 'prep-repas'
-            });
-        }
 
         blocks.push({
             start: Math.max(wake, bedtime - 15),
@@ -5128,14 +5097,12 @@ class PlannificateurMaison {
     renderScheduleSettings() {
         const lunchInput = document.getElementById('familyLunchTime');
         const dinnerInput = document.getElementById('familyDinnerTime');
-        const prepInput = document.getElementById('familyPrepDuration');
         const mealDurationInput = document.getElementById('familyMealDuration');
         const bedtimesContainer = document.getElementById('familyBedtimes');
-        if (!lunchInput || !dinnerInput || !prepInput || !mealDurationInput) return;
+        if (!lunchInput || !dinnerInput || !mealDurationInput) return;
 
         lunchInput.value = this.familySettings.lunchTime || '12:00';
         dinnerInput.value = this.familySettings.dinnerTime || '19:00';
-        prepInput.value = this.familySettings.prepDuration || 30;
         mealDurationInput.value = this.familySettings.mealDuration || 30;
 
         if (bedtimesContainer) {
@@ -5158,15 +5125,10 @@ class PlannificateurMaison {
     saveScheduleSettings() {
         const lunch = document.getElementById('familyLunchTime').value;
         const dinner = document.getElementById('familyDinnerTime').value;
-        const prep = parseInt(document.getElementById('familyPrepDuration').value, 10);
         const mealDuration = parseInt(document.getElementById('familyMealDuration').value, 10);
 
         if (!lunch || !dinner) {
             alert('Veuillez indiquer l\u2019heure du d\u00e9jeuner et du d\u00eener');
-            return;
-        }
-        if (!prep || prep <= 0) {
-            alert('Veuillez indiquer une dur\u00e9e de pr\u00e9paration valide en minutes');
             return;
         }
         if (!mealDuration || mealDuration <= 0) {
@@ -5201,7 +5163,6 @@ class PlannificateurMaison {
         this.familySettings = {
             lunchTime: lunch,
             dinnerTime: dinner,
-            prepDuration: prep,
             mealDuration
         };
         this.saveData();
