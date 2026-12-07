@@ -4,6 +4,35 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (38)
+- Récapitulatif : nouvelle carte « Solde actuel » en tête, affichant la somme cumulée du ou des comptes sélectionnés à l'instant T (affichée même si le mois sélectionné n'a aucune opération)
+
+06/12 (37)
+- Nouvel onglet Statistiques dans les comptes : dépenses / épargnes / bénéfice net du mois sélectionné, moyennes mensuelles depuis le début (dépenses, épargnes, bénéfice net) et prévision du mois suivant (M+1) avec solde estimé, calculées sur la moyenne depuis le début
+- Historique mois par mois (dépenses, épargnes, bénéfice net) avec total depuis le début ; filtres par compte et par mois, virements inclus pour un compte précis et exclus du global
+
+06/12 (36)
+- Filtres sur chaque onglet de compte : par année, par mois et par type (Dépenses / Épargnes / Virements), avec bouton de réinitialisation
+- Récapitulatif mensuel : filtre par année et option « Tous les mois » (totaux et libellés adaptés : du mois, de l'année ou totales)
+
+06/12 (35)
+- Nouvelle catégorie d'opération « Impôts » dans le formulaire des comptes
+
+06/12 (34)
+- Nouvelles catégories d'opérations « Salaire » et « Loyer » dans le formulaire des comptes (en tête de liste)
+
+06/12 (33)
+- Le menu Comptes passe au multi-comptes : un onglet par compte (Compte commun, Compte Baptiste, Compte Lucie, LDD Baptiste, LDD Lucie, Livret A Baptiste, Livret A Lucie, Livret A Sacha, Assurance Vie Baptiste, Assurance Vie Lucie), chacun avec son total modifiable manuellement et ses opérations
+- Nouveau type d'opération « Virement vers un autre compte » : le montant est déduit du compte d'origine et ajouté au compte de destination (ex : dépense -200 du compte commun vers Compte Lucie) ; le virement apparaît des deux côtés (sortant / reçu)
+- Le récapitulatif mensuel peut être filtré par compte (ou « Tous les comptes ») ; les virements apparaissent comme catégorie « Virements » quand un compte précis est sélectionné et sont exclus des totaux globaux
+- Les anciennes données du compte commun (solde et opérations) sont automatiquement conservées et rattachées au Compte commun
+
+06/12 (32)
+- Nouveau menu « Comptes » avec un onglet Compte commun : le total du compte est affiché en haut, modifiable manuellement via « Modifier le total »
+- Ajout d'opérations Dépense / Épargne avec catégorie (Alimentation, Santé/médecine, Habitation, Transports, Dépenses personnelles, Banque, Voyage, Dettes, Epargnes, Dons), libellé, montant et date
+- Liste des opérations modifiables et supprimables ; les épargnes incrémentent le total, les dépenses le décrémentent
+- Nouvel onglet Récapitulatif mensuel : sélecteur de mois, totaux dépenses / épargnes / variation nette et tableau par catégorie
+
 06/12 (31)
 - Une obligation réglée sur « Possible sur site le midi ? = Non » n'est jamais planifiée entre 12h00 et 14h00, pour toutes les personnes (elle ne peut pas non plus y être tronquée)
 - Avec « Oui », elle peut être placée le midi comme avant
