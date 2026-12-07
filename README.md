@@ -4,6 +4,9 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (41)
+- Nouvelles catégories d'opérations « Frais Voiture » (après Transports) et « Débit Différé » (après Banque) dans le formulaire des comptes
+
 06/12 (40)
 - Nouvelle catégorie d'opération « Remboursement » dans le formulaire des comptes (après Dettes)
 
