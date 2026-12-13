@@ -604,6 +604,7 @@ class PlannificateurMaison {
             document.getElementById('memberFatigue').value = member.fatigue || 1;
             document.getElementById('memberStress').value = member.stress || 1;
             document.getElementById('memberBedtime').value = member.bedtime || '20:30';
+            document.getElementById('memberTaskTimeMax').value = this.getMemberTaskTimeMax(member);
             
             // Set schedule
             this.renderScheduleInputs(member.schedule || {});
@@ -618,6 +619,7 @@ class PlannificateurMaison {
             document.getElementById('memberFatigue').value = 1;
             document.getElementById('memberStress').value = 1;
             document.getElementById('memberBedtime').value = '20:30';
+            document.getElementById('memberTaskTimeMax').value = 120;
             
             // Set default schedule
             const defaultSchedule = {};
@@ -655,6 +657,8 @@ class PlannificateurMaison {
         const fatigue = parseInt(document.getElementById('memberFatigue').value) || 1;
         const stress = parseInt(document.getElementById('memberStress').value) || 1;
         const bedtime = document.getElementById('memberBedtime').value || '20:30';
+        const taskTimeMaxRaw = document.getElementById('memberTaskTimeMax').value;
+        const taskTimeMax = taskTimeMaxRaw === '' ? null : Math.max(0, parseInt(taskTimeMaxRaw) || 0);
         
         if (!name) {
             alert('Veuillez entrer un prénom pour le membre');
@@ -671,7 +675,7 @@ class PlannificateurMaison {
         // Calculate age
         const age = this.calculateAgeFromBirthday(birthday);
         
-        const member = { name, birthday, age, fatigue, stress, bedtime, schedule };
+        const member = { name, birthday, age, fatigue, stress, bedtime, schedule, taskTimeMax };
         
         if (this.currentEditIndex !== null) {
             // Update existing
@@ -748,6 +752,10 @@ class PlannificateurMaison {
                         <span><strong>Stress:</strong> ${member.stress}/5 
                         <span class="stress-indicator stress-${member.stress}"></span>
                         </span>
+                    </div>
+                    <div class="info-item">
+                        <i class="fas fa-hourglass-half"></i>
+                        <span><strong>Temps max tâches:</strong> ${this.getMemberTaskTimeMax(member)} min/jour</span>
                     </div>
                 </div>
                 <div class="member-schedule">
@@ -2352,9 +2360,46 @@ class PlannificateurMaison {
             `).join('');
     }
 
+    populateTaskDependsOn(selectedId = null, excludeIndex = null) {
+        const select = document.getElementById('taskDependsOn');
+        if (!select) return;
+
+        select.innerHTML = '<option value="">Aucune dépendance</option>' +
+            this.houseTasks.map((task, index) => {
+                if (index === excludeIndex) return '';
+                return `<option value="${task.id}" ${selectedId === task.id ? 'selected' : ''}>${this.escapeHtml(task.title)}</option>`;
+            }).join('');
+    }
+
+    renderTaskPreferences(selected = {}) {
+        const container = document.getElementById('taskPreferencesContainer');
+        if (!container) return;
+
+        if (this.members.length === 0) {
+            container.innerHTML = '<small class="form-hint">Ajoutez d\'abord des membres dans la section Admin.</small>';
+            return;
+        }
+
+        container.innerHTML = this.members.map((member, index) => {
+            const pref = selected[index] || 'neutre';
+            return `
+                <div class="pref-row">
+                    <span class="pref-name">${this.escapeHtml(member.name)}</span>
+                    <select class="pref-select" data-member-index="${index}">
+                        <option value="neutre" ${pref === 'neutre' ? 'selected' : ''}>Neutre</option>
+                        <option value="prefer" ${pref === 'prefer' ? 'selected' : ''}>👍 Préfère</option>
+                        <option value="avoid" ${pref === 'avoid' ? 'selected' : ''}>👎 Évite</option>
+                    </select>
+                </div>
+            `;
+        }).join('');
+    }
+
     openTaskForm(task = null, index = null) {
         const overlay = document.getElementById('houseTaskFormOverlay');
         this.populateTaskAssignee(task ? task.personIndex : null);
+        this.populateTaskDependsOn(task ? task.dependsOn : null, index);
+        this.renderTaskPreferences(task ? (task.preferences || {}) : {});
 
         if (task) {
             this.currentEditIndex = index;
@@ -2387,6 +2432,15 @@ class PlannificateurMaison {
         const priority = parseInt(document.getElementById('taskPriority').value) || 2;
         const personValue = document.getElementById('taskAssignee').value;
         const personIndex = personValue === '' ? null : parseInt(personValue);
+        const dependsValue = document.getElementById('taskDependsOn').value;
+        const dependsOn = dependsValue === '' ? null : parseInt(dependsValue);
+        const preferences = {};
+        document.querySelectorAll('#taskPreferencesContainer .pref-select').forEach(select => {
+            const memberIndex = parseInt(select.dataset.memberIndex);
+            if (select.value === 'prefer' || select.value === 'avoid') {
+                preferences[memberIndex] = select.value;
+            }
+        });
 
         if (!title) {
             alert('Veuillez entrer un titre pour la tâche');
@@ -2398,7 +2452,7 @@ class PlannificateurMaison {
             return;
         }
 
-        const task = { id: Date.now(), title, recurrence, duration, minAge, priority, personIndex };
+        const task = { id: Date.now(), title, recurrence, duration, minAge, priority, personIndex, dependsOn, preferences };
 
         if (this.currentEditIndex !== null && this.currentEditType === 'houseTask') {
             task.id = this.houseTasks[this.currentEditIndex].id;
@@ -2478,6 +2532,22 @@ class PlannificateurMaison {
                         <span><strong>Dédiée à:</strong> ${this.escapeHtml(this.members[task.personIndex].name)}</span>
                     </div>
                     ` : ''}
+                    ${task.dependsOn != null && this.houseTasks.some(t => t.id === task.dependsOn) ? `
+                    <div class="info-item">
+                        <i class="fas fa-link"></i>
+                        <span><strong>Après:</strong> ${this.escapeHtml((this.houseTasks.find(t => t.id === task.dependsOn) || {}).title || '')}</span>
+                    </div>
+                    ` : ''}
+                    ${task.preferences && Object.keys(task.preferences).length > 0 ? `
+                    <div class="info-item">
+                        <i class="fas fa-thumbs-up"></i>
+                        <span><strong>Préférences:</strong> ${Object.entries(task.preferences).map(([idx, pref]) => {
+                            const member = this.members[idx];
+                            if (!member) return '';
+                            return `${pref === 'prefer' ? '👍' : '👎'} ${this.escapeHtml(member.name)}`;
+                        }).filter(Boolean).join(', ')}</span>
+                    </div>
+                    ` : ''}
                     <div class="info-item">
                         <span class="priority-badge ${priorityClass}">${priorityLabel}</span>
                     </div>
@@ -2487,18 +2557,21 @@ class PlannificateurMaison {
     }
 
     // ===== Task Distribution =====
+    getMemberTaskTimeMax(member) {
+        if (member.taskTimeMax != null) return member.taskTimeMax;
+        return (member.age || 0) >= 18 ? 120 : 60;
+    }
+
     getDailyBudget(member, dayIndex) {
         if ((member.fatigue || 1) === 6) return 0;
 
         const status = this.getDayStatus(member, dayIndex);
-        const isAdult = (member.age || 0) >= 18;
-        const adultBudgets = { 'En congés': 120, 'Télétravail': 60, 'Sur site': 30, "À l'école": 60 };
-        const childBudgets = { 'En congés': 30, "À l'école": 15, 'Télétravail': 30, 'Sur site': 30 };
-        const budgets = isAdult ? adultBudgets : childBudgets;
+        const coefficients = { 'En congés': 1, 'Télétravail': 0.5, 'Sur site': 0.25, "À l'école": 0.25 };
+        const coefficient = coefficients[status] != null ? coefficients[status] : 0.25;
+        const maxTime = this.getMemberTaskTimeMax(member);
         const fatigueStep = 5;
 
-        const budget = (budgets[status] != null ? budgets[status] : (isAdult ? 30 : 15))
-            - ((member.fatigue || 1) - 1) * fatigueStep;
+        const budget = maxTime * coefficient - ((member.fatigue || 1) - 1) * fatigueStep;
 
         return Math.max(0, budget);
     }
@@ -2578,43 +2651,77 @@ class PlannificateurMaison {
                 );
 
             const unassigned = [];
+            const placedIds = new Set();
 
-            dayTasks.forEach(({ task, weight }) => {
-                const isDedicatedFor = entry =>
-                    task.personIndex != null && this.members[task.personIndex] === entry.member;
+            const isDedicatedFor = (task, entry) =>
+                task.personIndex != null && this.members[task.personIndex] === entry.member;
 
-                const eligible = entries.filter(entry => {
-                    if (entry.remaining < task.duration) return false;
-                    if (isDedicatedFor(entry)) return true;
-                    return (entry.member.age || 0) >= (task.minAge || 0);
+            const dependencySatisfied = task => {
+                if (task.dependsOn == null) return true;
+                const prereq = this.houseTasks.find(t => t.id === task.dependsOn);
+                if (!prereq) return true;
+                if (placedIds.has(prereq.id)) return true;
+                const prereqIndex = this.houseTasks.indexOf(prereq);
+                return this.getTaskDays(prereq, prereqIndex).some(d => d < dayIndex);
+            };
+
+            const dailyBudget = entry => this.getDailyBudget(entry.member, dayIndex);
+            const usageRatio = entry => {
+                const budget = dailyBudget(entry);
+                const used = budget - entry.remaining;
+                return budget > 0 ? used / budget : 1;
+            };
+            const prefRank = (task, entry) => {
+                const pref = task.preferences ? task.preferences[this.members.indexOf(entry.member)] : null;
+                return pref === 'prefer' ? 0 : (pref === 'avoid' ? 2 : 1);
+            };
+
+            let pending = dayTasks.slice();
+            let progressed = true;
+            while (pending.length > 0 && progressed) {
+                progressed = false;
+                const stillPending = [];
+                pending.forEach(({ task, weight }) => {
+                    if (!dependencySatisfied(task)) {
+                        stillPending.push({ task, weight });
+                        return;
+                    }
+
+                    const eligible = entries.filter(entry => {
+                        if (entry.remaining < task.duration) return false;
+                        if (isDedicatedFor(task, entry)) return true;
+                        return (entry.member.age || 0) >= (task.minAge || 0);
+                    });
+
+                    if (eligible.length === 0) {
+                        stillPending.push({ task, weight });
+                        return;
+                    }
+
+                    eligible.sort((a, b) => {
+                        const rankDiff = (isDedicatedFor(task, a) ? 0 : 1) - (isDedicatedFor(task, b) ? 0 : 1);
+                        if (rankDiff !== 0) return rankDiff;
+                        const prefDiff = prefRank(task, a) - prefRank(task, b);
+                        if (prefDiff !== 0) return prefDiff;
+                        const budgetDiff = dailyBudget(a) - dailyBudget(b);
+                        if (budgetDiff !== 0) return budgetDiff;
+                        const ratioDiff = usageRatio(a) - usageRatio(b);
+                        if (ratioDiff !== 0) return ratioDiff;
+                        if (a.assigned.length !== b.assigned.length) return a.assigned.length - b.assigned.length;
+                        return this.getMemberScore(b, task, dayIndex) - this.getMemberScore(a, task, dayIndex);
+                    });
+
+                    const chosen = eligible[0];
+                    chosen.assigned.push({ ...task, done: false });
+                    chosen.remaining -= task.duration;
+                    placedIds.add(task.id);
+                    progressed = true;
                 });
+                pending = stillPending;
+            }
 
-                if (eligible.length === 0) {
-                    unassigned.push({ task, waited: weight - (task.priority || 2) });
-                    return;
-                }
-
-                const dailyBudget = entry => this.getDailyBudget(entry.member, dayIndex);
-                const usageRatio = entry => {
-                    const budget = dailyBudget(entry);
-                    const used = budget - entry.remaining;
-                    return budget > 0 ? used / budget : 1;
-                };
-
-                eligible.sort((a, b) => {
-                    const rankDiff = (isDedicatedFor(a) ? 0 : 1) - (isDedicatedFor(b) ? 0 : 1);
-                    if (rankDiff !== 0) return rankDiff;
-                    const budgetDiff = dailyBudget(a) - dailyBudget(b);
-                    if (budgetDiff !== 0) return budgetDiff;
-                    const ratioDiff = usageRatio(a) - usageRatio(b);
-                    if (ratioDiff !== 0) return ratioDiff;
-                    if (a.assigned.length !== b.assigned.length) return a.assigned.length - b.assigned.length;
-                    return this.getMemberScore(b, task, dayIndex) - this.getMemberScore(a, task, dayIndex);
-                });
-
-                const chosen = eligible[0];
-                chosen.assigned.push({ ...task, done: false });
-                chosen.remaining -= task.duration;
+            pending.forEach(({ task, weight }) => {
+                unassigned.push({ task, waited: weight - (task.priority || 2) });
             });
 
             carry = unassigned
@@ -2671,9 +2778,9 @@ class PlannificateurMaison {
             <p class="distribution-meta">
                 <i class="fas fa-info-circle"></i>
                 Répartition générée le ${new Date(this.distribution.generatedAt).toLocaleDateString('fr-FR')} —
-                budget par jour : adultes 60 min en télétravail, 30 min sur site, 120 min en congés ;
-                enfants 15 min à l'école, 30 min en congés ; décrémenté de 5 min par palier de fatigue à partir du niveau 2.
-                Les tâches dédiées reviennent en priorité à leur personne ; si celle-ci n'a plus de temps disponible, elles sont réattribuées à un autre membre disponible. La charge est équilibrée : les petits budgets sont remplis en premier et, à budget égal, les tâches se répartissent à charge égale. Les tâches non journalières non placées sont reportées au lendemain avec +1 de poids, quelle que soit leur priorité.
+                budget par jour : temps max de tâches défini par membre, appliqué selon le statut
+                (congés 100 %, télétravail 50 %, sur site / école 25 %) ; décrémenté de 5 min par palier de fatigue à partir du niveau 2.
+                Les tâches dédiées reviennent en priorité à leur personne ; si celle-ci n'a plus de temps disponible, elles sont réattribuées à un autre membre disponible. La charge est équilibrée : les petits budgets sont remplis en premier et, à budget égal, les tâches se répartissent à charge égale. Les préférences par membre sont respectées (tâches préférées en priorité, tâches évitées en dernier recours). Une tâche dépendante n'est placée qu'après la tâche dont elle dépend (même jour, avant elle, ou jour précédent). Les tâches non journalières non placées sont reportées au lendemain avec +1 de poids, quelle que soit leur priorité.
             </p>
             <div class="distribution-grid">
                 ${this.distribution.days.map(day => this.renderDistributionDay(day)).join('')}
