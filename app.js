@@ -116,7 +116,7 @@ class PlannificateurMaison {
         
         // Days of week
         this.daysOfWeek = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-        this.statusOptions = ['Sur site', 'Télétravail', 'École', 'École/Cantine', 'École/Garderie', 'École/Cantine/Garderie', 'En congés'];
+        this.statusOptions = ['Sur site', 'Télétravail', 'École', 'École/Cantine', 'École/Garderie', 'École/Cantine/Garderie', 'En congés', 'En sortie', 'En vacances'];
 
         // Agenda : horaires de journée type (minutes depuis minuit)
         this.schoolSchedule = [{ start: 510, end: 690 }, { start: 810, end: 990 }];
@@ -786,7 +786,9 @@ class PlannificateurMaison {
             'École/Cantine': 'status-school',
             'École/Garderie': 'status-school',
             'École/Cantine/Garderie': 'status-school',
-            'En congés': 'status-vacation'
+            'En congés': 'status-vacation',
+            'En sortie': 'status-outing',
+            'En vacances': 'status-holiday'
         };
         return classes[status] || 'status-site';
     }
@@ -2566,12 +2568,17 @@ class PlannificateurMaison {
         if ((member.fatigue || 1) === 6) return 0;
 
         const status = this.getDayStatus(member, dayIndex);
+        const fatigueStep = 5;
+        const fatiguePenalty = ((member.fatigue || 1) - 1) * fatigueStep;
+
+        if (status === 'En vacances') return 0;
+        if (status === 'En sortie') return Math.max(0, 20 - fatiguePenalty);
+
         const coefficients = { 'En congés': 1, 'Télétravail': 0.5, 'Sur site': 0.25, "À l'école": 0.25 };
         const coefficient = coefficients[status] != null ? coefficients[status] : 0.25;
         const maxTime = this.getMemberTaskTimeMax(member);
-        const fatigueStep = 5;
 
-        const budget = maxTime * coefficient - ((member.fatigue || 1) - 1) * fatigueStep;
+        const budget = maxTime * coefficient - fatiguePenalty;
 
         return Math.max(0, budget);
     }
@@ -2582,9 +2589,11 @@ class PlannificateurMaison {
             'En congés': 4,
             'Télétravail': 3,
             'Sur site': 2,
-            "À l'école": 1
+            'En sortie': 2,
+            "À l'école": 1,
+            'En vacances': 0
         };
-        return scores[status] || 2;
+        return scores[status] != null ? scores[status] : 2;
     }
 
     getMemberScore(entry, task, dayIndex) {
@@ -2779,7 +2788,7 @@ class PlannificateurMaison {
                 <i class="fas fa-info-circle"></i>
                 Répartition générée le ${new Date(this.distribution.generatedAt).toLocaleDateString('fr-FR')} —
                 budget par jour : temps max de tâches défini par membre, appliqué selon le statut
-                (congés 100 %, télétravail 50 %, sur site / école 25 %) ; décrémenté de 5 min par palier de fatigue à partir du niveau 2.
+                (congés 100 %, télétravail 50 %, sur site / école 25 %, sortie 20 min, vacances 0) ; décrémenté de 5 min par palier de fatigue à partir du niveau 2.
                 Les tâches dédiées reviennent en priorité à leur personne ; si celle-ci n'a plus de temps disponible, elles sont réattribuées à un autre membre disponible. La charge est équilibrée : les petits budgets sont remplis en premier et, à budget égal, les tâches se répartissent à charge égale. Les préférences par membre sont respectées (tâches préférées en priorité, tâches évitées en dernier recours). Une tâche dépendante n'est placée qu'après la tâche dont elle dépend (même jour, avant elle, ou jour précédent). Les tâches non journalières non placées sont reportées au lendemain avec +1 de poids, quelle que soit leur priorité.
             </p>
             <div class="distribution-grid">

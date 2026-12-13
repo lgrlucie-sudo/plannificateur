@@ -1455,6 +1455,16 @@ body {
     color: #D32F2F;
 }
 
+.status-outing {
+    background-color: #FFF3E0;
+    color: #F57C00;
+}
+
+.status-holiday {
+    background-color: #ECEFF1;
+    color: #546E7A;
+}
+
 /* Date Input Styling */
 input[type="date"] {
     padding: 10px;
