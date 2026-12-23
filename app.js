@@ -3461,16 +3461,25 @@ class PlannificateurMaison {
         if (lines.length === 0) return [];
         const delimiter = this.detectCsvDelimiter(text);
 
-        // Recherche de la ligne d'en-tête (colonnes DATE DE VALEUR / DÉTAIL DES OPÉRATIONS / MONTANT EN EUR)
+        // Recherche de la ligne d'en-tête : Date de valeur (date), Libellé opération / Détail des opérations (libellé),
+        // et montant via MONTANT EN EUR ou via les colonnes Débits / Crédit
         let columns = null;
         let startIndex = 0;
         for (let i = 0; i < lines.length; i++) {
             const normalized = this.splitCsvLine(lines[i], delimiter).map(c => this.normalizeCsvHeader(c));
-            const dateIdx = normalized.findIndex(n => n.startsWith('date'));
-            const labelIdx = normalized.findIndex(n => n.includes('detail des operations') || n.includes('libelle') || n.includes('operations'));
+            const dateIdx = normalized.findIndex(n => n.includes('date de valeur')) !== -1
+                ? normalized.findIndex(n => n.includes('date de valeur'))
+                : normalized.findIndex(n => n.startsWith('date'));
+            const labelIdx = normalized.findIndex(n => n.includes('libelle operation')) !== -1
+                ? normalized.findIndex(n => n.includes('libelle operation'))
+                : normalized.findIndex(n => n.includes('detail des operations')) !== -1
+                    ? normalized.findIndex(n => n.includes('detail des operations'))
+                    : normalized.findIndex(n => n.includes('libelle'));
+            const debitIdx = normalized.findIndex(n => n.includes('debit'));
+            const creditIdx = normalized.findIndex(n => n.includes('credit'));
             const amountIdx = normalized.findIndex(n => n.includes('montant'));
-            if (dateIdx !== -1 && amountIdx !== -1) {
-                columns = { dateIdx, labelIdx, amountIdx };
+            if (dateIdx !== -1 && (debitIdx !== -1 || creditIdx !== -1 || amountIdx !== -1)) {
+                columns = { dateIdx, labelIdx, debitIdx, creditIdx, amountIdx };
                 startIndex = i + 1;
                 break;
             }
@@ -3487,33 +3496,48 @@ class PlannificateurMaison {
             const cells = this.splitCsvLine(line, delimiter);
             let dateCell = '';
             let labelCell = '';
-            let amountCell = '';
+            let amount = null;
+            let amountIsDebit = false;
             if (columns) {
                 dateCell = cells[columns.dateIdx] || '';
                 labelCell = columns.labelIdx !== -1 ? (cells[columns.labelIdx] || '') : '';
-                amountCell = cells[columns.amountIdx] || '';
+                if (columns.creditIdx !== -1) {
+                    const credit = this.parseCsvAmount(cells[columns.creditIdx] || '');
+                    if (credit !== null && credit !== 0) amount = credit;
+                }
+                if (amount === null && columns.debitIdx !== -1) {
+                    const debit = this.parseCsvAmount(cells[columns.debitIdx] || '');
+                    if (debit !== null && debit !== 0) {
+                        amount = debit;
+                        amountIsDebit = true;
+                    }
+                }
+                if (amount === null && columns.amountIdx !== -1) {
+                    amount = this.parseCsvAmount(cells[columns.amountIdx] || '');
+                }
             } else {
                 // Pas d'en-tête reconnu : détection heuristique des colonnes
                 const parsedAmountIdx = cells.reduce((last, c, idx) => (this.parseCsvAmount(c) !== null ? idx : last), -1);
                 const parsedDateIdx = cells.findIndex((c, idx) => idx !== parsedAmountIdx && this.parseCsvDate(c, defaultYear) !== null);
                 if (parsedDateIdx === -1 || parsedAmountIdx === -1) continue;
                 dateCell = cells[parsedDateIdx];
-                amountCell = cells[parsedAmountIdx];
+                amount = this.parseCsvAmount(cells[parsedAmountIdx]);
                 labelCell = cells.filter((_, idx) => idx !== parsedDateIdx && idx !== parsedAmountIdx).join(' ');
             }
 
             const date = this.parseCsvDate(dateCell, defaultYear);
-            const amount = this.parseCsvAmount(amountCell);
             if (!date || amount === null || amount === 0) continue;
 
             const normalizedLabel = this.normalizeCsvHeader(labelCell);
             if (/^solde/.test(normalizedLabel) || /total des op/.test(normalizedLabel)) continue;
 
+            // Colonne Débits => dépense, colonne Crédit (ou montant positif) => épargne
+            const isDepense = amountIsDebit || amount < 0;
             entries.push({
                 date,
                 label: (labelCell || '').replace(/\s+/g, ' ').trim(),
                 amount: Math.abs(amount),
-                type: amount < 0 ? 'depense' : 'epargne'
+                type: isDepense ? 'depense' : 'epargne'
             });
         }
         return entries;
