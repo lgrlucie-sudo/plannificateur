@@ -3519,15 +3519,19 @@ class PlannificateurMaison {
         if (lines.length === 0) return [];
         const delimiter = this.detectCsvDelimiter(text);
 
-        // Recherche de la ligne d'en-tête : Date de valeur (date), Libellé opération / Détail des opérations (libellé),
-        // et montant via MONTANT EN EUR ou via les colonnes Débits / Crédit
+        // Recherche de la ligne d'en-tête : Date opération (date, à défaut Date de valeur),
+        // Libellé opération / Détail des opérations (libellé), et montant via MONTANT EN EUR ou via les colonnes Débits / Crédit
         let columns = null;
         let startIndex = 0;
         for (let i = 0; i < lines.length; i++) {
             const normalized = this.splitCsvLine(lines[i], delimiter).map(c => this.normalizeCsvHeader(c));
-            const dateIdx = normalized.findIndex(n => n.includes('date de valeur')) !== -1
-                ? normalized.findIndex(n => n.includes('date de valeur'))
-                : normalized.findIndex(n => n.startsWith('date'));
+            const opDateIdx = normalized.findIndex(n => n.includes('date operation'));
+            const valDateIdx = normalized.findIndex(n => n.includes('date de valeur'));
+            const dateIdx = opDateIdx !== -1
+                ? opDateIdx
+                : valDateIdx !== -1
+                    ? valDateIdx
+                    : normalized.findIndex(n => n.startsWith('date'));
             const labelIdx = normalized.findIndex(n => n.includes('libelle operation')) !== -1
                 ? normalized.findIndex(n => n.includes('libelle operation'))
                 : normalized.findIndex(n => n.includes('detail des operations')) !== -1
