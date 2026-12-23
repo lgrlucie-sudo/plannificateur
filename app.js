@@ -50,7 +50,7 @@ class PlannificateurMaison {
 
         // Comptes : multi-comptes
         this.accounts = ['Compte commun', 'Compte Baptiste', 'Compte Lucie', 'LDD Baptiste', 'LDD Lucie', 'Livret A Baptiste', 'Livret A Lucie', 'Livret A Sacha', 'Assurance Vie Baptiste', 'Assurance Vie Lucie'];
-        this.accountCategories = ['Salaire', 'Loyer', 'Imp\u00f4ts', 'Alimentation', 'Sant\u00e9/m\u00e9decine', 'Habitation', 'Transports', 'Frais Voiture', 'D\u00e9penses personnelles', 'Banque', 'D\u00e9bit Diff\u00e9r\u00e9', 'Voyage', 'Dettes', 'Remboursement', 'Epargnes', 'Dons'];
+        this.accountCategories = ['Salaire', 'Loyer', 'Imp\u00f4ts', 'Alimentation', 'Sant\u00e9/m\u00e9decine', 'Habitation', 'Transports', 'Frais Voiture', 'D\u00e9penses personnelles', 'Animal Domestique', 'Banque', 'D\u00e9bit Diff\u00e9r\u00e9', 'Voyage', 'Dettes', 'Remboursement', 'Epargnes', 'Dons', '\u00c0 cat\u00e9goriser'];
         this.accountCategoryIcons = {
             'Alimentation': 'fa-cart-shopping',
             'Sant\u00e9/m\u00e9decine': 'fa-briefcase-medical',
@@ -58,6 +58,7 @@ class PlannificateurMaison {
             'Transports': 'fa-car',
             'Frais Voiture': 'fa-gas-pump',
             'D\u00e9penses personnelles': 'fa-bag-shopping',
+            'Animal Domestique': 'fa-paw',
             'Banque': 'fa-building-columns',
             'D\u00e9bit Diff\u00e9r\u00e9': 'fa-credit-card',
             'Voyage': 'fa-plane',
@@ -66,6 +67,7 @@ class PlannificateurMaison {
             'Salaire': 'fa-money-check-dollar',
             'Loyer': 'fa-house-circle-check',
             'Imp\u00f4ts': 'fa-landmark-flag',
+            '\u00c0 cat\u00e9goriser': 'fa-inbox',
             'Epargnes': 'fa-piggy-bank',
             'Dons': 'fa-hand-holding-heart',
             'Virements': 'fa-arrow-right-arrow-left'
@@ -81,7 +83,9 @@ class PlannificateurMaison {
         this.currentRecapAccount = 'all';
         this.currentStatsMonth = `${nowForAccounts.getFullYear()}-${String(nowForAccounts.getMonth() + 1).padStart(2, '0')}`;
         this.currentStatsAccount = 'all';
-        this.accountEntryFilters = { year: 'all', month: 'all', type: 'all' };
+        this.accountEntryFilters = { year: 'all', month: 'all', type: 'all', category: 'all' };
+        this.csvImportRawText = '';
+        this.csvImportEntries = [];
         this.monthNames = ['Janvier', 'F\u00e9vrier', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Ao\u00fbt', 'Septembre', 'Octobre', 'Novembre', 'D\u00e9cembre'];
         
         // Food stock constants
@@ -355,8 +359,31 @@ class PlannificateurMaison {
             this.renderAccountDetails();
         });
         document.getElementById('resetAccountFilters')?.addEventListener('click', () => {
-            this.accountEntryFilters = { year: 'all', month: 'all', type: 'all' };
+            this.accountEntryFilters = { year: 'all', month: 'all', type: 'all', category: 'all' };
             this.renderAccountDetails();
+        });
+        document.getElementById('accountFilterCategory')?.addEventListener('change', (e) => {
+            this.accountEntryFilters.category = e.target.value;
+            this.renderAccountDetails();
+        });
+        document.getElementById('importStatementBtn')?.addEventListener('click', () => {
+            this.openCsvImport();
+        });
+        document.getElementById('csvImportFile')?.addEventListener('change', (e) => {
+            this.handleCsvImportFile(e.target);
+        });
+        document.getElementById('csvImportYear')?.addEventListener('change', () => {
+            if (this.csvImportRawText) {
+                this.buildCsvImportPreview();
+            }
+        });
+        document.getElementById('csvImportCategory')?.addEventListener('change', () => {
+            if (this.csvImportRawText) {
+                this.buildCsvImportPreview();
+            }
+        });
+        document.getElementById('deleteAllEntriesBtn')?.addEventListener('click', () => {
+            this.deleteAccountEntriesFiltered();
         });
 
         // Menus section
@@ -2904,6 +2931,22 @@ class PlannificateurMaison {
         if (typeSelect) {
             typeSelect.value = this.accountEntryFilters.type;
         }
+
+        const categorySelect = document.getElementById('accountFilterCategory');
+        if (categorySelect) {
+            const optionsHtml = `<option value="all">Toutes les catégories</option>` +
+                this.accountCategories.map(category =>
+                    `<option value="${this.escapeHtml(category)}">${this.escapeHtml(category)}</option>`
+                ).join('');
+            if (categorySelect.innerHTML !== optionsHtml) {
+                categorySelect.innerHTML = optionsHtml;
+            }
+            categorySelect.value = this.accountEntryFilters.category;
+            if (categorySelect.value !== this.accountEntryFilters.category) {
+                this.accountEntryFilters.category = 'all';
+                categorySelect.value = 'all';
+            }
+        }
     }
 
     migrateAccountBaseBalances() {
@@ -3055,6 +3098,8 @@ class PlannificateurMaison {
             if (filters.year !== 'all' && (entry.date || '').slice(0, 4) !== filters.year) return false;
             if (filters.month !== 'all' && (entry.date || '').slice(5, 7) !== filters.month) return false;
             if (filters.type !== 'all' && entry.type !== filters.type) return false;
+            const categoryFilter = filters.category || 'all';
+            if (categoryFilter !== 'all' && (entry.category || '') !== categoryFilter) return false;
             return true;
         });
 
@@ -3278,6 +3323,401 @@ class PlannificateurMaison {
             this.saveData();
             this.renderAccountDetails();
             this.renderAccountsRecap();
+        }
+    }
+
+    // ===== Import de relevé bancaire (CSV) =====
+
+    openCsvImport() {
+        const overlay = document.getElementById('csvImportOverlay');
+        if (!overlay) return;
+
+        const accountSelect = document.getElementById('csvImportAccount');
+        accountSelect.innerHTML = this.accounts
+            .map(a => `<option value="${this.escapeHtml(a)}">${this.escapeHtml(a)}</option>`)
+            .join('');
+        accountSelect.value = this.currentAccount;
+
+        const currentYear = new Date().getFullYear();
+        const yearSelect = document.getElementById('csvImportYear');
+        const years = [];
+        for (let y = currentYear + 1; y >= currentYear - 10; y--) years.push(y);
+        yearSelect.innerHTML = years
+            .map(y => `<option value="${y}">${y}</option>`)
+            .join('');
+        yearSelect.value = String(currentYear);
+
+        const categorySelect = document.getElementById('csvImportCategory');
+        categorySelect.innerHTML = `<option value="auto">Automatique (d'après l'historique)</option>` +
+            this.accountCategories
+                .map(c => `<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`)
+                .join('');
+        categorySelect.value = 'auto';
+
+        document.getElementById('csvImportFile').value = '';
+        const status = document.getElementById('csvImportStatus');
+        status.textContent = '';
+        status.className = 'csv-import-status';
+        document.getElementById('csvImportPreview').innerHTML = '';
+        document.getElementById('csvImportConfirmBtn').disabled = true;
+        this.csvImportRawText = '';
+        this.csvImportEntries = [];
+
+        overlay.classList.add('active');
+    }
+
+    closeCsvImport() {
+        document.getElementById('csvImportOverlay')?.classList.remove('active');
+        this.csvImportRawText = '';
+        this.csvImportEntries = [];
+    }
+
+    async handleCsvImportFile(input) {
+        const file = input.files && input.files[0];
+        const status = document.getElementById('csvImportStatus');
+        document.getElementById('csvImportPreview').innerHTML = '';
+        document.getElementById('csvImportConfirmBtn').disabled = true;
+        this.csvImportRawText = '';
+        this.csvImportEntries = [];
+        if (!file) return;
+
+        status.className = 'csv-import-status';
+        status.textContent = 'Lecture du fichier en cours…';
+        try {
+            const text = await file.text();
+            this.csvImportRawText = text;
+            this.buildCsvImportPreview();
+        } catch (err) {
+            console.error('Erreur lecture CSV :', err);
+            status.className = 'csv-import-status error';
+            status.textContent = `Impossible de lire ce fichier CSV : ${err && err.message ? err.message : err}`;
+        }
+    }
+
+    splitCsvLine(line, delimiter) {
+        const cells = [];
+        let current = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (inQuotes) {
+                if (ch === '"') {
+                    if (line[i + 1] === '"') {
+                        current += '"';
+                        i++;
+                    } else {
+                        inQuotes = false;
+                    }
+                } else {
+                    current += ch;
+                }
+            } else if (ch === '"') {
+                inQuotes = true;
+            } else if (ch === delimiter) {
+                cells.push(current);
+                current = '';
+            } else {
+                current += ch;
+            }
+        }
+        cells.push(current);
+        return cells.map(c => c.trim());
+    }
+
+    normalizeCsvHeader(text) {
+        return (text || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    detectCsvDelimiter(text) {
+        const sample = (text || '').split(/\r?\n/).filter(l => l.trim()).slice(0, 5).join(' ');
+        const counts = {
+            ';': (sample.match(/;/g) || []).length,
+            ',': (sample.match(/,/g) || []).length,
+            '\t': (sample.match(/\t/g) || []).length
+        };
+        let best = ';';
+        let bestCount = -1;
+        for (const [delimiter, count] of Object.entries(counts)) {
+            if (count > bestCount) {
+                best = delimiter;
+                bestCount = count;
+            }
+        }
+        return bestCount <= 0 ? ';' : best;
+    }
+
+    parseCsvDate(cell, defaultYear) {
+        const value = (cell || '').trim();
+        let match = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (match) {
+            const [, y, m, d] = match;
+            if (Number(m) < 1 || Number(m) > 12 || Number(d) < 1 || Number(d) > 31) return null;
+            return `${y}-${m}-${d}`;
+        }
+        match = value.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+        if (match) {
+            const day = match[1].padStart(2, '0');
+            const month = match[2].padStart(2, '0');
+            if (Number(match[2]) < 1 || Number(match[2]) > 12) return null;
+            if (Number(match[1]) < 1 || Number(match[1]) > 31) return null;
+            let year = match[3];
+            if (year) {
+                year = year.length === 2 ? `20${year}` : year;
+            } else {
+                year = defaultYear || String(new Date().getFullYear());
+            }
+            return `${year}-${month}-${day}`;
+        }
+        return null;
+    }
+
+    parseCsvAmount(cell) {
+        const matches = [...(cell || '').matchAll(/-?\s?\d[\d\u00a0\u202f\s]*,\d{2}|-?\d+\.\d{2}/g)];
+        if (matches.length === 0) return null;
+        const raw = matches[matches.length - 1][0]
+            .replace(/[\u00a0\u202f\s]/g, '')
+            .replace(',', '.');
+        const value = Number(raw);
+        return Number.isFinite(value) ? value : null;
+    }
+
+    normalizeCategoryKey(label) {
+        return (label || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/\d{2}\/\d{2}(\/\d{2,4})?/g, ' ')
+            .replace(/\d{4}-\d{2}-\d{2}/g, ' ')
+            .replace(/\d{3,}/g, ' ')
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim()
+            .replace(/\s+/g, ' ');
+    }
+
+    // Retrouve la catégorie d'une opération déjà enregistrée avec un libellé équivalent
+    // (dates et références numériques du libellé ignorées) ; sinon « À catégoriser »
+    findCategoryForLabel(label) {
+        const key = this.normalizeCategoryKey(label);
+        if (!key) return 'À catégoriser';
+        for (let i = this.accountEntries.length - 1; i >= 0; i--) {
+            const entry = this.accountEntries[i];
+            if (entry.type === 'virement') continue;
+            if (!entry.category || entry.category === 'À catégoriser') continue;
+            if (this.normalizeCategoryKey(entry.label) === key) {
+                return entry.category;
+            }
+        }
+        return 'À catégoriser';
+    }
+
+    parseCsvStatement(text, defaultYear) {
+        const lines = (text || '').split(/\r?\n/).filter(line => line.trim().length > 0);
+        if (lines.length === 0) return [];
+        const delimiter = this.detectCsvDelimiter(text);
+
+        // Recherche de la ligne d'en-tête : Date opération (date, à défaut Date de valeur),
+        // Libellé opération / Détail des opérations (libellé), et montant via MONTANT EN EUR ou via les colonnes Débits / Crédit
+        let columns = null;
+        let startIndex = 0;
+        for (let i = 0; i < lines.length; i++) {
+            const normalized = this.splitCsvLine(lines[i], delimiter).map(c => this.normalizeCsvHeader(c));
+            const opDateIdx = normalized.findIndex(n => n.includes('date operation'));
+            const valDateIdx = normalized.findIndex(n => n.includes('date de valeur'));
+            const dateIdx = opDateIdx !== -1
+                ? opDateIdx
+                : valDateIdx !== -1
+                    ? valDateIdx
+                    : normalized.findIndex(n => n.startsWith('date'));
+            const labelIdx = normalized.findIndex(n => n.includes('libelle operation')) !== -1
+                ? normalized.findIndex(n => n.includes('libelle operation'))
+                : normalized.findIndex(n => n.includes('detail des operations')) !== -1
+                    ? normalized.findIndex(n => n.includes('detail des operations'))
+                    : normalized.findIndex(n => n.includes('libelle'));
+            const debitIdx = normalized.findIndex(n => n.includes('debit'));
+            const creditIdx = normalized.findIndex(n => n.includes('credit'));
+            const amountIdx = normalized.findIndex(n => n.includes('montant'));
+            if (dateIdx !== -1 && (debitIdx !== -1 || creditIdx !== -1 || amountIdx !== -1)) {
+                columns = { dateIdx, labelIdx, debitIdx, creditIdx, amountIdx };
+                startIndex = i + 1;
+                break;
+            }
+        }
+
+        const entries = [];
+        for (let i = startIndex; i < lines.length; i++) {
+            const line = lines[i];
+            const lower = line.toLowerCase();
+
+            // Lignes ignorées : "titres" (et sections d'opérations sur titres)
+            if (/titre/.test(lower)) continue;
+
+            const cells = this.splitCsvLine(line, delimiter);
+            let dateCell = '';
+            let labelCell = '';
+            let amount = null;
+            let amountIsDebit = false;
+            if (columns) {
+                dateCell = cells[columns.dateIdx] || '';
+                labelCell = columns.labelIdx !== -1 ? (cells[columns.labelIdx] || '') : '';
+                if (columns.creditIdx !== -1) {
+                    const credit = this.parseCsvAmount(cells[columns.creditIdx] || '');
+                    if (credit !== null && credit !== 0) amount = credit;
+                }
+                if (amount === null && columns.debitIdx !== -1) {
+                    const debit = this.parseCsvAmount(cells[columns.debitIdx] || '');
+                    if (debit !== null && debit !== 0) {
+                        amount = debit;
+                        amountIsDebit = true;
+                    }
+                }
+                if (amount === null && columns.amountIdx !== -1) {
+                    amount = this.parseCsvAmount(cells[columns.amountIdx] || '');
+                }
+            } else {
+                // Pas d'en-tête reconnu : détection heuristique des colonnes
+                const parsedAmountIdx = cells.reduce((last, c, idx) => (this.parseCsvAmount(c) !== null ? idx : last), -1);
+                const parsedDateIdx = cells.findIndex((c, idx) => idx !== parsedAmountIdx && this.parseCsvDate(c, defaultYear) !== null);
+                if (parsedDateIdx === -1 || parsedAmountIdx === -1) continue;
+                dateCell = cells[parsedDateIdx];
+                amount = this.parseCsvAmount(cells[parsedAmountIdx]);
+                labelCell = cells.filter((_, idx) => idx !== parsedDateIdx && idx !== parsedAmountIdx).join(' ');
+            }
+
+            const date = this.parseCsvDate(dateCell, defaultYear);
+            if (!date || amount === null || amount === 0) continue;
+
+            const normalizedLabel = this.normalizeCsvHeader(labelCell);
+            if (/^solde/.test(normalizedLabel) || /total des op/.test(normalizedLabel)) continue;
+
+            // Colonne Débits => dépense, colonne Crédit (ou montant positif) => épargne
+            const isDepense = amountIsDebit || amount < 0;
+            entries.push({
+                date,
+                label: (labelCell || '').replace(/\s+/g, ' ').trim(),
+                amount: Math.abs(amount),
+                type: isDepense ? 'depense' : 'epargne'
+            });
+        }
+        return entries;
+    }
+
+    buildCsvImportPreview() {
+        const status = document.getElementById('csvImportStatus');
+        const preview = document.getElementById('csvImportPreview');
+        const year = document.getElementById('csvImportYear')?.value || String(new Date().getFullYear());
+        const categoryMode = document.getElementById('csvImportCategory')?.value || 'auto';
+
+        const entries = this.parseCsvStatement(this.csvImportRawText, year);
+        entries.forEach(entry => {
+            entry.category = categoryMode === 'auto'
+                ? this.findCategoryForLabel(entry.label)
+                : categoryMode;
+        });
+        this.csvImportEntries = entries;
+
+        if (entries.length === 0) {
+            status.className = 'csv-import-status error';
+            status.textContent = 'Aucune opération détectée dans ce fichier (colonnes attendues : DATE DE VALEUR, DÉTAIL DES OPÉRATIONS, MONTANT EN EUR).';
+            document.getElementById('csvImportConfirmBtn').disabled = true;
+            return;
+        }
+
+        status.className = 'csv-import-status success';
+        status.textContent = `${entries.length} opération(s) détectée(s) dans le relevé. Décochez celles à ignorer puis validez.`;
+
+        preview.innerHTML = entries.map((entry, index) => `
+            <label class="csv-import-item">
+                <input type="checkbox" checked onchange="app.toggleCsvImportEntry(${index}, this.checked)">
+                <span class="csv-import-item-date">${this.formatDate(entry.date)}</span>
+                <span class="csv-import-item-label">${this.escapeHtml(entry.label) || '(sans libellé)'}${entry.category ? ` <span class="csv-import-item-category">${this.escapeHtml(entry.category)}</span>` : ''}</span>
+                <span class="csv-import-item-amount ${entry.type}">${entry.type === 'depense' ? '-' : '+'}${this.formatMoney(entry.amount)}</span>
+            </label>
+        `).join('');
+
+        document.getElementById('csvImportConfirmBtn').disabled = false;
+    }
+
+    toggleCsvImportEntry(index, checked) {
+        if (this.csvImportEntries[index]) {
+            this.csvImportEntries[index]._skip = !checked;
+        }
+    }
+
+    confirmCsvImport() {
+        const account = document.getElementById('csvImportAccount')?.value;
+        const selected = (this.csvImportEntries || []).filter(entry => !entry._skip);
+
+        if (!account) {
+            alert('Veuillez sélectionner un compte cible');
+            return;
+        }
+        if (selected.length === 0) {
+            alert('Aucune opération sélectionnée à importer');
+            return;
+        }
+
+        for (const entry of selected) {
+            this.accountEntries.push({
+                type: entry.type,
+                account,
+                toAccount: null,
+                category: entry.category || 'À catégoriser',
+                label: entry.label,
+                amount: entry.amount,
+                date: entry.date
+            });
+        }
+
+        this.saveData();
+        this.closeCsvImport();
+        this.renderAccountDetails();
+        this.renderAccountsRecap();
+        this.renderAccountStats();
+        alert(`${selected.length} opération(s) importée(s) sur le compte « ${account} ».`);
+    }
+
+    // ===== Suppression groupée (selon les filtres actifs) =====
+
+    deleteAccountEntriesFiltered() {
+        const account = this.currentAccount;
+        const filters = this.accountEntryFilters;
+        const indices = [];
+        this.accountEntries.forEach((entry, index) => {
+            if (entry.account !== account && entry.toAccount !== account) return;
+            if (filters.year !== 'all' && (entry.date || '').slice(0, 4) !== filters.year) return;
+            if (filters.month !== 'all' && (entry.date || '').slice(5, 7) !== filters.month) return;
+            if (filters.type !== 'all' && entry.type !== filters.type) return;
+            const categoryFilter = filters.category || 'all';
+            if (categoryFilter !== 'all' && (entry.category || '') !== categoryFilter) return;
+            indices.push(index);
+        });
+
+        if (indices.length === 0) {
+            alert('Aucune opération à supprimer sur ce compte avec les filtres actuels.');
+            return;
+        }
+
+        const scopeParts = [];
+        if (filters.year !== 'all') scopeParts.push(`année ${filters.year}`);
+        if (filters.month !== 'all') scopeParts.push(`mois ${this.monthNames[Number(filters.month) - 1] || filters.month}`);
+        if (filters.type !== 'all') {
+            const typeLabels = { depense: 'dépenses', epargne: 'épargnes', virement: 'virements' };
+            scopeParts.push(`type ${typeLabels[filters.type] || filters.type}`);
+        }
+        if ((filters.category || 'all') !== 'all') scopeParts.push(`catégorie ${filters.category}`);
+        const scope = scopeParts.length > 0 ? `\nFiltres actifs : ${scopeParts.join(', ')}.` : '';
+
+        if (confirm(`Supprimer ${indices.length} opération(s) du compte « ${account} » ?${scope}\nCette action est irréversible.`)) {
+            this.accountEntries = this.accountEntries.filter((_, index) => !indices.includes(index));
+            this.saveData();
+            this.renderAccountDetails();
+            this.renderAccountsRecap();
+            this.renderAccountStats();
         }
     }
 
