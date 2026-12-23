@@ -3457,29 +3457,29 @@ input:read-only {
     box-shadow: 0 4px 12px rgba(198, 40, 40, 0.35);
 }
 
-/* ===== Import relevé bancaire PDF ===== */
-.pdf-import-modal {
+/* ===== Import relevé bancaire CSV ===== */
+.csv-import-modal {
     max-width: 680px;
     width: 95%;
 }
 
-.pdf-import-status {
+.csv-import-status {
     margin: 4px 0 8px;
     font-size: 0.9rem;
     color: #555;
 }
 
-.pdf-import-status.error {
+.csv-import-status.error {
     color: #C62828;
     font-weight: 600;
 }
 
-.pdf-import-status.success {
+.csv-import-status.success {
     color: #2E7D32;
     font-weight: 600;
 }
 
-.pdf-import-preview {
+.csv-import-preview {
     max-height: 320px;
     overflow-y: auto;
     border: 1px solid #e0e0e0;
@@ -3487,11 +3487,11 @@ input:read-only {
     background: #fafafa;
 }
 
-.pdf-import-preview:empty {
+.csv-import-preview:empty {
     display: none;
 }
 
-.pdf-import-item {
+.csv-import-item {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -3501,43 +3501,43 @@ input:read-only {
     font-size: 0.9rem;
 }
 
-.pdf-import-item:last-child {
+.csv-import-item:last-child {
     border-bottom: none;
 }
 
-.pdf-import-item:hover {
+.csv-import-item:hover {
     background: #f0f0f0;
 }
 
-.pdf-import-item input[type="checkbox"] {
+.csv-import-item input[type="checkbox"] {
     width: 16px;
     height: 16px;
     cursor: pointer;
 }
 
-.pdf-import-item-date {
+.csv-import-item-date {
     white-space: nowrap;
     color: #666;
     font-size: 0.82rem;
     min-width: 90px;
 }
 
-.pdf-import-item-label {
+.csv-import-item-label {
     flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.pdf-import-item-amount {
+.csv-import-item-amount {
     font-weight: 700;
     white-space: nowrap;
 }
 
-.pdf-import-item-amount.depense {
+.csv-import-item-amount.depense {
     color: #C62828;
 }
 
-.pdf-import-item-amount.epargne {
+.csv-import-item-amount.epargne {
     color: #2E7D32;
 }
