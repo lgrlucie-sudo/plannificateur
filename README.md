@@ -4,6 +4,10 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (42)
+- Comptes : import d'un relevé bancaire au format PDF (bouton « Importer un relevé (PDF) ») — lecture des colonnes DATE DE VALEUR (date), DÉTAIL DES OPÉRATIONS (libellé) et MONTANT EN EUR (montant), lignes « titres » ignorées, choix du compte cible, de l'année (dates JJ/MM) et de la catégorie, prévisualisation décochable avant import (dépense si montant négatif, épargne sinon)
+- Comptes : bouton « Tout supprimer » — sans filtre actif, supprime toutes les opérations du compte ; avec filtres (année, mois, type), supprime uniquement les opérations correspondantes, avec confirmation
+
 06/12 (41)
 - Nouvelles catégories d'opérations « Frais Voiture » (après Transports) et « Débit Différé » (après Banque) dans le formulaire des comptes
 

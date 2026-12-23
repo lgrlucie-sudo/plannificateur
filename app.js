@@ -82,6 +82,8 @@ class PlannificateurMaison {
         this.currentStatsMonth = `${nowForAccounts.getFullYear()}-${String(nowForAccounts.getMonth() + 1).padStart(2, '0')}`;
         this.currentStatsAccount = 'all';
         this.accountEntryFilters = { year: 'all', month: 'all', type: 'all' };
+        this.pdfImportRawLines = [];
+        this.pdfImportEntries = [];
         this.monthNames = ['Janvier', 'F\u00e9vrier', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Ao\u00fbt', 'Septembre', 'Octobre', 'Novembre', 'D\u00e9cembre'];
         
         // Food stock constants
@@ -357,6 +359,20 @@ class PlannificateurMaison {
         document.getElementById('resetAccountFilters')?.addEventListener('click', () => {
             this.accountEntryFilters = { year: 'all', month: 'all', type: 'all' };
             this.renderAccountDetails();
+        });
+        document.getElementById('importStatementBtn')?.addEventListener('click', () => {
+            this.openPdfImport();
+        });
+        document.getElementById('pdfImportFile')?.addEventListener('change', (e) => {
+            this.handlePdfImportFile(e.target);
+        });
+        document.getElementById('pdfImportYear')?.addEventListener('change', () => {
+            if (this.pdfImportRawLines.length > 0) {
+                this.buildPdfImportPreview();
+            }
+        });
+        document.getElementById('deleteAllEntriesBtn')?.addEventListener('click', () => {
+            this.deleteAccountEntriesFiltered();
         });
 
         // Menus section
@@ -3278,6 +3294,280 @@ class PlannificateurMaison {
             this.saveData();
             this.renderAccountDetails();
             this.renderAccountsRecap();
+        }
+    }
+
+    // ===== Import de relevé bancaire (PDF) =====
+
+    openPdfImport() {
+        const overlay = document.getElementById('pdfImportOverlay');
+        if (!overlay) return;
+
+        const accountSelect = document.getElementById('pdfImportAccount');
+        accountSelect.innerHTML = this.accounts
+            .map(a => `<option value="${this.escapeHtml(a)}">${this.escapeHtml(a)}</option>`)
+            .join('');
+        accountSelect.value = this.currentAccount;
+
+        const currentYear = new Date().getFullYear();
+        const yearSelect = document.getElementById('pdfImportYear');
+        const years = [];
+        for (let y = currentYear + 1; y >= currentYear - 10; y--) years.push(y);
+        yearSelect.innerHTML = years
+            .map(y => `<option value="${y}">${y}</option>`)
+            .join('');
+        yearSelect.value = String(currentYear);
+
+        const categorySelect = document.getElementById('pdfImportCategory');
+        categorySelect.innerHTML = this.accountCategories
+            .map(c => `<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`)
+            .join('');
+        categorySelect.value = 'Banque';
+
+        document.getElementById('pdfImportFile').value = '';
+        const status = document.getElementById('pdfImportStatus');
+        status.textContent = '';
+        status.className = 'pdf-import-status';
+        document.getElementById('pdfImportPreview').innerHTML = '';
+        document.getElementById('pdfImportConfirmBtn').disabled = true;
+        this.pdfImportRawLines = [];
+        this.pdfImportEntries = [];
+
+        overlay.classList.add('active');
+    }
+
+    closePdfImport() {
+        document.getElementById('pdfImportOverlay')?.classList.remove('active');
+        this.pdfImportRawLines = [];
+        this.pdfImportEntries = [];
+    }
+
+    async handlePdfImportFile(input) {
+        const file = input.files && input.files[0];
+        const status = document.getElementById('pdfImportStatus');
+        document.getElementById('pdfImportPreview').innerHTML = '';
+        document.getElementById('pdfImportConfirmBtn').disabled = true;
+        this.pdfImportRawLines = [];
+        this.pdfImportEntries = [];
+        if (!file) return;
+
+        if (!window.pdfjsLib) {
+            status.className = 'pdf-import-status error';
+            status.textContent = 'La bibliothèque de lecture PDF (pdf.js) n\u2019a pas pu être chargée. Vérifiez votre connexion internet puis rechargez la page.';
+            return;
+        }
+
+        status.className = 'pdf-import-status';
+        status.textContent = 'Lecture du PDF en cours…';
+        try {
+            const buffer = await file.arrayBuffer();
+            this.pdfImportRawLines = await this.extractPdfLines(buffer);
+            this.buildPdfImportPreview();
+        } catch (err) {
+            console.error('Erreur lecture PDF :', err);
+            status.className = 'pdf-import-status error';
+            status.textContent = `Impossible de lire ce fichier PDF : ${err && err.message ? err.message : err}`;
+        }
+    }
+
+    async extractPdfLines(arrayBuffer) {
+        const pdfjsLib = window.pdfjsLib;
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const lines = [];
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+            const page = await pdf.getPage(pageNum);
+            const content = await page.getTextContent();
+            const rows = [];
+            for (const item of content.items) {
+                if (!item.str || !item.str.trim()) continue;
+                const y = item.transform[5];
+                let row = rows.find(r => Math.abs(r.y - y) <= 2);
+                if (!row) {
+                    row = { y, items: [] };
+                    rows.push(row);
+                }
+                row.items.push(item);
+            }
+            rows.sort((a, b) => b.y - a.y);
+            for (const row of rows) {
+                row.items.sort((a, b) => a.transform[4] - b.transform[4]);
+                const text = row.items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
+                if (text) lines.push(text);
+            }
+        }
+        return lines;
+    }
+
+    parseStatementAmount(text) {
+        const matches = [...text.matchAll(/-?\s?\d[\d\u00a0\u202f\s]*,\d{2}|-?\d+\.\d{2}/g)];
+        if (matches.length === 0) return null;
+        const raw = matches[matches.length - 1][0]
+            .replace(/[\u00a0\u202f\s]/g, '')
+            .replace(',', '.');
+        const value = Number(raw);
+        return Number.isFinite(value) ? value : null;
+    }
+
+    parseStatementLine(line, defaultYear) {
+        if (!line) return null;
+        const lower = line.toLowerCase();
+
+        // Lignes ignorées : "titres", en-têtes de colonnes, totaux et soldes
+        if (/titre/.test(lower)) return null;
+        if (/date\s*de\s*valeur/.test(lower)) return null;
+        if (/d[eé]tail\s*des\s*op/.test(lower)) return null;
+        if (/montant\s*en\s*eur/.test(lower)) return null;
+        if (/total\s*des\s*op/.test(lower)) return null;
+        if (/^solde/.test(lower)) return null;
+        if (/^page\s*\d+/.test(lower)) return null;
+
+        // Date de valeur : JJ/MM ou JJ/MM/AAAA (ou JJ/MM/AA)
+        const dateMatch = line.match(/(?:^|\s)(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s|$)/);
+        if (!dateMatch) return null;
+
+        const amountMatches = [...line.matchAll(/-?\s?\d[\d\u00a0\u202f\s]*,\d{2}|-?\d+\.\d{2}/g)];
+        if (amountMatches.length === 0) return null;
+        const lastAmount = amountMatches[amountMatches.length - 1];
+        const rawAmount = lastAmount[0].replace(/[\u00a0\u202f\s]/g, '').replace(',', '.');
+        const amountValue = Number(rawAmount);
+        if (!Number.isFinite(amountValue) || amountValue === 0) return null;
+
+        // Libellé : entre la date de valeur et le montant
+        const label = line.slice(dateMatch.index + dateMatch[0].length, lastAmount.index)
+            .replace(/\s+/g, ' ')
+            .replace(/^[\s\-–—:.]+|[\s\-–—:.]+$/g, '')
+            .trim();
+
+        const day = dateMatch[1].padStart(2, '0');
+        const month = dateMatch[2].padStart(2, '0');
+        let year = dateMatch[3];
+        if (year) {
+            year = year.length === 2 ? `20${year}` : year;
+        } else {
+            year = defaultYear || String(new Date().getFullYear());
+        }
+        const date = `${year}-${month}-${day}`;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+        if (Number(month) < 1 || Number(month) > 12) return null;
+        if (Number(day) < 1 || Number(day) > 31) return null;
+
+        return {
+            date,
+            label,
+            amount: Math.abs(amountValue),
+            type: amountValue < 0 ? 'depense' : 'epargne'
+        };
+    }
+
+    buildPdfImportPreview() {
+        const status = document.getElementById('pdfImportStatus');
+        const preview = document.getElementById('pdfImportPreview');
+        const year = document.getElementById('pdfImportYear')?.value || String(new Date().getFullYear());
+
+        const entries = [];
+        for (const line of this.pdfImportRawLines) {
+            const parsed = this.parseStatementLine(line, year);
+            if (parsed) entries.push(parsed);
+        }
+        this.pdfImportEntries = entries;
+
+        if (entries.length === 0) {
+            status.className = 'pdf-import-status error';
+            status.textContent = 'Aucune opération détectée dans ce PDF (colonnes attendues : DATE DE VALEUR, DÉTAIL DES OPÉRATIONS, MONTANT EN EUR).';
+            document.getElementById('pdfImportConfirmBtn').disabled = true;
+            return;
+        }
+
+        status.className = 'pdf-import-status success';
+        status.textContent = `${entries.length} opération(s) détectée(s) dans le relevé. Décochez celles à ignorer puis validez.`;
+
+        preview.innerHTML = entries.map((entry, index) => `
+            <label class="pdf-import-item">
+                <input type="checkbox" checked onchange="app.togglePdfImportEntry(${index}, this.checked)">
+                <span class="pdf-import-item-date">${this.formatDate(entry.date)}</span>
+                <span class="pdf-import-item-label">${this.escapeHtml(entry.label) || '(sans libellé)'}</span>
+                <span class="pdf-import-item-amount ${entry.type}">${entry.type === 'depense' ? '-' : '+'}${this.formatMoney(entry.amount)}</span>
+            </label>
+        `).join('');
+
+        document.getElementById('pdfImportConfirmBtn').disabled = false;
+    }
+
+    togglePdfImportEntry(index, checked) {
+        if (this.pdfImportEntries[index]) {
+            this.pdfImportEntries[index]._skip = !checked;
+        }
+    }
+
+    confirmPdfImport() {
+        const account = document.getElementById('pdfImportAccount')?.value;
+        const category = document.getElementById('pdfImportCategory')?.value;
+        const selected = (this.pdfImportEntries || []).filter(entry => !entry._skip);
+
+        if (!account) {
+            alert('Veuillez sélectionner un compte cible');
+            return;
+        }
+        if (selected.length === 0) {
+            alert('Aucune opération sélectionnée à importer');
+            return;
+        }
+
+        for (const entry of selected) {
+            this.accountEntries.push({
+                type: entry.type,
+                account,
+                toAccount: null,
+                category: category || 'Banque',
+                label: entry.label,
+                amount: entry.amount,
+                date: entry.date
+            });
+        }
+
+        this.saveData();
+        this.closePdfImport();
+        this.renderAccountDetails();
+        this.renderAccountsRecap();
+        this.renderAccountStats();
+        alert(`${selected.length} opération(s) importée(s) sur le compte « ${account} ».`);
+    }
+
+    // ===== Suppression groupée (selon les filtres actifs) =====
+
+    deleteAccountEntriesFiltered() {
+        const account = this.currentAccount;
+        const filters = this.accountEntryFilters;
+        const indices = [];
+        this.accountEntries.forEach((entry, index) => {
+            if (entry.account !== account && entry.toAccount !== account) return;
+            if (filters.year !== 'all' && (entry.date || '').slice(0, 4) !== filters.year) return;
+            if (filters.month !== 'all' && (entry.date || '').slice(5, 7) !== filters.month) return;
+            if (filters.type !== 'all' && entry.type !== filters.type) return;
+            indices.push(index);
+        });
+
+        if (indices.length === 0) {
+            alert('Aucune opération à supprimer sur ce compte avec les filtres actuels.');
+            return;
+        }
+
+        const scopeParts = [];
+        if (filters.year !== 'all') scopeParts.push(`année ${filters.year}`);
+        if (filters.month !== 'all') scopeParts.push(`mois ${this.monthNames[Number(filters.month) - 1] || filters.month}`);
+        if (filters.type !== 'all') {
+            const typeLabels = { depense: 'dépenses', epargne: 'épargnes', virement: 'virements' };
+            scopeParts.push(`type ${typeLabels[filters.type] || filters.type}`);
+        }
+        const scope = scopeParts.length > 0 ? `\nFiltres actifs : ${scopeParts.join(', ')}.` : '';
+
+        if (confirm(`Supprimer ${indices.length} opération(s) du compte « ${account} » ?${scope}\nCette action est irréversible.`)) {
+            this.accountEntries = this.accountEntries.filter((_, index) => !indices.includes(index));
+            this.saveData();
+            this.renderAccountDetails();
+            this.renderAccountsRecap();
+            this.renderAccountStats();
         }
     }
 

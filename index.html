@@ -442,6 +442,12 @@
                             <button class="btn-primary" id="addAccountEntryBtn">
                                 <i class="fas fa-plus"></i> Ajouter une opération
                             </button>
+                            <button class="btn-secondary" id="importStatementBtn">
+                                <i class="fas fa-file-pdf"></i> Importer un relevé (PDF)
+                            </button>
+                            <button class="btn-danger" id="deleteAllEntriesBtn">
+                                <i class="fas fa-trash"></i> Tout supprimer
+                            </button>
                         </div>
                         <div class="account-balance-card" id="accountBalanceCard"></div>
                         <div class="account-filters">
@@ -1270,9 +1276,48 @@
         </div>
     </div>
 
+    <!-- Import relevé bancaire PDF -->
+    <div id="pdfImportOverlay" class="form-overlay">
+        <div class="form-modal pdf-import-modal">
+            <div class="form-header">
+                <h3>Importer un relevé bancaire (PDF)</h3>
+                <button class="form-close" onclick="app.closePdfImport()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="form-body">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="pdfImportAccount">Compte cible *</label>
+                        <select id="pdfImportAccount"></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="pdfImportYear">Année (dates JJ/MM) *</label>
+                        <select id="pdfImportYear"></select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="pdfImportCategory">Catégorie des opérations importées</label>
+                    <select id="pdfImportCategory"></select>
+                </div>
+                <div class="form-group">
+                    <label for="pdfImportFile">Fichier PDF du relevé *</label>
+                    <input type="file" id="pdfImportFile" accept="application/pdf,.pdf">
+                </div>
+                <p class="pdf-import-status" id="pdfImportStatus"></p>
+                <div id="pdfImportPreview" class="pdf-import-preview"></div>
+            </div>
+            <div class="form-actions">
+                <button class="btn-secondary" onclick="app.closePdfImport()">Annuler</button>
+                <button class="btn-primary" id="pdfImportConfirmBtn" onclick="app.confirmPdfImport()" disabled>
+                    <i class="fas fa-download"></i> Importer les opérations
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Print-only planning view -->
     <div id="printArea" class="print-area"></div>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="app.js"></script>
 </body>
 </html>
