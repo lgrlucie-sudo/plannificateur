@@ -50,7 +50,7 @@ class PlannificateurMaison {
 
         // Comptes : multi-comptes
         this.accounts = ['Compte commun', 'Compte Baptiste', 'Compte Lucie', 'LDD Baptiste', 'LDD Lucie', 'Livret A Baptiste', 'Livret A Lucie', 'Livret A Sacha', 'Assurance Vie Baptiste', 'Assurance Vie Lucie'];
-        this.accountCategories = ['Salaire', 'Loyer', 'Imp\u00f4ts', 'Alimentation', 'Sant\u00e9/m\u00e9decine', 'Habitation', 'Transports', 'Frais Voiture', 'D\u00e9penses personnelles', 'Banque', 'D\u00e9bit Diff\u00e9r\u00e9', 'Voyage', 'Dettes', 'Remboursement', 'Epargnes', 'Dons'];
+        this.accountCategories = ['Salaire', 'Loyer', 'Imp\u00f4ts', 'Alimentation', 'Sant\u00e9/m\u00e9decine', 'Habitation', 'Transports', 'Frais Voiture', 'D\u00e9penses personnelles', 'Banque', 'D\u00e9bit Diff\u00e9r\u00e9', 'Voyage', 'Dettes', 'Remboursement', 'Epargnes', 'Dons', '\u00c0 cat\u00e9goriser'];
         this.accountCategoryIcons = {
             'Alimentation': 'fa-cart-shopping',
             'Sant\u00e9/m\u00e9decine': 'fa-briefcase-medical',
@@ -66,6 +66,7 @@ class PlannificateurMaison {
             'Salaire': 'fa-money-check-dollar',
             'Loyer': 'fa-house-circle-check',
             'Imp\u00f4ts': 'fa-landmark-flag',
+            '\u00c0 cat\u00e9goriser': 'fa-inbox',
             'Epargnes': 'fa-piggy-bank',
             'Dons': 'fa-hand-holding-heart',
             'Virements': 'fa-arrow-right-arrow-left'
@@ -81,7 +82,7 @@ class PlannificateurMaison {
         this.currentRecapAccount = 'all';
         this.currentStatsMonth = `${nowForAccounts.getFullYear()}-${String(nowForAccounts.getMonth() + 1).padStart(2, '0')}`;
         this.currentStatsAccount = 'all';
-        this.accountEntryFilters = { year: 'all', month: 'all', type: 'all' };
+        this.accountEntryFilters = { year: 'all', month: 'all', type: 'all', category: 'all' };
         this.csvImportRawText = '';
         this.csvImportEntries = [];
         this.monthNames = ['Janvier', 'F\u00e9vrier', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Ao\u00fbt', 'Septembre', 'Octobre', 'Novembre', 'D\u00e9cembre'];
@@ -357,7 +358,11 @@ class PlannificateurMaison {
             this.renderAccountDetails();
         });
         document.getElementById('resetAccountFilters')?.addEventListener('click', () => {
-            this.accountEntryFilters = { year: 'all', month: 'all', type: 'all' };
+            this.accountEntryFilters = { year: 'all', month: 'all', type: 'all', category: 'all' };
+            this.renderAccountDetails();
+        });
+        document.getElementById('accountFilterCategory')?.addEventListener('change', (e) => {
+            this.accountEntryFilters.category = e.target.value;
             this.renderAccountDetails();
         });
         document.getElementById('importStatementBtn')?.addEventListener('click', () => {
@@ -367,6 +372,11 @@ class PlannificateurMaison {
             this.handleCsvImportFile(e.target);
         });
         document.getElementById('csvImportYear')?.addEventListener('change', () => {
+            if (this.csvImportRawText) {
+                this.buildCsvImportPreview();
+            }
+        });
+        document.getElementById('csvImportCategory')?.addEventListener('change', () => {
             if (this.csvImportRawText) {
                 this.buildCsvImportPreview();
             }
@@ -2920,6 +2930,22 @@ class PlannificateurMaison {
         if (typeSelect) {
             typeSelect.value = this.accountEntryFilters.type;
         }
+
+        const categorySelect = document.getElementById('accountFilterCategory');
+        if (categorySelect) {
+            const optionsHtml = `<option value="all">Toutes les catégories</option>` +
+                this.accountCategories.map(category =>
+                    `<option value="${this.escapeHtml(category)}">${this.escapeHtml(category)}</option>`
+                ).join('');
+            if (categorySelect.innerHTML !== optionsHtml) {
+                categorySelect.innerHTML = optionsHtml;
+            }
+            categorySelect.value = this.accountEntryFilters.category;
+            if (categorySelect.value !== this.accountEntryFilters.category) {
+                this.accountEntryFilters.category = 'all';
+                categorySelect.value = 'all';
+            }
+        }
     }
 
     migrateAccountBaseBalances() {
@@ -3071,6 +3097,8 @@ class PlannificateurMaison {
             if (filters.year !== 'all' && (entry.date || '').slice(0, 4) !== filters.year) return false;
             if (filters.month !== 'all' && (entry.date || '').slice(5, 7) !== filters.month) return false;
             if (filters.type !== 'all' && entry.type !== filters.type) return false;
+            const categoryFilter = filters.category || 'all';
+            if (categoryFilter !== 'all' && (entry.category || '') !== categoryFilter) return false;
             return true;
         });
 
@@ -3319,10 +3347,11 @@ class PlannificateurMaison {
         yearSelect.value = String(currentYear);
 
         const categorySelect = document.getElementById('csvImportCategory');
-        categorySelect.innerHTML = this.accountCategories
-            .map(c => `<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`)
-            .join('');
-        categorySelect.value = 'Banque';
+        categorySelect.innerHTML = `<option value="auto">Automatique (d'après l'historique)</option>` +
+            this.accountCategories
+                .map(c => `<option value="${this.escapeHtml(c)}">${this.escapeHtml(c)}</option>`)
+                .join('');
+        categorySelect.value = 'auto';
 
         document.getElementById('csvImportFile').value = '';
         const status = document.getElementById('csvImportStatus');
@@ -3456,6 +3485,35 @@ class PlannificateurMaison {
         return Number.isFinite(value) ? value : null;
     }
 
+    normalizeCategoryKey(label) {
+        return (label || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/\d{2}\/\d{2}(\/\d{2,4})?/g, ' ')
+            .replace(/\d{4}-\d{2}-\d{2}/g, ' ')
+            .replace(/\d{3,}/g, ' ')
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim()
+            .replace(/\s+/g, ' ');
+    }
+
+    // Retrouve la catégorie d'une opération déjà enregistrée avec un libellé équivalent
+    // (dates et références numériques du libellé ignorées) ; sinon « À catégoriser »
+    findCategoryForLabel(label) {
+        const key = this.normalizeCategoryKey(label);
+        if (!key) return 'À catégoriser';
+        for (let i = this.accountEntries.length - 1; i >= 0; i--) {
+            const entry = this.accountEntries[i];
+            if (entry.type === 'virement') continue;
+            if (!entry.category || entry.category === 'À catégoriser') continue;
+            if (this.normalizeCategoryKey(entry.label) === key) {
+                return entry.category;
+            }
+        }
+        return 'À catégoriser';
+    }
+
     parseCsvStatement(text, defaultYear) {
         const lines = (text || '').split(/\r?\n/).filter(line => line.trim().length > 0);
         if (lines.length === 0) return [];
@@ -3547,8 +3605,14 @@ class PlannificateurMaison {
         const status = document.getElementById('csvImportStatus');
         const preview = document.getElementById('csvImportPreview');
         const year = document.getElementById('csvImportYear')?.value || String(new Date().getFullYear());
+        const categoryMode = document.getElementById('csvImportCategory')?.value || 'auto';
 
         const entries = this.parseCsvStatement(this.csvImportRawText, year);
+        entries.forEach(entry => {
+            entry.category = categoryMode === 'auto'
+                ? this.findCategoryForLabel(entry.label)
+                : categoryMode;
+        });
         this.csvImportEntries = entries;
 
         if (entries.length === 0) {
@@ -3565,7 +3629,7 @@ class PlannificateurMaison {
             <label class="csv-import-item">
                 <input type="checkbox" checked onchange="app.toggleCsvImportEntry(${index}, this.checked)">
                 <span class="csv-import-item-date">${this.formatDate(entry.date)}</span>
-                <span class="csv-import-item-label">${this.escapeHtml(entry.label) || '(sans libellé)'}</span>
+                <span class="csv-import-item-label">${this.escapeHtml(entry.label) || '(sans libellé)'}${entry.category ? ` <span class="csv-import-item-category">${this.escapeHtml(entry.category)}</span>` : ''}</span>
                 <span class="csv-import-item-amount ${entry.type}">${entry.type === 'depense' ? '-' : '+'}${this.formatMoney(entry.amount)}</span>
             </label>
         `).join('');
@@ -3581,7 +3645,6 @@ class PlannificateurMaison {
 
     confirmCsvImport() {
         const account = document.getElementById('csvImportAccount')?.value;
-        const category = document.getElementById('csvImportCategory')?.value;
         const selected = (this.csvImportEntries || []).filter(entry => !entry._skip);
 
         if (!account) {
@@ -3598,7 +3661,7 @@ class PlannificateurMaison {
                 type: entry.type,
                 account,
                 toAccount: null,
-                category: category || 'Banque',
+                category: entry.category || 'À catégoriser',
                 label: entry.label,
                 amount: entry.amount,
                 date: entry.date
@@ -3624,6 +3687,8 @@ class PlannificateurMaison {
             if (filters.year !== 'all' && (entry.date || '').slice(0, 4) !== filters.year) return;
             if (filters.month !== 'all' && (entry.date || '').slice(5, 7) !== filters.month) return;
             if (filters.type !== 'all' && entry.type !== filters.type) return;
+            const categoryFilter = filters.category || 'all';
+            if (categoryFilter !== 'all' && (entry.category || '') !== categoryFilter) return;
             indices.push(index);
         });
 
@@ -3639,6 +3704,7 @@ class PlannificateurMaison {
             const typeLabels = { depense: 'dépenses', epargne: 'épargnes', virement: 'virements' };
             scopeParts.push(`type ${typeLabels[filters.type] || filters.type}`);
         }
+        if ((filters.category || 'all') !== 'all') scopeParts.push(`catégorie ${filters.category}`);
         const scope = scopeParts.length > 0 ? `\nFiltres actifs : ${scopeParts.join(', ')}.` : '';
 
         if (confirm(`Supprimer ${indices.length} opération(s) du compte « ${account} » ?${scope}\nCette action est irréversible.`)) {

@@ -3541,3 +3541,15 @@ input:read-only {
 .csv-import-item-amount.epargne {
     color: #2E7D32;
 }
+
+.csv-import-item-category {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 8px;
+    border-radius: 10px;
+    background: #e3f2fd;
+    color: #1565C0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    vertical-align: middle;
+}

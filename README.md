@@ -5,7 +5,8 @@ Application d'organisation familiale.
 ## Journal des modifications
 
 06/12 (42)
-- Comptes : import d'un relevé bancaire au format CSV (bouton « Importer un relevé (CSV) ») — détection automatique de l'en-tête : colonne « Date de valeur » (date), « Libellé opération » (libellé), montants via les colonnes « Débits » (dépense) / « Crédit » (épargne) ou « MONTANT EN EUR » ; lignes « titres » ignorées ; choix du compte cible, de l'année (dates JJ/MM) et de la catégorie, prévisualisation décochable avant import
+- Comptes : import d'un relevé bancaire au format CSV (bouton « Importer un relevé (CSV) ») — détection automatique de l'en-tête : colonne « Date de valeur » (date), « Libellé opération » (libellé), montants via les colonnes « Débits » (dépense) / « Crédit » (épargne) ou « MONTANT EN EUR » ; lignes « titres » ignorées ; choix du compte cible, de l'année (dates JJ/MM) et de la catégorie, prévisualisation décochable avant import avec catégorie automatique : si une opération au libellé équivalent existe déjà dans l'historique (dates et références ignorées), sa catégorie est reprise, sinon la catégorie « À catégoriser » est appliquée (ou catégorie forcée manuellement)
+- Comptes : nouveau filtre par catégorie sur les opérations de chaque compte (combinable avec année/mois/type, pris en compte par « Tout supprimer »)
 - Comptes : bouton « Tout supprimer » — sans filtre actif, supprime toutes les opérations du compte ; avec filtres (année, mois, type), supprime uniquement les opérations correspondantes, avec confirmation
 
 06/12 (41)
