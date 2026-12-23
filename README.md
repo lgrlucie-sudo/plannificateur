@@ -4,6 +4,12 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (41)
+- Nouvelles catégories d'opérations « Frais Voiture » (après Transports) et « Débit Différé » (après Banque) dans le formulaire des comptes
+
+06/12 (40)
+- Nouvelle catégorie d'opération « Remboursement » dans le formulaire des comptes (après Dettes)
+
 06/12 (39)
 - Suppression des blocs « Préparation du déjeuner / dîner » générés automatiquement avant chaque repas (créait un doublon avec les obligations de préparation créées manuellement)
 - Le champ « Préparation avant chaque repas » est retiré des réglages Horaires & repas

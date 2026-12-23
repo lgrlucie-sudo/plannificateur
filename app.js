@@ -50,16 +50,19 @@ class PlannificateurMaison {
 
         // Comptes : multi-comptes
         this.accounts = ['Compte commun', 'Compte Baptiste', 'Compte Lucie', 'LDD Baptiste', 'LDD Lucie', 'Livret A Baptiste', 'Livret A Lucie', 'Livret A Sacha', 'Assurance Vie Baptiste', 'Assurance Vie Lucie'];
-        this.accountCategories = ['Salaire', 'Loyer', 'Imp\u00f4ts', 'Alimentation', 'Sant\u00e9/m\u00e9decine', 'Habitation', 'Transports', 'D\u00e9penses personnelles', 'Banque', 'Voyage', 'Dettes', 'Epargnes', 'Dons'];
+        this.accountCategories = ['Salaire', 'Loyer', 'Imp\u00f4ts', 'Alimentation', 'Sant\u00e9/m\u00e9decine', 'Habitation', 'Transports', 'Frais Voiture', 'D\u00e9penses personnelles', 'Banque', 'D\u00e9bit Diff\u00e9r\u00e9', 'Voyage', 'Dettes', 'Remboursement', 'Epargnes', 'Dons'];
         this.accountCategoryIcons = {
             'Alimentation': 'fa-cart-shopping',
             'Sant\u00e9/m\u00e9decine': 'fa-briefcase-medical',
             'Habitation': 'fa-house',
             'Transports': 'fa-car',
+            'Frais Voiture': 'fa-gas-pump',
             'D\u00e9penses personnelles': 'fa-bag-shopping',
             'Banque': 'fa-building-columns',
+            'D\u00e9bit Diff\u00e9r\u00e9': 'fa-credit-card',
             'Voyage': 'fa-plane',
             'Dettes': 'fa-hand-holding-dollar',
+            'Remboursement': 'fa-money-bill-transfer',
             'Salaire': 'fa-money-check-dollar',
             'Loyer': 'fa-house-circle-check',
             'Imp\u00f4ts': 'fa-landmark-flag',
