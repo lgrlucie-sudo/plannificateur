@@ -50,7 +50,7 @@ class PlannificateurMaison {
 
         // Comptes : multi-comptes
         this.accounts = ['Compte commun', 'Compte Baptiste', 'Compte Lucie', 'LDD Baptiste', 'LDD Lucie', 'Livret A Baptiste', 'Livret A Lucie', 'Livret A Sacha', 'Assurance Vie Baptiste', 'Assurance Vie Lucie'];
-        this.accountCategories = ['Salaire', 'Loyer', 'Imp\u00f4ts', 'Alimentation', 'Sant\u00e9/m\u00e9decine', 'Habitation', 'Transports', 'Frais Voiture', 'D\u00e9penses personnelles', 'Banque', 'D\u00e9bit Diff\u00e9r\u00e9', 'Voyage', 'Dettes', 'Remboursement', 'Epargnes', 'Dons', '\u00c0 cat\u00e9goriser'];
+        this.accountCategories = ['Salaire', 'Loyer', 'Imp\u00f4ts', 'Alimentation', 'Sant\u00e9/m\u00e9decine', 'Habitation', 'Transports', 'Frais Voiture', 'D\u00e9penses personnelles', 'Animal Domestique', 'Banque', 'D\u00e9bit Diff\u00e9r\u00e9', 'Voyage', 'Dettes', 'Remboursement', 'Epargnes', 'Dons', '\u00c0 cat\u00e9goriser'];
         this.accountCategoryIcons = {
             'Alimentation': 'fa-cart-shopping',
             'Sant\u00e9/m\u00e9decine': 'fa-briefcase-medical',
@@ -58,6 +58,7 @@ class PlannificateurMaison {
             'Transports': 'fa-car',
             'Frais Voiture': 'fa-gas-pump',
             'D\u00e9penses personnelles': 'fa-bag-shopping',
+            'Animal Domestique': 'fa-paw',
             'Banque': 'fa-building-columns',
             'D\u00e9bit Diff\u00e9r\u00e9': 'fa-credit-card',
             'Voyage': 'fa-plane',
