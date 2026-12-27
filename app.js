@@ -4062,8 +4062,9 @@ class PlannificateurMaison {
                 label: this.getMonthLabel(key),
                 depenses: totals.depenses,
                 epargnes: totals.epargnes,
+                // Inflation appliquée uniquement aux dépenses (les salaires/épargnes ne sont pas forcément indexés)
                 adjustedDepenses: this.applyInflation(totals.depenses, yearsAhead),
-                adjustedEpargnes: this.applyInflation(totals.epargnes, yearsAhead)
+                adjustedEpargnes: totals.epargnes
             });
         }
         const seasonalCount = sameMonthYears.length;
@@ -4083,7 +4084,6 @@ class PlannificateurMaison {
                 <td class="amount depense">${item.depenses > 0 ? this.formatMoney(item.depenses) : '\u2014'}</td>
                 <td class="amount depense">${item.adjustedDepenses > 0 ? this.formatMoney(item.adjustedDepenses) : '\u2014'}</td>
                 <td class="amount epargne">${item.epargnes > 0 ? this.formatMoney(item.epargnes) : '\u2014'}</td>
-                <td class="amount epargne">${item.adjustedEpargnes > 0 ? this.formatMoney(item.adjustedEpargnes) : '\u2014'}</td>
             </tr>
         `).join('');
 
@@ -4206,8 +4206,7 @@ class PlannificateurMaison {
                             <th>${this.getMonthLabel(nextMonthKey)}</th>
                             <th>D\u00e9penses r\u00e9elles</th>
                             <th>D\u00e9penses ajust\u00e9es (${this.inflationRate}\u00a0%/an)</th>
-                            <th>\u00c9pargnes r\u00e9elles</th>
-                            <th>\u00c9pargnes ajust\u00e9es</th>
+                            <th>\u00c9pargnes (non ajust\u00e9es)</th>
                         </tr>
                     </thead>
                     <tbody>
