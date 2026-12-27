@@ -3553,3 +3553,21 @@ input:read-only {
     font-weight: 600;
     vertical-align: middle;
 }
+
+.stats-inflation {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 12px;
+    font-size: 0.82rem;
+    font-weight: 400;
+    color: #666;
+}
+
+.stats-inflation input {
+    width: 64px;
+    padding: 3px 6px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    font-size: 0.85rem;
+}

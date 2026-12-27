@@ -84,6 +84,8 @@ class PlannificateurMaison {
         this.currentStatsMonth = `${nowForAccounts.getFullYear()}-${String(nowForAccounts.getMonth() + 1).padStart(2, '0')}`;
         this.currentStatsAccount = 'all';
         this.accountEntryFilters = { year: 'all', month: 'all', type: 'all', category: 'all' };
+        // Inflation moyenne de référence (%/an, France ≈ 10 dernières années) pour les prévisions
+        this.inflationRate = 2;
         this.csvImportRawText = '';
         this.csvImportEntries = [];
         this.monthNames = ['Janvier', 'F\u00e9vrier', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Ao\u00fbt', 'Septembre', 'Octobre', 'Novembre', 'D\u00e9cembre'];
@@ -3958,6 +3960,16 @@ class PlannificateurMaison {
         return `${nextYear}-${String(nextMonth).padStart(2, '0')}`;
     }
 
+    updateInflationRate(value) {
+        const parsed = Number(value);
+        this.inflationRate = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+        this.renderAccountStats();
+    }
+
+    applyInflation(value, years) {
+        return value * Math.pow(1 + this.inflationRate / 100, years);
+    }
+
     getNextMonthLabel(month) {
         const [year, monthNumber] = month.split('-').map(Number);
         const label = new Date(year, monthNumber, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
@@ -4035,7 +4047,45 @@ class PlannificateurMaison {
             ? this.accounts.reduce((sum, name) => sum + this.getAccountTotal(name), 0)
             : this.getAccountTotal(filterAccount);
         const nextMonthLabel = this.getNextMonthLabel(this.currentStatsMonth);
-        const projectedTotal = currentTotal + avgNet;
+
+        // Prévision basée sur le même mois des années précédentes, ajustée de l'inflation
+        const nextMonthKey = this.getNextMonthKey(this.currentStatsMonth);
+        const [nextYear, nextMonthNum] = nextMonthKey.split('-');
+        const sameMonthYears = [];
+        for (let y = Number(nextYear) - 1; y >= Number(nextYear) - 10; y--) {
+            const key = `${y}-${nextMonthNum}`;
+            if (!byMonth[key] || byMonth[key].length === 0) continue;
+            const totals = this.computeMonthTotals(byMonth[key], filterAccount);
+            const yearsAhead = Number(nextYear) - y;
+            sameMonthYears.push({
+                key,
+                label: this.getMonthLabel(key),
+                depenses: totals.depenses,
+                epargnes: totals.epargnes,
+                adjustedDepenses: this.applyInflation(totals.depenses, yearsAhead),
+                adjustedEpargnes: this.applyInflation(totals.epargnes, yearsAhead)
+            });
+        }
+        const seasonalCount = sameMonthYears.length;
+        const sumOf = (arr, getter) => arr.reduce((acc, item) => acc + getter(item), 0);
+        const seasonalDepenses = seasonalCount ? sumOf(sameMonthYears, item => item.adjustedDepenses) / seasonalCount : 0;
+        const seasonalEpargnes = seasonalCount ? sumOf(sameMonthYears, item => item.adjustedEpargnes) / seasonalCount : 0;
+        const seasonalNet = seasonalEpargnes - seasonalDepenses;
+
+        const forecastDepenses = seasonalCount ? seasonalDepenses : avgDepenses;
+        const forecastEpargnes = seasonalCount ? seasonalEpargnes : avgEpargnes;
+        const forecastNet = seasonalCount ? seasonalNet : avgNet;
+        const projectedTotal = currentTotal + forecastNet;
+
+        const seasonalRows = sameMonthYears.map(item => `
+            <tr>
+                <td>${item.label}</td>
+                <td class="amount depense">${item.depenses > 0 ? this.formatMoney(item.depenses) : '\u2014'}</td>
+                <td class="amount depense">${item.adjustedDepenses > 0 ? this.formatMoney(item.adjustedDepenses) : '\u2014'}</td>
+                <td class="amount epargne">${item.epargnes > 0 ? this.formatMoney(item.epargnes) : '\u2014'}</td>
+                <td class="amount epargne">${item.adjustedEpargnes > 0 ? this.formatMoney(item.adjustedEpargnes) : '\u2014'}</td>
+            </tr>
+        `).join('');
 
         const historyRows = historyMonths.map(key => {
             const totals = this.computeMonthTotals(byMonth[key], filterAccount);
@@ -4110,27 +4160,33 @@ class PlannificateurMaison {
             <div class="stats-section-title">
                 <i class="fas fa-arrow-trend-up"></i>
                 Pr\u00e9vision ${nextMonthLabel}
-                <span class="stats-sub">(moyenne depuis le d\u00e9but)</span>
+                <span class="stats-sub">${seasonalCount
+                    ? `bas\u00e9e sur ${this.monthNames[Number(nextMonthNum) - 1].toLowerCase()} ${sameMonthYears.map(item => item.key.slice(0, 4)).join(', ')} + inflation`
+                    : 'pas d\u2019historique pour ce mois les ann\u00e9es pr\u00e9c\u00e9dentes \u2014 moyenne depuis le d\u00e9but'}</span>
+                <span class="stats-inflation">
+                    <label for="accountInflationRate">Inflation (%/an) :</label>
+                    <input type="number" id="accountInflationRate" step="0.1" min="0" max="20" value="${this.inflationRate}" onchange="app.updateInflationRate(this.value)">
+                </span>
             </div>
             <div class="recap-summary">
                 <div class="recap-card depense">
                     <i class="fas fa-arrow-down"></i>
                     <div class="recap-info">
-                        <span class="recap-value">${this.formatMoney(avgDepenses)}</span>
+                        <span class="recap-value">${this.formatMoney(forecastDepenses)}</span>
                         <span class="recap-label">D\u00e9penses pr\u00e9vues</span>
                     </div>
                 </div>
                 <div class="recap-card epargne">
                     <i class="fas fa-arrow-up"></i>
                     <div class="recap-info">
-                        <span class="recap-value">${this.formatMoney(avgEpargnes)}</span>
+                        <span class="recap-value">${this.formatMoney(forecastEpargnes)}</span>
                         <span class="recap-label">\u00c9pargnes pr\u00e9vues</span>
                     </div>
                 </div>
                 <div class="recap-card net">
                     <i class="fas fa-scale-balanced"></i>
                     <div class="recap-info">
-                        <span class="recap-value">${this.formatMoney(avgNet)}</span>
+                        <span class="recap-value">${this.formatMoney(forecastNet)}</span>
                         <span class="recap-label">B\u00e9n\u00e9fice net pr\u00e9vu</span>
                     </div>
                 </div>
@@ -4142,6 +4198,23 @@ class PlannificateurMaison {
                     </div>
                 </div>
             </div>
+            ${seasonalCount ? `
+            <div class="recap-table-wrap">
+                <table class="recap-table">
+                    <thead>
+                        <tr>
+                            <th>${this.getMonthLabel(nextMonthKey)}</th>
+                            <th>D\u00e9penses r\u00e9elles</th>
+                            <th>D\u00e9penses ajust\u00e9es (${this.inflationRate}\u00a0%/an)</th>
+                            <th>\u00c9pargnes r\u00e9elles</th>
+                            <th>\u00c9pargnes ajust\u00e9es</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${seasonalRows}
+                    </tbody>
+                </table>
+            </div>` : ''}
 
             <div class="stats-section-title">
                 <i class="fas fa-table-list"></i>

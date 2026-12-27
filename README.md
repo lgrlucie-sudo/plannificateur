@@ -4,6 +4,12 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (44)
+- Comptes → Statistiques : la « Prévision Mois +1 » se base désormais sur le même mois des années précédentes (jusqu'à 10 ans d'historique) au lieu de la moyenne globale — ex : pour janvier 2027, comparaison des dépenses/épargnes de janvier 2026, 2025, 2024...
+- Ajustement inflation : chaque montant historique est majoré d'un taux annuel (2 %/an par défaut, proche de la moyenne française des 10 dernières années), modifiable directement dans la carte Prévision
+- Tableau comparatif années par années : montants réels et ajustés inflation
+- Si aucun historique n'existe pour le même mois, retour à la moyenne depuis le début (mention explicite dans le sous-titre)
+
 06/12 (43)
 - Nouvelle catégorie d'opérations « Animal Domestique » dans le formulaire des comptes (après Dépenses personnelles), disponible aussi dans le filtre par catégorie
 
