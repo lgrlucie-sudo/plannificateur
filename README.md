@@ -4,6 +4,20 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+06/12 (44)
+- Comptes → Statistiques : la « Prévision Mois +1 » se base désormais sur le même mois des années précédentes (jusqu'à 10 ans d'historique) au lieu de la moyenne globale — ex : pour janvier 2027, comparaison des dépenses/épargnes de janvier 2026, 2025, 2024...
+- Ajustement inflation appliqué **uniquement aux dépenses** (les salaires/épargnes ne sont pas forcément indexés) : chaque dépense historique est majorée d'un taux annuel (2 %/an par défaut, proche de la moyenne française des 10 dernières années), modifiable directement dans la carte Prévision
+- Tableau comparatif années par années : dépenses réelles vs ajustées inflation, épargnes non ajustées
+- Si aucun historique n'existe pour le même mois, retour à la moyenne depuis le début (mention explicite dans le sous-titre)
+
+06/12 (43)
+- Nouvelle catégorie d'opérations « Animal Domestique » dans le formulaire des comptes (après Dépenses personnelles), disponible aussi dans le filtre par catégorie
+
+06/12 (42)
+- Comptes : import d'un relevé bancaire au format CSV (bouton « Importer un relevé (CSV) ») — détection automatique de l'en-tête : colonne « Date opération » (date, à défaut « Date de valeur »), « Libellé opération » (libellé), montants via les colonnes « Débits » (dépense) / « Crédit » (épargne) ou « MONTANT EN EUR » ; lignes « titres » ignorées ; choix du compte cible, de l'année (dates JJ/MM) et de la catégorie, prévisualisation décochable avant import avec catégorie automatique : si une opération au libellé équivalent existe déjà dans l'historique (dates et références ignorées), sa catégorie est reprise, sinon la catégorie « À catégoriser » est appliquée (ou catégorie forcée manuellement)
+- Comptes : nouveau filtre par catégorie sur les opérations de chaque compte (combinable avec année/mois/type, pris en compte par « Tout supprimer »)
+- Comptes : bouton « Tout supprimer » — sans filtre actif, supprime toutes les opérations du compte ; avec filtres (année, mois, type), supprime uniquement les opérations correspondantes, avec confirmation
+
 06/12 (41)
 - Nouvelles catégories d'opérations « Frais Voiture » (après Transports) et « Débit Différé » (après Banque) dans le formulaire des comptes
 
