@@ -202,9 +202,34 @@ class PlannificateurMaison {
         this.renderDistribution();
         this.renderStock();
         this.initializeAppointmentForms();
+        this.updateHomeStats();
         
         // Set current date for calendar
         this.currentCalendarDate = new Date();
+    }
+    
+    updateHomeStats() {
+        let taskCount = 0;
+        if (this.isValidDistribution(this.distribution)) {
+            taskCount = this.distribution.days.reduce((sum, day) =>
+                sum + day.entries.reduce((s, entry) =>
+                    s + entry.assigned.filter(t => !t.done).length, 0), 0);
+        } else {
+            taskCount = this.houseTasks.length;
+        }
+        
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const appointmentCount = this.appointments.filter(a => a.date === todayStr).length;
+        
+        const menuCount = [...this.menuPlan.dejeuner, ...this.menuPlan.diner].filter(Boolean).length;
+        
+        const statTasks = document.getElementById('statTasks');
+        const statAppointments = document.getElementById('statAppointments');
+        const statMenus = document.getElementById('statMenus');
+        if (statTasks) statTasks.textContent = taskCount;
+        if (statAppointments) statAppointments.textContent = appointmentCount;
+        if (statMenus) statMenus.textContent = menuCount;
     }
     
     setupEventListeners() {
@@ -554,6 +579,10 @@ class PlannificateurMaison {
         // If switching to comptes, refresh the active tab
         if (section === 'comptes') {
             this.switchAccountsTab(this.currentAccountsTab);
+        }
+        
+        if (section === 'home') {
+            this.updateHomeStats();
         }
     }
     
