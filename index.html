@@ -45,6 +45,10 @@
                 <i class="fas fa-utensils"></i>
                 <span>Menus</span>
             </button>
+            <button class="nav-btn" data-section="share">
+                <i class="fas fa-share-nodes"></i>
+                <span>Partage</span>
+            </button>
             <button class="nav-btn" data-section="stock">
                 <i class="fas fa-boxes-stacked"></i>
                 <span>Stock</span>
@@ -363,6 +367,48 @@
                 </div>
             </section>
 
+            <section id="share" class="section">
+                <div class="section-header">
+                    <h2>Partage sur mobile</h2>
+                    <p class="subtitle">Créez un récapitulatif à envoyer sur votre téléphone</p>
+                </div>
+
+                <div class="share-panel">
+                    <div class="share-filters">
+                        <div class="form-group">
+                            <label for="shareMember">Personne</label>
+                            <select id="shareMember"></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="shareDay">Jour du planning</label>
+                            <select id="shareDay"></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="shareMonth">Mois des rendez-vous</label>
+                            <input type="month" id="shareMonth">
+                        </div>
+                    </div>
+
+                    <div class="share-actions no-print">
+                        <button type="button" class="btn-primary" id="generateShareBtn">
+                            <i class="fas fa-rotate"></i> Actualiser
+                        </button>
+                        <button type="button" class="btn-primary" id="nativeShareBtn">
+                            <i class="fas fa-share-nodes"></i> Partager
+                        </button>
+                        <button type="button" class="btn-secondary" id="whatsappShareBtn">
+                            <i class="fab fa-whatsapp"></i> WhatsApp
+                        </button>
+                        <button type="button" class="btn-secondary" id="copyShareBtn">
+                            <i class="fas fa-copy"></i> Copier pour Google Chat
+                        </button>
+                    </div>
+                    <p class="share-hint">Le partage natif propose les applications installées sur votre appareil. Pour Google Chat, copiez le texte puis collez-le dans une conversation.</p>
+                    <p id="shareStatus" class="share-status" aria-live="polite"></p>
+                    <div id="sharePreview" class="share-preview"></div>
+                </div>
+            </section>
+
             <!-- Stock Section -->
             <section id="stock" class="section">
                 <div class="section-header">
@@ -428,6 +474,10 @@
                     <h2>Gestion des comptes</h2>
                     <p class="subtitle">Comptes de la famille : dépenses, épargnes, virements et récapitulatif par mois</p>
                 </div>
+
+                <p class="security-notice" id="localSecurityNotice">
+                    <i class="fas fa-triangle-exclamation"></i> Mode local : les Comptes sont stockés dans ce navigateur sans chiffrement applicatif. Évitez de saisir des données sensibles sur un appareil partagé.
+                </p>
 
                 <!-- Comptes Tabs (générées dynamiquement) -->
                 <div class="accounts-tabs" id="accountsTabs"></div>
