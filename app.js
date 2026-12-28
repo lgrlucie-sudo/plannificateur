@@ -468,6 +468,10 @@ class PlannificateurMaison {
             this.printPlanning();
         });
 
+        document.getElementById('exportAgendaPdfBtn')?.addEventListener('click', () => {
+            this.exportAgendaDayPdf();
+        });
+
         // Calendar view toggle
         document.getElementById('calendarViewToggle')?.addEventListener('change', (e) => {
             if (e.target.checked) {
@@ -5845,6 +5849,252 @@ class PlannificateurMaison {
         const minutes = parseInt(parts[1], 10);
         if (isNaN(hours) || isNaN(minutes)) return null;
         return hours * 60 + minutes;
+    }
+
+    setAgendaPdfStatus(message = '', type = '') {
+        const element = document.getElementById('agendaPdfStatus');
+        if (!element) return;
+        element.textContent = message;
+        element.classList.toggle('error', type === 'error');
+        element.classList.toggle('success', type === 'success');
+    }
+
+    pdfTextHex(value) {
+        const special = {
+            '€': 128, '‘': 145, '’': 146, '“': 147, '”': 148,
+            '•': 149, '–': 150, '—': 151, '…': 133, 'œ': 156, 'Œ': 140
+        };
+        let hex = '';
+        const text = String(value ?? '').replace(/[\r\n\t]+/g, ' ');
+        for (const char of text) {
+            const code = char.codePointAt(0);
+            let byte = special[char];
+            if (byte === undefined && ((code >= 32 && code <= 126) || (code >= 160 && code <= 255))) {
+                byte = code;
+            }
+            if (byte === undefined) byte = 63;
+            hex += byte.toString(16).padStart(2, '0').toUpperCase();
+        }
+        return `<${hex}>`;
+    }
+
+    pdfWrapText(value, maxChars) {
+        const words = String(value ?? '').split(/\s+/).filter(Boolean);
+        const lines = [];
+        let current = '';
+        words.forEach(word => {
+            if (word.length > maxChars) {
+                if (current) {
+                    lines.push(current);
+                    current = '';
+                }
+                for (let index = 0; index < word.length; index += maxChars) {
+                    const part = word.slice(index, index + maxChars);
+                    if (part.length === maxChars) lines.push(part);
+                    else current = part;
+                }
+                return;
+            }
+            const candidate = current ? `${current} ${word}` : word;
+            if (candidate.length > maxChars && current) {
+                lines.push(current);
+                current = word;
+            } else {
+                current = candidate;
+            }
+        });
+        if (current) lines.push(current);
+        return lines.length > 0 ? lines : [''];
+    }
+
+    getAgendaPdfBlockStyle(type) {
+        const styles = {
+            'rituel-matin': { rgb: [0.608, 0.349, 0.714], alpha: 0.10 },
+            'rituel-soir': { rgb: [0.608, 0.349, 0.714], alpha: 0.10 },
+            'travail': { rgb: [0.161, 0.502, 0.725], alpha: 0.10 },
+            'ecole': { rgb: [0.161, 0.502, 0.725], alpha: 0.10 },
+            'cantine': { rgb: [0.161, 0.502, 0.725], alpha: 0.10 },
+            'garderie': { rgb: [0.161, 0.502, 0.725], alpha: 0.10 },
+            'trajet': { rgb: [0.498, 0.549, 0.553], alpha: 0.12 },
+            'repas': { rgb: [0.902, 0.494, 0.133], alpha: 0.10 },
+            'loisir': { rgb: [0.153, 0.682, 0.376], alpha: 0.10 },
+            'obligation': { rgb: [0.906, 0.298, 0.235], alpha: 0.10 },
+            'libre': { rgb: [0.690, 0.722, 0.737], alpha: 0 },
+            'conges': { rgb: [0.945, 0.769, 0.059], alpha: 0.10 },
+            'tache': { rgb: [0.902, 0.494, 0.133], alpha: 0.12 },
+            'coucher': { rgb: [0.204, 0.286, 0.369], alpha: 0.12 }
+        };
+        const style = styles[type] || { rgb: [0.800, 0.800, 0.800], alpha: 0.08 };
+        const format = values => values.map(value => value.toFixed(3)).join(' ');
+        return {
+            bar: format(style.rgb),
+            background: format(style.rgb.map(value => value * style.alpha + (1 - style.alpha)))
+        };
+    }
+
+    createAgendaPdf(member, memberIndex, dayIndex) {
+        const pages = [];
+        let operations = [];
+        let y = 800;
+        const startNewPage = () => {
+            if (operations.length > 0) pages.push(operations.join('\n'));
+            operations = [];
+            y = 800;
+        };
+        const ensureSpace = (needed = 18) => {
+            if (y - needed < 42) startNewPage();
+        };
+        const drawText = (text, font, size, color, x, lineY) => {
+            operations.push(`${color} rg`);
+            operations.push(`BT /${font} ${size} Tf 1 0 0 1 ${x} ${lineY.toFixed(2)} Tm ${this.pdfTextHex(text)} Tj ET`);
+        };
+        const addLine = (text, font = 'F1', size = 10, color = '0.173 0.243 0.314', x = 42) => {
+            ensureSpace(size + 6);
+            drawText(text, font, size, color, x, y);
+            y -= size + 5;
+        };
+        const addWrapped = (text, font = 'F1', size = 10, maxChars = 82) => {
+            this.pdfWrapText(text, maxChars).forEach(line => addLine(line, font, size));
+        };
+        const addBlockRowLine = (time, label, type, showTime) => {
+            const size = 10;
+            ensureSpace(size + 6);
+            const style = this.getAgendaPdfBlockStyle(type);
+            const height = size + 6;
+            const backgroundY = y - 3;
+            operations.push(`${style.background} rg 42 ${backgroundY.toFixed(2)} 511 ${height} re f`);
+            operations.push(`${style.bar} rg 42 ${backgroundY.toFixed(2)} 4 ${height} re f`);
+            if (showTime) drawText(time, 'F2', size, '0.173 0.243 0.314', 52, y);
+            drawText(label, 'F1', size, '0.173 0.243 0.314', 170, y);
+            y -= size + 5;
+        };
+        const addTableHeader = () => {
+            const size = 10;
+            ensureSpace(22);
+            const height = 20;
+            const backgroundY = y - 3;
+            operations.push(`0.930 0.920 1.000 rg 42 ${backgroundY.toFixed(2)} 511 ${height} re f`);
+            operations.push(`0.424 0.388 1.000 rg 42 ${backgroundY.toFixed(2)} 4 ${height} re f`);
+            drawText('Horaire', 'F2', size, '0.173 0.243 0.314', 52, y);
+            drawText('Activité', 'F2', size, '0.173 0.243 0.314', 170, y);
+            y -= 22;
+        };
+
+        operations.push('0.424 0.388 1.000 rg 42 812 511 4 re f');
+        addLine('Plannificateur Maison', 'F2', 18, '0.424 0.388 1.000');
+        addLine(`Agenda de ${member.name} — ${this.daysOfWeek[dayIndex]}`, 'F2', 14);
+        addLine(`Statut : ${this.getDayStatusFor(member, dayIndex)}`, 'F1', 10);
+        addLine(`Généré le ${new Date().toLocaleDateString('fr-FR')}`, 'F1', 9);
+        y -= 10;
+
+        const blocks = this.buildDayBlocks(member, memberIndex, dayIndex);
+        if (blocks.length === 0) {
+            addWrapped('Aucun bloc planifié pour ce jour.');
+        } else {
+            addTableHeader();
+            blocks.forEach(block => {
+                const time = `${this.formatMinutes(block.start)} - ${this.formatMinutes(block.end)}`;
+                const lines = this.pdfWrapText(block.label || 'Activité', 62);
+                lines.forEach((line, index) => {
+                    addBlockRowLine(time, line, block.type, index === 0);
+                });
+                y -= 3;
+            });
+        }
+        if (operations.length > 0) pages.push(operations.join('\n'));
+
+        const objects = [];
+        const pageIds = pages.map((page, index) => 5 + index * 2);
+        objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+        objects[2] = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`;
+        objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+        objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+        pages.forEach((content, index) => {
+            const pageId = pageIds[index];
+            const contentId = pageId + 1;
+            const stream = `${content}\n`;
+            objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`;
+            objects[contentId] = `<< /Length ${stream.length} >>\nstream\n${stream}endstream`;
+        });
+
+        let pdf = '%PDF-1.4\n';
+        const offsets = [0];
+        for (let index = 1; index < objects.length; index++) {
+            offsets[index] = pdf.length;
+            pdf += `${index} 0 obj\n${objects[index]}\nendobj\n`;
+        }
+        const xrefOffset = pdf.length;
+        pdf += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+        for (let index = 1; index < objects.length; index++) {
+            pdf += `${String(offsets[index]).padStart(10, '0')} 00000 n \n`;
+        }
+        pdf += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+        const slug = String(member.name).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'personne';
+        return {
+            blob: new Blob([pdf], { type: 'application/pdf' }),
+            fileName: `agenda-${slug}-jour-${dayIndex + 1}.pdf`,
+            title: `Agenda de ${member.name} — ${this.daysOfWeek[dayIndex]}`
+        };
+    }
+
+    downloadAgendaPdf(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async exportAgendaDayPdf(dayIndex = this.currentAgendaDay) {
+        const memberIndex = this.currentAgendaPerson;
+        const member = this.members[memberIndex];
+        if (!member) {
+            alert('Ajoutez des membres dans Admin pour exporter un agenda.');
+            return;
+        }
+        const safeDayIndex = Number.isInteger(dayIndex) && dayIndex >= 0 && dayIndex < 7
+            ? dayIndex
+            : this.currentAgendaDay;
+        const { blob, fileName, title } = this.createAgendaPdf(member, memberIndex, safeDayIndex);
+        const fallbackDownload = () => {
+            this.downloadAgendaPdf(blob, fileName);
+            this.setAgendaPdfStatus('PDF téléchargé. Joignez-le à votre message dans votre chat.', 'success');
+        };
+
+        if (typeof File === 'undefined' || typeof navigator === 'undefined' || !navigator.share) {
+            fallbackDownload();
+            return;
+        }
+
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+        let canShareFiles = false;
+        try {
+            canShareFiles = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
+        } catch (error) {
+            canShareFiles = false;
+        }
+        if (!canShareFiles) {
+            fallbackDownload();
+            return;
+        }
+
+        try {
+            await navigator.share({
+                title,
+                text: `Agenda de ${member.name} — ${this.daysOfWeek[safeDayIndex]}`,
+                files: [file]
+            });
+            this.setAgendaPdfStatus('Partage ouvert. Choisissez votre application de chat.', 'success');
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            this.downloadAgendaPdf(blob, fileName);
+            this.setAgendaPdfStatus('Partage impossible : le PDF a été téléchargé.', 'error');
+        }
     }
 
     renderAgenda() {

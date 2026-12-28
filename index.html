@@ -322,11 +322,15 @@
                 </div>
 
                 <div class="agenda-actions no-print">
+                    <button type="button" class="btn-secondary" id="exportAgendaPdfBtn" title="Exporter le jour affiché pour la personne sélectionnée">
+                        <i class="fas fa-file-pdf"></i> Exporter / partager en PDF
+                    </button>
                     <button class="btn-secondary agenda-regen" onclick="app.regenerateAgenda()" title="Relance le calcul de l'agenda avec une nouvelle répartition aléatoire des loisirs">
                         <i class="fas fa-shuffle"></i> Nouvelle répartition des loisirs
                     </button>
                     <div class="agenda-days" id="agendaDays"></div>
                 </div>
+                <p id="agendaPdfStatus" class="agenda-pdf-status no-print" aria-live="polite"></p>
 
                 <div class="agenda-tabs no-print" id="agendaTabs"></div>
 
