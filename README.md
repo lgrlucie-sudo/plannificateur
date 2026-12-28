@@ -210,3 +210,14 @@ Application d'organisation familiale.
 - Le PDF est généré localement, sans bibliothèque externe ni synchronisation cloud, et ne contient pas les Comptes.
 - Le planning est présenté sous forme de tableau « Horaire / Activité », avec les horaires en gras et les couleurs reprises de l’agenda.
 - Si le partage natif est disponible, choisissez votre application de chat dans le menu de partage. Sinon, le PDF est téléchargé pour être joint manuellement à WhatsApp ou Google Chat.
+
+## Version mobile et partage
+
+- Interface adaptable aux écrans de téléphone.
+- Nouvel onglet « Partage » : choix d’une personne, d’un jour et d’un mois pour créer un récapitulatif contenant les menus, le planning de la personne, ses tâches et ses rendez-vous.
+- Partage natif de l’appareil, ouverture de WhatsApp avec le texte prérempli, ou copie du texte pour le coller dans Google Chat.
+- Les Comptes ne sont jamais inclus dans un message partagé.
+
+## Sécurité des données
+
+L’application fonctionne uniquement en local dans le navigateur et ne synchronise aucune donnée vers un service cloud. Les Comptes sont stockés dans `localStorage` sans chiffrement applicatif : évitez de saisir des données sensibles sur un appareil partagé. Pour un usage impliquant des données personnelles ou sensibles, faites évaluer les mesures de sécurité et les obligations RGPD applicables.

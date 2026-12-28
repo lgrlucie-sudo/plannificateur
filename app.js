@@ -480,6 +480,14 @@ class PlannificateurMaison {
                 this.switchAppointmentTab('upcoming');
             }
         });
+
+        ['shareMember', 'shareDay', 'shareMonth'].forEach(id => {
+            document.getElementById(id)?.addEventListener('change', () => this.renderSharePreview());
+        });
+        document.getElementById('generateShareBtn')?.addEventListener('click', () => this.renderSharePreview());
+        document.getElementById('nativeShareBtn')?.addEventListener('click', () => this.shareNative());
+        document.getElementById('whatsappShareBtn')?.addEventListener('click', () => this.shareWhatsApp());
+        document.getElementById('copyShareBtn')?.addEventListener('click', () => this.copyShareText());
     }
     
     showSection(section) {
@@ -523,6 +531,11 @@ class PlannificateurMaison {
         // If switching to menus, refresh both tabs
         if (section === 'menus') {
             this.switchMenuTab(this.currentMenuTab);
+        }
+
+        if (section === 'share') {
+            this.renderShareControls();
+            this.renderSharePreview();
         }
 
         // If switching to agenda, refresh the per-person day view
@@ -598,6 +611,186 @@ class PlannificateurMaison {
         }
     }
     
+    setShareStatus(message = '', type = '') {
+        const element = document.getElementById('shareStatus');
+        if (!element) return;
+        element.textContent = message;
+        element.classList.toggle('error', type === 'error');
+        element.classList.toggle('success', type === 'success');
+    }
+
+    renderShareControls() {
+        const memberSelect = document.getElementById('shareMember');
+        const daySelect = document.getElementById('shareDay');
+        const monthInput = document.getElementById('shareMonth');
+        if (!memberSelect || !daySelect || !monthInput) return;
+
+        const selectedMember = memberSelect.value === '' ? '0' : memberSelect.value;
+        memberSelect.innerHTML = this.members.length > 0
+            ? this.members.map((member, index) => `<option value="${index}">${this.escapeHtml(member.name)}</option>`).join('')
+            : '<option value="">Aucun membre</option>';
+        if (this.members.length > 0) {
+            memberSelect.value = Number(selectedMember) >= this.members.length ? '0' : selectedMember;
+        }
+
+        if (daySelect.options.length !== this.daysOfWeek.length) {
+            daySelect.innerHTML = this.daysOfWeek.map((day, index) => `<option value="${index}">${day}</option>`).join('');
+            daySelect.value = String((new Date().getDay() + 6) % 7);
+        }
+
+        if (!monthInput.value) {
+            const now = new Date();
+            monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        }
+    }
+
+    renderSharePreview() {
+        this.renderShareControls();
+        const memberIndex = parseInt(document.getElementById('shareMember')?.value, 10);
+        const dayIndex = parseInt(document.getElementById('shareDay')?.value, 10);
+        const month = document.getElementById('shareMonth')?.value || '';
+        this.shareText = this.buildShareText(memberIndex, dayIndex, month);
+        const preview = document.getElementById('sharePreview');
+        if (preview) preview.textContent = this.shareText;
+        this.setShareStatus('');
+    }
+
+    buildShareText(memberIndex, dayIndex, monthKey) {
+        const member = this.members[memberIndex];
+        if (!member) return 'Ajoutez des membres dans Admin pour créer un récapitulatif.';
+        const safeDayIndex = Number.isInteger(dayIndex) && dayIndex >= 0 && dayIndex < 7
+            ? dayIndex
+            : (new Date().getDay() + 6) % 7;
+        const now = new Date();
+        const match = /^(\d{4})-(\d{2})$/.exec(monthKey || '');
+        const year = match ? Number(match[1]) : now.getFullYear();
+        const month = match ? Number(match[2]) - 1 : now.getMonth();
+        const monthKeyValue = `${year}-${String(month + 1).padStart(2, '0')}`;
+        const monthLabel = `${this.months[month]} ${year}`;
+        const lines = [
+            '🏠 Plannificateur Maison',
+            `👤 ${member.name} — ${this.daysOfWeek[safeDayIndex]}`,
+            `📅 Rendez-vous : ${monthLabel}`,
+            '',
+            '🍽 Menus de la semaine'
+        ];
+
+        this.daysOfWeek.forEach((day, index) => {
+            const lunch = this.menuPlan.dejeuner[index] || '—';
+            const dinner = this.menuPlan.diner[index] || '—';
+            lines.push(`${day} : déjeuner ${lunch} ; dîner ${dinner}`);
+        });
+
+        lines.push('', `📋 Planning de ${member.name} — ${this.daysOfWeek[safeDayIndex]}`);
+        const blocks = this.buildDayBlocks(member, memberIndex, safeDayIndex);
+        if (blocks.length > 0) {
+            blocks.forEach(block => {
+                lines.push(`${this.formatMinutes(block.start)} - ${this.formatMinutes(block.end)} : ${block.label}`);
+            });
+        } else {
+            lines.push('Aucun bloc planifié pour ce jour.');
+        }
+
+        lines.push('', '✅ Tâches');
+        const distributionDay = this.isValidDistribution(this.distribution)
+            ? this.distribution.days.find(day => day.dayIndex === safeDayIndex)
+            : null;
+        const memberEntry = distributionDay && Array.isArray(distributionDay.entries)
+            ? distributionDay.entries.find(entry => entry.member && entry.member.name === member.name)
+            : null;
+        if (memberEntry && memberEntry.assigned.length > 0) {
+            memberEntry.assigned.forEach(task => {
+                lines.push(`${task.done ? '[x]' : '[ ]'} ${task.title} (${task.duration} min)`);
+            });
+        } else {
+            const dedicatedTasks = this.houseTasks.filter(task => task.personIndex === memberIndex);
+            if (dedicatedTasks.length > 0) {
+                dedicatedTasks.forEach(task => lines.push(`• ${task.title} (${task.duration} min)`));
+            } else {
+                lines.push('Aucune tâche planifiée pour ce jour.');
+            }
+        }
+
+        lines.push('', `📅 Rendez-vous de ${monthLabel}`);
+        const scheduled = this.appointments
+            .filter(appointment => appointment.date && appointment.date.slice(0, 7) === monthKeyValue)
+            .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
+        const upcoming = this.appointments.filter(appointment => {
+            if (appointment.date || appointment.targetMonth !== month) return false;
+            const targetYear = appointment.targetYear || (appointment.targetMonth >= now.getMonth() ? now.getFullYear() : now.getFullYear() + 1);
+            return targetYear === year;
+        });
+
+        scheduled.forEach(appointment => {
+            const person = appointment.personIndex !== null && appointment.personIndex !== undefined
+                ? this.members[appointment.personIndex]?.name
+                : null;
+            const time = appointment.time ? ` à ${appointment.time}` : '';
+            const location = appointment.location ? ` — ${appointment.location}` : '';
+            lines.push(`• ${this.formatDate(appointment.date)}${time} : ${appointment.title}${person ? ` (${person})` : ''}${location}`);
+        });
+        upcoming.forEach(appointment => {
+            const person = appointment.personIndex !== null && appointment.personIndex !== undefined
+                ? this.members[appointment.personIndex]?.name
+                : null;
+            lines.push(`• À planifier : ${appointment.title} — ${monthLabel}${person ? ` (${person})` : ''}`);
+        });
+        if (scheduled.length === 0 && upcoming.length === 0) lines.push('Aucun rendez-vous ce mois-ci.');
+
+        return lines.join('\n');
+    }
+
+    async shareNative() {
+        if (!this.shareText) this.renderSharePreview();
+        if (!this.shareText) return;
+        if (typeof navigator !== 'undefined' && navigator.share) {
+            try {
+                await navigator.share({ title: 'Plannificateur Maison', text: this.shareText });
+                this.setShareStatus('Partage ouvert.', 'success');
+            } catch (error) {
+                if (error.name !== 'AbortError') this.setShareStatus('Le partage natif est indisponible.', 'error');
+            }
+        } else {
+            await this.copyShareText();
+        }
+    }
+
+    shareWhatsApp() {
+        if (!this.shareText) this.renderSharePreview();
+        if (!this.shareText) return;
+        const link = document.createElement('a');
+        link.href = `https://wa.me/?text=${encodeURIComponent(this.shareText)}`;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        this.setShareStatus('WhatsApp ouvert avec le récapitulatif.', 'success');
+    }
+
+    async copyShareText() {
+        if (!this.shareText) this.renderSharePreview();
+        if (!this.shareText) return;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(this.shareText);
+            } else {
+                const textarea = document.createElement('textarea');
+                textarea.value = this.shareText;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                const copied = document.execCommand('copy');
+                textarea.remove();
+                if (!copied) throw new Error('Copie impossible.');
+            }
+            this.setShareStatus('Texte copié. Collez-le dans Google Chat.', 'success');
+        } catch (error) {
+            this.setShareStatus('Copie impossible. Sélectionnez le texte du récapitulatif.', 'error');
+        }
+    }
+
     // ===== Utility Functions =====
     calculateAgeFromBirthday(birthday) {
         if (!birthday) {
