@@ -4,6 +4,11 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+28/12 (45)
+- Rendez-vous → Calendrier : nouveau bouton « Exporter le mois en PDF » pour le mois affiché
+- PDF local avec tableau Date / Heure / Événement / Type et couleurs pour les rendez-vous, les rendez-vous à planifier, les commandes de médicaments et les rappels
+- Partage natif du PDF vers WhatsApp ou une autre application de chat, avec téléchargement du fichier en fallback pour l’envoyer manuellement ; aucune donnée n’est envoyée à un service cloud
+
 06/12 (44)
 - Comptes → Statistiques : la « Prévision Mois +1 » se base désormais sur le même mois des années précédentes (jusqu'à 10 ans d'historique) au lieu de la moyenne globale — ex : pour janvier 2027, comparaison des dépenses/épargnes de janvier 2026, 2025, 2024...
 - Ajustement inflation appliqué **uniquement aux dépenses** (les salaires/épargnes ne sont pas forcément indexés) : chaque dépense historique est majorée d'un taux annuel (2 %/an par défaut, proche de la moyenne française des 10 dernières années), modifiable directement dans la carte Prévision
