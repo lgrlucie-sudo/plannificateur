@@ -3589,6 +3589,22 @@ input:read-only {
     font-size: 0.85rem;
 }
 
+.tasks-pdf-status {
+    margin: -8px 0 12px;
+    font-size: 0.85rem;
+}
+
+.tasks-pdf-status:empty {
+    display: none;
+}
+
+.tasks-pdf-status.error {
+    color: var(--danger-color);
+}
+
+.tasks-pdf-status.success {
+    color: var(--success-color);
+}
 .share-panel {
     padding: 20px;
     border-radius: var(--radius-lg);

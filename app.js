@@ -468,6 +468,10 @@ class PlannificateurMaison {
             this.printPlanning();
         });
 
+        document.getElementById('exportTasksWeeklyPdfBtn')?.addEventListener('click', () => {
+            this.exportTasksWeeklyPdf();
+        });
+
         document.getElementById('exportAgendaPdfBtn')?.addEventListener('click', () => {
             this.exportAgendaDayPdf();
         });
@@ -4721,6 +4725,252 @@ class PlannificateurMaison {
         URL.revokeObjectURL(link.href);
     }
     
+    pdfTextHex(value) {
+        const special = {
+            '€': 128, '‘': 145, '’': 146, '“': 147, '”': 148,
+            '•': 149, '–': 150, '—': 151, '…': 133, 'œ': 156, 'Œ': 140
+        };
+        let hex = '';
+        const text = String(value ?? '').replace(/[\r\n\t]+/g, ' ');
+        for (const char of text) {
+            const code = char.codePointAt(0);
+            let byte = special[char];
+            if (byte === undefined && ((code >= 32 && code <= 126) || (code >= 160 && code <= 255))) {
+                byte = code;
+            }
+            if (byte === undefined) byte = 63;
+            hex += byte.toString(16).padStart(2, '0').toUpperCase();
+        }
+        return `<${hex}>`;
+    }
+
+    pdfWrapText(value, maxChars) {
+        const words = String(value ?? '').split(/\s+/).filter(Boolean);
+        const lines = [];
+        let current = '';
+        words.forEach(word => {
+            if (word.length > maxChars) {
+                if (current) {
+                    lines.push(current);
+                    current = '';
+                }
+                for (let index = 0; index < word.length; index += maxChars) {
+                    const part = word.slice(index, index + maxChars);
+                    if (part.length === maxChars) lines.push(part);
+                    else current = part;
+                }
+                return;
+            }
+            const candidate = current ? `${current} ${word}` : word;
+            if (candidate.length > maxChars && current) {
+                lines.push(current);
+                current = word;
+            } else {
+                current = candidate;
+            }
+        });
+        if (current) lines.push(current);
+        return lines.length > 0 ? lines : [''];
+    }
+
+    createPdfBlob(pages) {
+        const objects = [];
+        const pageIds = pages.map((page, index) => 5 + index * 2);
+        objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+        objects[2] = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`;
+        objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+        objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+        pages.forEach((content, index) => {
+            const pageId = pageIds[index];
+            const contentId = pageId + 1;
+            const stream = `${content}\n`;
+            objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`;
+            objects[contentId] = `<< /Length ${stream.length} >>\nstream\n${stream}endstream`;
+        });
+
+        let pdf = '%PDF-1.4\n';
+        const offsets = [0];
+        for (let index = 1; index < objects.length; index++) {
+            offsets[index] = pdf.length;
+            pdf += `${index} 0 obj\n${objects[index]}\nendobj\n`;
+        }
+        const xrefOffset = pdf.length;
+        pdf += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+        for (let index = 1; index < objects.length; index++) {
+            pdf += `${String(offsets[index]).padStart(10, '0')} 00000 n \n`;
+        }
+        pdf += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+        return new Blob([pdf], { type: 'application/pdf' });
+    }
+
+    createTasksWeeklyPdf() {
+        const pages = [];
+        let operations = [];
+        let y = 800;
+        const primary = '0.424 0.388 1.000';
+        const dark = '0.173 0.243 0.314';
+        const orange = '0.902 0.494 0.133';
+        const green = '0.153 0.682 0.376';
+        const palette = [
+            [0.161, 0.502, 0.725],
+            [0.608, 0.349, 0.714],
+            [0.153, 0.682, 0.376],
+            [0.902, 0.494, 0.133],
+            [0.906, 0.298, 0.235],
+            [0.204, 0.286, 0.369]
+        ];
+        const formatColor = values => values.map(value => value.toFixed(3)).join(' ');
+        const startNewPage = () => {
+            if (operations.length > 0) pages.push(operations.join('\n'));
+            operations = [];
+            y = 800;
+        };
+        const ensureSpace = (needed = 18) => {
+            if (y - needed < 42) startNewPage();
+        };
+        const drawText = (text, font, size, color, x, lineY) => {
+            operations.push(`${color} rg`);
+            operations.push(`BT /${font} ${size} Tf 1 0 0 1 ${x} ${lineY.toFixed(2)} Tm ${this.pdfTextHex(text)} Tj ET`);
+        };
+        const addLine = (text, font = 'F1', size = 10, color = dark, x = 42) => {
+            ensureSpace(size + 6);
+            drawText(text, font, size, color, x, y);
+            y -= size + 5;
+        };
+        const addSectionTitle = (text, color) => {
+            ensureSpace(24);
+            operations.push(`${color} rg 42 ${(y - 3).toFixed(2)} 4 20 re f`);
+            addLine(text, 'F2', 14, color, 52);
+            y -= 4;
+        };
+        const addColumnHeader = color => {
+            ensureSpace(20);
+            const backgroundY = y - 3;
+            operations.push(`0.940 0.940 0.940 rg 42 ${backgroundY.toFixed(2)} 511 18 re f`);
+            operations.push(`${color} rg 42 ${backgroundY.toFixed(2)} 4 18 re f`);
+            drawText('Tâche', 'F2', 9, dark, 52, y);
+            drawText('Durée', 'F2', 9, dark, 365, y);
+            drawText('Statut', 'F2', 9, dark, 455, y);
+            y -= 20;
+        };
+        const addTaskRow = (task, color, background) => {
+            const lines = this.pdfWrapText(task.title || 'Tâche', 52);
+            lines.forEach((line, index) => {
+                ensureSpace(15);
+                const backgroundY = y - 3;
+                operations.push(`${background} rg 42 ${backgroundY.toFixed(2)} 511 15 re f`);
+                operations.push(`${color} rg 42 ${backgroundY.toFixed(2)} 4 15 re f`);
+                drawText(line, 'F1', 9, dark, 52, y);
+                if (index === 0) {
+                    drawText(`${parseInt(task.duration, 10) || 0} min`, 'F1', 9, dark, 365, y);
+                    drawText(task.done ? 'Faite' : 'À faire', 'F2', 9, task.done ? green : orange, 455, y);
+                }
+                y -= 15;
+            });
+            y -= 3;
+        };
+
+        operations.push(`${primary} rg 42 812 511 4 re f`);
+        addLine('Planning des tâches de la semaine', 'F2', 18, primary);
+        addLine(`Généré le ${new Date().toLocaleDateString('fr-FR')}`, 'F1', 9);
+        y -= 10;
+
+        const days = [...this.distribution.days].sort((a, b) => a.dayIndex - b.dayIndex);
+        days.forEach(day => {
+            addSectionTitle(day.dayName, primary);
+            const entries = Array.isArray(day.entries) ? day.entries : [];
+            if (entries.length === 0) {
+                addLine('Aucune répartition pour ce jour.', 'F1', 9, dark, 52);
+            }
+            entries.forEach((entry, memberIndex) => {
+                const rgb = palette[memberIndex % palette.length];
+                const color = formatColor(rgb);
+                const background = formatColor(rgb.map(value => value * 0.08 + 0.92));
+                const assigned = Array.isArray(entry.assigned) ? entry.assigned : [];
+                addLine(entry.member.name, 'F2', 11, color, 52);
+                addColumnHeader(color);
+                if (assigned.length === 0) {
+                    addLine('Aucune tâche', 'F1', 9, dark, 52);
+                } else {
+                    assigned.forEach(task => addTaskRow(task, color, background));
+                }
+            });
+            if (Array.isArray(day.unassigned) && day.unassigned.length > 0) {
+                addLine('Non attribuées :', 'F2', 10, orange, 52);
+                day.unassigned.forEach(item => {
+                    const task = item.task || item;
+                    addLine(`• ${task.title} (${parseInt(task.duration, 10) || 0} min)`, 'F1', 9, dark, 52);
+                });
+            }
+            y -= 8;
+        });
+        if (operations.length > 0) pages.push(operations.join('\n'));
+
+        return {
+            blob: this.createPdfBlob(pages),
+            fileName: 'planning-taches-semaine.pdf',
+            title: 'Planning des tâches de la semaine'
+        };
+    }
+
+    setTasksPdfStatus(message = '', type = '') {
+        const element = document.getElementById('tasksPdfStatus');
+        if (!element) return;
+        element.textContent = message;
+        element.classList.toggle('error', type === 'error');
+        element.classList.toggle('success', type === 'success');
+    }
+
+    downloadTasksPdf(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async exportTasksWeeklyPdf() {
+        if (!this.isValidDistribution(this.distribution)) {
+            alert('Générez d’abord la répartition des tâches avant de l’exporter.');
+            return;
+        }
+        const { blob, fileName, title } = this.createTasksWeeklyPdf();
+        const fallbackDownload = () => {
+            this.downloadTasksPdf(blob, fileName);
+            this.setTasksPdfStatus('PDF téléchargé. Joignez-le à votre message WhatsApp.', 'success');
+        };
+        if (typeof File === 'undefined' || typeof navigator === 'undefined' || !navigator.share) {
+            fallbackDownload();
+            return;
+        }
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+        let canShareFiles = false;
+        try {
+            canShareFiles = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
+        } catch (error) {
+            canShareFiles = false;
+        }
+        if (!canShareFiles) {
+            fallbackDownload();
+            return;
+        }
+        try {
+            await navigator.share({
+                title,
+                text: 'Planning des tâches de la semaine',
+                files: [file]
+            });
+            this.setTasksPdfStatus('Partage ouvert. Choisissez WhatsApp ou votre application de chat.', 'success');
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            this.downloadTasksPdf(blob, fileName);
+            this.setTasksPdfStatus('Partage impossible : le PDF a été téléchargé.', 'error');
+        }
+    }
+
     printPlanning() {
         if (!this.isValidDistribution(this.distribution)) {
             alert("Générez d'abord la répartition avant d'imprimer le planning");
