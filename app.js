@@ -472,6 +472,14 @@ class PlannificateurMaison {
             this.printPlanning();
         });
 
+        document.getElementById('exportTasksWeeklyPdfBtn')?.addEventListener('click', () => {
+            this.exportTasksWeeklyPdf();
+        });
+
+        document.getElementById('exportAgendaPdfBtn')?.addEventListener('click', () => {
+            this.exportAgendaDayPdf();
+        });
+
         // Calendar view toggle
         document.getElementById('calendarViewToggle')?.addEventListener('change', (e) => {
             if (e.target.checked) {
@@ -480,6 +488,14 @@ class PlannificateurMaison {
                 this.switchAppointmentTab('upcoming');
             }
         });
+
+        ['shareMember', 'shareDay', 'shareMonth'].forEach(id => {
+            document.getElementById(id)?.addEventListener('change', () => this.renderSharePreview());
+        });
+        document.getElementById('generateShareBtn')?.addEventListener('click', () => this.renderSharePreview());
+        document.getElementById('nativeShareBtn')?.addEventListener('click', () => this.shareNative());
+        document.getElementById('whatsappShareBtn')?.addEventListener('click', () => this.shareWhatsApp());
+        document.getElementById('copyShareBtn')?.addEventListener('click', () => this.copyShareText());
     }
     
     showSection(section) {
@@ -523,6 +539,11 @@ class PlannificateurMaison {
         // If switching to menus, refresh both tabs
         if (section === 'menus') {
             this.switchMenuTab(this.currentMenuTab);
+        }
+
+        if (section === 'share') {
+            this.renderShareControls();
+            this.renderSharePreview();
         }
 
         // If switching to agenda, refresh the per-person day view
@@ -598,6 +619,186 @@ class PlannificateurMaison {
         }
     }
     
+    setShareStatus(message = '', type = '') {
+        const element = document.getElementById('shareStatus');
+        if (!element) return;
+        element.textContent = message;
+        element.classList.toggle('error', type === 'error');
+        element.classList.toggle('success', type === 'success');
+    }
+
+    renderShareControls() {
+        const memberSelect = document.getElementById('shareMember');
+        const daySelect = document.getElementById('shareDay');
+        const monthInput = document.getElementById('shareMonth');
+        if (!memberSelect || !daySelect || !monthInput) return;
+
+        const selectedMember = memberSelect.value === '' ? '0' : memberSelect.value;
+        memberSelect.innerHTML = this.members.length > 0
+            ? this.members.map((member, index) => `<option value="${index}">${this.escapeHtml(member.name)}</option>`).join('')
+            : '<option value="">Aucun membre</option>';
+        if (this.members.length > 0) {
+            memberSelect.value = Number(selectedMember) >= this.members.length ? '0' : selectedMember;
+        }
+
+        if (daySelect.options.length !== this.daysOfWeek.length) {
+            daySelect.innerHTML = this.daysOfWeek.map((day, index) => `<option value="${index}">${day}</option>`).join('');
+            daySelect.value = String((new Date().getDay() + 6) % 7);
+        }
+
+        if (!monthInput.value) {
+            const now = new Date();
+            monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        }
+    }
+
+    renderSharePreview() {
+        this.renderShareControls();
+        const memberIndex = parseInt(document.getElementById('shareMember')?.value, 10);
+        const dayIndex = parseInt(document.getElementById('shareDay')?.value, 10);
+        const month = document.getElementById('shareMonth')?.value || '';
+        this.shareText = this.buildShareText(memberIndex, dayIndex, month);
+        const preview = document.getElementById('sharePreview');
+        if (preview) preview.textContent = this.shareText;
+        this.setShareStatus('');
+    }
+
+    buildShareText(memberIndex, dayIndex, monthKey) {
+        const member = this.members[memberIndex];
+        if (!member) return 'Ajoutez des membres dans Admin pour créer un récapitulatif.';
+        const safeDayIndex = Number.isInteger(dayIndex) && dayIndex >= 0 && dayIndex < 7
+            ? dayIndex
+            : (new Date().getDay() + 6) % 7;
+        const now = new Date();
+        const match = /^(\d{4})-(\d{2})$/.exec(monthKey || '');
+        const year = match ? Number(match[1]) : now.getFullYear();
+        const month = match ? Number(match[2]) - 1 : now.getMonth();
+        const monthKeyValue = `${year}-${String(month + 1).padStart(2, '0')}`;
+        const monthLabel = `${this.months[month]} ${year}`;
+        const lines = [
+            '🏠 Plannificateur Maison',
+            `👤 ${member.name} — ${this.daysOfWeek[safeDayIndex]}`,
+            `📅 Rendez-vous : ${monthLabel}`,
+            '',
+            '🍽 Menus de la semaine'
+        ];
+
+        this.daysOfWeek.forEach((day, index) => {
+            const lunch = this.menuPlan.dejeuner[index] || '—';
+            const dinner = this.menuPlan.diner[index] || '—';
+            lines.push(`${day} : déjeuner ${lunch} ; dîner ${dinner}`);
+        });
+
+        lines.push('', `📋 Planning de ${member.name} — ${this.daysOfWeek[safeDayIndex]}`);
+        const blocks = this.buildDayBlocks(member, memberIndex, safeDayIndex);
+        if (blocks.length > 0) {
+            blocks.forEach(block => {
+                lines.push(`${this.formatMinutes(block.start)} - ${this.formatMinutes(block.end)} : ${block.label}`);
+            });
+        } else {
+            lines.push('Aucun bloc planifié pour ce jour.');
+        }
+
+        lines.push('', '✅ Tâches');
+        const distributionDay = this.isValidDistribution(this.distribution)
+            ? this.distribution.days.find(day => day.dayIndex === safeDayIndex)
+            : null;
+        const memberEntry = distributionDay && Array.isArray(distributionDay.entries)
+            ? distributionDay.entries.find(entry => entry.member && entry.member.name === member.name)
+            : null;
+        if (memberEntry && memberEntry.assigned.length > 0) {
+            memberEntry.assigned.forEach(task => {
+                lines.push(`${task.done ? '[x]' : '[ ]'} ${task.title} (${task.duration} min)`);
+            });
+        } else {
+            const dedicatedTasks = this.houseTasks.filter(task => task.personIndex === memberIndex);
+            if (dedicatedTasks.length > 0) {
+                dedicatedTasks.forEach(task => lines.push(`• ${task.title} (${task.duration} min)`));
+            } else {
+                lines.push('Aucune tâche planifiée pour ce jour.');
+            }
+        }
+
+        lines.push('', `📅 Rendez-vous de ${monthLabel}`);
+        const scheduled = this.appointments
+            .filter(appointment => appointment.date && appointment.date.slice(0, 7) === monthKeyValue)
+            .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
+        const upcoming = this.appointments.filter(appointment => {
+            if (appointment.date || appointment.targetMonth !== month) return false;
+            const targetYear = appointment.targetYear || (appointment.targetMonth >= now.getMonth() ? now.getFullYear() : now.getFullYear() + 1);
+            return targetYear === year;
+        });
+
+        scheduled.forEach(appointment => {
+            const person = appointment.personIndex !== null && appointment.personIndex !== undefined
+                ? this.members[appointment.personIndex]?.name
+                : null;
+            const time = appointment.time ? ` à ${appointment.time}` : '';
+            const location = appointment.location ? ` — ${appointment.location}` : '';
+            lines.push(`• ${this.formatDate(appointment.date)}${time} : ${appointment.title}${person ? ` (${person})` : ''}${location}`);
+        });
+        upcoming.forEach(appointment => {
+            const person = appointment.personIndex !== null && appointment.personIndex !== undefined
+                ? this.members[appointment.personIndex]?.name
+                : null;
+            lines.push(`• À planifier : ${appointment.title} — ${monthLabel}${person ? ` (${person})` : ''}`);
+        });
+        if (scheduled.length === 0 && upcoming.length === 0) lines.push('Aucun rendez-vous ce mois-ci.');
+
+        return lines.join('\n');
+    }
+
+    async shareNative() {
+        if (!this.shareText) this.renderSharePreview();
+        if (!this.shareText) return;
+        if (typeof navigator !== 'undefined' && navigator.share) {
+            try {
+                await navigator.share({ title: 'Plannificateur Maison', text: this.shareText });
+                this.setShareStatus('Partage ouvert.', 'success');
+            } catch (error) {
+                if (error.name !== 'AbortError') this.setShareStatus('Le partage natif est indisponible.', 'error');
+            }
+        } else {
+            await this.copyShareText();
+        }
+    }
+
+    shareWhatsApp() {
+        if (!this.shareText) this.renderSharePreview();
+        if (!this.shareText) return;
+        const link = document.createElement('a');
+        link.href = `https://wa.me/?text=${encodeURIComponent(this.shareText)}`;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        this.setShareStatus('WhatsApp ouvert avec le récapitulatif.', 'success');
+    }
+
+    async copyShareText() {
+        if (!this.shareText) this.renderSharePreview();
+        if (!this.shareText) return;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(this.shareText);
+            } else {
+                const textarea = document.createElement('textarea');
+                textarea.value = this.shareText;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                const copied = document.execCommand('copy');
+                textarea.remove();
+                if (!copied) throw new Error('Copie impossible.');
+            }
+            this.setShareStatus('Texte copié. Collez-le dans Google Chat.', 'success');
+        } catch (error) {
+            this.setShareStatus('Copie impossible. Sélectionnez le texte du récapitulatif.', 'error');
+        }
+    }
+
     // ===== Utility Functions =====
     calculateAgeFromBirthday(birthday) {
         if (!birthday) {
@@ -4776,6 +4977,252 @@ class PlannificateurMaison {
         URL.revokeObjectURL(link.href);
     }
     
+    pdfTextHex(value) {
+        const special = {
+            '€': 128, '‘': 145, '’': 146, '“': 147, '”': 148,
+            '•': 149, '–': 150, '—': 151, '…': 133, 'œ': 156, 'Œ': 140
+        };
+        let hex = '';
+        const text = String(value ?? '').replace(/[\r\n\t]+/g, ' ');
+        for (const char of text) {
+            const code = char.codePointAt(0);
+            let byte = special[char];
+            if (byte === undefined && ((code >= 32 && code <= 126) || (code >= 160 && code <= 255))) {
+                byte = code;
+            }
+            if (byte === undefined) byte = 63;
+            hex += byte.toString(16).padStart(2, '0').toUpperCase();
+        }
+        return `<${hex}>`;
+    }
+
+    pdfWrapText(value, maxChars) {
+        const words = String(value ?? '').split(/\s+/).filter(Boolean);
+        const lines = [];
+        let current = '';
+        words.forEach(word => {
+            if (word.length > maxChars) {
+                if (current) {
+                    lines.push(current);
+                    current = '';
+                }
+                for (let index = 0; index < word.length; index += maxChars) {
+                    const part = word.slice(index, index + maxChars);
+                    if (part.length === maxChars) lines.push(part);
+                    else current = part;
+                }
+                return;
+            }
+            const candidate = current ? `${current} ${word}` : word;
+            if (candidate.length > maxChars && current) {
+                lines.push(current);
+                current = word;
+            } else {
+                current = candidate;
+            }
+        });
+        if (current) lines.push(current);
+        return lines.length > 0 ? lines : [''];
+    }
+
+    createPdfBlob(pages) {
+        const objects = [];
+        const pageIds = pages.map((page, index) => 5 + index * 2);
+        objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+        objects[2] = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`;
+        objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+        objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+        pages.forEach((content, index) => {
+            const pageId = pageIds[index];
+            const contentId = pageId + 1;
+            const stream = `${content}\n`;
+            objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`;
+            objects[contentId] = `<< /Length ${stream.length} >>\nstream\n${stream}endstream`;
+        });
+
+        let pdf = '%PDF-1.4\n';
+        const offsets = [0];
+        for (let index = 1; index < objects.length; index++) {
+            offsets[index] = pdf.length;
+            pdf += `${index} 0 obj\n${objects[index]}\nendobj\n`;
+        }
+        const xrefOffset = pdf.length;
+        pdf += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+        for (let index = 1; index < objects.length; index++) {
+            pdf += `${String(offsets[index]).padStart(10, '0')} 00000 n \n`;
+        }
+        pdf += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+        return new Blob([pdf], { type: 'application/pdf' });
+    }
+
+    createTasksWeeklyPdf() {
+        const pages = [];
+        let operations = [];
+        let y = 800;
+        const primary = '0.424 0.388 1.000';
+        const dark = '0.173 0.243 0.314';
+        const orange = '0.902 0.494 0.133';
+        const green = '0.153 0.682 0.376';
+        const palette = [
+            [0.161, 0.502, 0.725],
+            [0.608, 0.349, 0.714],
+            [0.153, 0.682, 0.376],
+            [0.902, 0.494, 0.133],
+            [0.906, 0.298, 0.235],
+            [0.204, 0.286, 0.369]
+        ];
+        const formatColor = values => values.map(value => value.toFixed(3)).join(' ');
+        const startNewPage = () => {
+            if (operations.length > 0) pages.push(operations.join('\n'));
+            operations = [];
+            y = 800;
+        };
+        const ensureSpace = (needed = 18) => {
+            if (y - needed < 42) startNewPage();
+        };
+        const drawText = (text, font, size, color, x, lineY) => {
+            operations.push(`${color} rg`);
+            operations.push(`BT /${font} ${size} Tf 1 0 0 1 ${x} ${lineY.toFixed(2)} Tm ${this.pdfTextHex(text)} Tj ET`);
+        };
+        const addLine = (text, font = 'F1', size = 10, color = dark, x = 42) => {
+            ensureSpace(size + 6);
+            drawText(text, font, size, color, x, y);
+            y -= size + 5;
+        };
+        const addSectionTitle = (text, color) => {
+            ensureSpace(24);
+            operations.push(`${color} rg 42 ${(y - 3).toFixed(2)} 4 20 re f`);
+            addLine(text, 'F2', 14, color, 52);
+            y -= 4;
+        };
+        const addColumnHeader = color => {
+            ensureSpace(20);
+            const backgroundY = y - 3;
+            operations.push(`0.940 0.940 0.940 rg 42 ${backgroundY.toFixed(2)} 511 18 re f`);
+            operations.push(`${color} rg 42 ${backgroundY.toFixed(2)} 4 18 re f`);
+            drawText('Tâche', 'F2', 9, dark, 52, y);
+            drawText('Durée', 'F2', 9, dark, 365, y);
+            drawText('Statut', 'F2', 9, dark, 455, y);
+            y -= 20;
+        };
+        const addTaskRow = (task, color, background) => {
+            const lines = this.pdfWrapText(task.title || 'Tâche', 52);
+            lines.forEach((line, index) => {
+                ensureSpace(15);
+                const backgroundY = y - 3;
+                operations.push(`${background} rg 42 ${backgroundY.toFixed(2)} 511 15 re f`);
+                operations.push(`${color} rg 42 ${backgroundY.toFixed(2)} 4 15 re f`);
+                drawText(line, 'F1', 9, dark, 52, y);
+                if (index === 0) {
+                    drawText(`${parseInt(task.duration, 10) || 0} min`, 'F1', 9, dark, 365, y);
+                    drawText(task.done ? 'Faite' : 'À faire', 'F2', 9, task.done ? green : orange, 455, y);
+                }
+                y -= 15;
+            });
+            y -= 3;
+        };
+
+        operations.push(`${primary} rg 42 812 511 4 re f`);
+        addLine('Planning des tâches de la semaine', 'F2', 18, primary);
+        addLine(`Généré le ${new Date().toLocaleDateString('fr-FR')}`, 'F1', 9);
+        y -= 10;
+
+        const days = [...this.distribution.days].sort((a, b) => a.dayIndex - b.dayIndex);
+        days.forEach(day => {
+            addSectionTitle(day.dayName, primary);
+            const entries = Array.isArray(day.entries) ? day.entries : [];
+            if (entries.length === 0) {
+                addLine('Aucune répartition pour ce jour.', 'F1', 9, dark, 52);
+            }
+            entries.forEach((entry, memberIndex) => {
+                const rgb = palette[memberIndex % palette.length];
+                const color = formatColor(rgb);
+                const background = formatColor(rgb.map(value => value * 0.08 + 0.92));
+                const assigned = Array.isArray(entry.assigned) ? entry.assigned : [];
+                addLine(entry.member.name, 'F2', 11, color, 52);
+                addColumnHeader(color);
+                if (assigned.length === 0) {
+                    addLine('Aucune tâche', 'F1', 9, dark, 52);
+                } else {
+                    assigned.forEach(task => addTaskRow(task, color, background));
+                }
+            });
+            if (Array.isArray(day.unassigned) && day.unassigned.length > 0) {
+                addLine('Non attribuées :', 'F2', 10, orange, 52);
+                day.unassigned.forEach(item => {
+                    const task = item.task || item;
+                    addLine(`• ${task.title} (${parseInt(task.duration, 10) || 0} min)`, 'F1', 9, dark, 52);
+                });
+            }
+            y -= 8;
+        });
+        if (operations.length > 0) pages.push(operations.join('\n'));
+
+        return {
+            blob: this.createPdfBlob(pages),
+            fileName: 'planning-taches-semaine.pdf',
+            title: 'Planning des tâches de la semaine'
+        };
+    }
+
+    setTasksPdfStatus(message = '', type = '') {
+        const element = document.getElementById('tasksPdfStatus');
+        if (!element) return;
+        element.textContent = message;
+        element.classList.toggle('error', type === 'error');
+        element.classList.toggle('success', type === 'success');
+    }
+
+    downloadTasksPdf(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async exportTasksWeeklyPdf() {
+        if (!this.isValidDistribution(this.distribution)) {
+            alert('Générez d’abord la répartition des tâches avant de l’exporter.');
+            return;
+        }
+        const { blob, fileName, title } = this.createTasksWeeklyPdf();
+        const fallbackDownload = () => {
+            this.downloadTasksPdf(blob, fileName);
+            this.setTasksPdfStatus('PDF téléchargé. Joignez-le à votre message WhatsApp.', 'success');
+        };
+        if (typeof File === 'undefined' || typeof navigator === 'undefined' || !navigator.share) {
+            fallbackDownload();
+            return;
+        }
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+        let canShareFiles = false;
+        try {
+            canShareFiles = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
+        } catch (error) {
+            canShareFiles = false;
+        }
+        if (!canShareFiles) {
+            fallbackDownload();
+            return;
+        }
+        try {
+            await navigator.share({
+                title,
+                text: 'Planning des tâches de la semaine',
+                files: [file]
+            });
+            this.setTasksPdfStatus('Partage ouvert. Choisissez WhatsApp ou votre application de chat.', 'success');
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            this.downloadTasksPdf(blob, fileName);
+            this.setTasksPdfStatus('Partage impossible : le PDF a été téléchargé.', 'error');
+        }
+    }
+
     printPlanning() {
         if (!this.isValidDistribution(this.distribution)) {
             alert("Générez d'abord la répartition avant d'imprimer le planning");
@@ -5904,6 +6351,252 @@ class PlannificateurMaison {
         const minutes = parseInt(parts[1], 10);
         if (isNaN(hours) || isNaN(minutes)) return null;
         return hours * 60 + minutes;
+    }
+
+    setAgendaPdfStatus(message = '', type = '') {
+        const element = document.getElementById('agendaPdfStatus');
+        if (!element) return;
+        element.textContent = message;
+        element.classList.toggle('error', type === 'error');
+        element.classList.toggle('success', type === 'success');
+    }
+
+    pdfTextHex(value) {
+        const special = {
+            '€': 128, '‘': 145, '’': 146, '“': 147, '”': 148,
+            '•': 149, '–': 150, '—': 151, '…': 133, 'œ': 156, 'Œ': 140
+        };
+        let hex = '';
+        const text = String(value ?? '').replace(/[\r\n\t]+/g, ' ');
+        for (const char of text) {
+            const code = char.codePointAt(0);
+            let byte = special[char];
+            if (byte === undefined && ((code >= 32 && code <= 126) || (code >= 160 && code <= 255))) {
+                byte = code;
+            }
+            if (byte === undefined) byte = 63;
+            hex += byte.toString(16).padStart(2, '0').toUpperCase();
+        }
+        return `<${hex}>`;
+    }
+
+    pdfWrapText(value, maxChars) {
+        const words = String(value ?? '').split(/\s+/).filter(Boolean);
+        const lines = [];
+        let current = '';
+        words.forEach(word => {
+            if (word.length > maxChars) {
+                if (current) {
+                    lines.push(current);
+                    current = '';
+                }
+                for (let index = 0; index < word.length; index += maxChars) {
+                    const part = word.slice(index, index + maxChars);
+                    if (part.length === maxChars) lines.push(part);
+                    else current = part;
+                }
+                return;
+            }
+            const candidate = current ? `${current} ${word}` : word;
+            if (candidate.length > maxChars && current) {
+                lines.push(current);
+                current = word;
+            } else {
+                current = candidate;
+            }
+        });
+        if (current) lines.push(current);
+        return lines.length > 0 ? lines : [''];
+    }
+
+    getAgendaPdfBlockStyle(type) {
+        const styles = {
+            'rituel-matin': { rgb: [0.608, 0.349, 0.714], alpha: 0.10 },
+            'rituel-soir': { rgb: [0.608, 0.349, 0.714], alpha: 0.10 },
+            'travail': { rgb: [0.161, 0.502, 0.725], alpha: 0.10 },
+            'ecole': { rgb: [0.161, 0.502, 0.725], alpha: 0.10 },
+            'cantine': { rgb: [0.161, 0.502, 0.725], alpha: 0.10 },
+            'garderie': { rgb: [0.161, 0.502, 0.725], alpha: 0.10 },
+            'trajet': { rgb: [0.498, 0.549, 0.553], alpha: 0.12 },
+            'repas': { rgb: [0.902, 0.494, 0.133], alpha: 0.10 },
+            'loisir': { rgb: [0.153, 0.682, 0.376], alpha: 0.10 },
+            'obligation': { rgb: [0.906, 0.298, 0.235], alpha: 0.10 },
+            'libre': { rgb: [0.690, 0.722, 0.737], alpha: 0 },
+            'conges': { rgb: [0.945, 0.769, 0.059], alpha: 0.10 },
+            'tache': { rgb: [0.902, 0.494, 0.133], alpha: 0.12 },
+            'coucher': { rgb: [0.204, 0.286, 0.369], alpha: 0.12 }
+        };
+        const style = styles[type] || { rgb: [0.800, 0.800, 0.800], alpha: 0.08 };
+        const format = values => values.map(value => value.toFixed(3)).join(' ');
+        return {
+            bar: format(style.rgb),
+            background: format(style.rgb.map(value => value * style.alpha + (1 - style.alpha)))
+        };
+    }
+
+    createAgendaPdf(member, memberIndex, dayIndex) {
+        const pages = [];
+        let operations = [];
+        let y = 800;
+        const startNewPage = () => {
+            if (operations.length > 0) pages.push(operations.join('\n'));
+            operations = [];
+            y = 800;
+        };
+        const ensureSpace = (needed = 18) => {
+            if (y - needed < 42) startNewPage();
+        };
+        const drawText = (text, font, size, color, x, lineY) => {
+            operations.push(`${color} rg`);
+            operations.push(`BT /${font} ${size} Tf 1 0 0 1 ${x} ${lineY.toFixed(2)} Tm ${this.pdfTextHex(text)} Tj ET`);
+        };
+        const addLine = (text, font = 'F1', size = 10, color = '0.173 0.243 0.314', x = 42) => {
+            ensureSpace(size + 6);
+            drawText(text, font, size, color, x, y);
+            y -= size + 5;
+        };
+        const addWrapped = (text, font = 'F1', size = 10, maxChars = 82) => {
+            this.pdfWrapText(text, maxChars).forEach(line => addLine(line, font, size));
+        };
+        const addBlockRowLine = (time, label, type, showTime) => {
+            const size = 10;
+            ensureSpace(size + 6);
+            const style = this.getAgendaPdfBlockStyle(type);
+            const height = size + 6;
+            const backgroundY = y - 3;
+            operations.push(`${style.background} rg 42 ${backgroundY.toFixed(2)} 511 ${height} re f`);
+            operations.push(`${style.bar} rg 42 ${backgroundY.toFixed(2)} 4 ${height} re f`);
+            if (showTime) drawText(time, 'F2', size, '0.173 0.243 0.314', 52, y);
+            drawText(label, 'F1', size, '0.173 0.243 0.314', 170, y);
+            y -= size + 5;
+        };
+        const addTableHeader = () => {
+            const size = 10;
+            ensureSpace(22);
+            const height = 20;
+            const backgroundY = y - 3;
+            operations.push(`0.930 0.920 1.000 rg 42 ${backgroundY.toFixed(2)} 511 ${height} re f`);
+            operations.push(`0.424 0.388 1.000 rg 42 ${backgroundY.toFixed(2)} 4 ${height} re f`);
+            drawText('Horaire', 'F2', size, '0.173 0.243 0.314', 52, y);
+            drawText('Activité', 'F2', size, '0.173 0.243 0.314', 170, y);
+            y -= 22;
+        };
+
+        operations.push('0.424 0.388 1.000 rg 42 812 511 4 re f');
+        addLine('Plannificateur Maison', 'F2', 18, '0.424 0.388 1.000');
+        addLine(`Agenda de ${member.name} — ${this.daysOfWeek[dayIndex]}`, 'F2', 14);
+        addLine(`Statut : ${this.getDayStatusFor(member, dayIndex)}`, 'F1', 10);
+        addLine(`Généré le ${new Date().toLocaleDateString('fr-FR')}`, 'F1', 9);
+        y -= 10;
+
+        const blocks = this.buildDayBlocks(member, memberIndex, dayIndex);
+        if (blocks.length === 0) {
+            addWrapped('Aucun bloc planifié pour ce jour.');
+        } else {
+            addTableHeader();
+            blocks.forEach(block => {
+                const time = `${this.formatMinutes(block.start)} - ${this.formatMinutes(block.end)}`;
+                const lines = this.pdfWrapText(block.label || 'Activité', 62);
+                lines.forEach((line, index) => {
+                    addBlockRowLine(time, line, block.type, index === 0);
+                });
+                y -= 3;
+            });
+        }
+        if (operations.length > 0) pages.push(operations.join('\n'));
+
+        const objects = [];
+        const pageIds = pages.map((page, index) => 5 + index * 2);
+        objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+        objects[2] = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`;
+        objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+        objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+        pages.forEach((content, index) => {
+            const pageId = pageIds[index];
+            const contentId = pageId + 1;
+            const stream = `${content}\n`;
+            objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`;
+            objects[contentId] = `<< /Length ${stream.length} >>\nstream\n${stream}endstream`;
+        });
+
+        let pdf = '%PDF-1.4\n';
+        const offsets = [0];
+        for (let index = 1; index < objects.length; index++) {
+            offsets[index] = pdf.length;
+            pdf += `${index} 0 obj\n${objects[index]}\nendobj\n`;
+        }
+        const xrefOffset = pdf.length;
+        pdf += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+        for (let index = 1; index < objects.length; index++) {
+            pdf += `${String(offsets[index]).padStart(10, '0')} 00000 n \n`;
+        }
+        pdf += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+        const slug = String(member.name).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'personne';
+        return {
+            blob: new Blob([pdf], { type: 'application/pdf' }),
+            fileName: `agenda-${slug}-jour-${dayIndex + 1}.pdf`,
+            title: `Agenda de ${member.name} — ${this.daysOfWeek[dayIndex]}`
+        };
+    }
+
+    downloadAgendaPdf(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async exportAgendaDayPdf(dayIndex = this.currentAgendaDay) {
+        const memberIndex = this.currentAgendaPerson;
+        const member = this.members[memberIndex];
+        if (!member) {
+            alert('Ajoutez des membres dans Admin pour exporter un agenda.');
+            return;
+        }
+        const safeDayIndex = Number.isInteger(dayIndex) && dayIndex >= 0 && dayIndex < 7
+            ? dayIndex
+            : this.currentAgendaDay;
+        const { blob, fileName, title } = this.createAgendaPdf(member, memberIndex, safeDayIndex);
+        const fallbackDownload = () => {
+            this.downloadAgendaPdf(blob, fileName);
+            this.setAgendaPdfStatus('PDF téléchargé. Joignez-le à votre message dans votre chat.', 'success');
+        };
+
+        if (typeof File === 'undefined' || typeof navigator === 'undefined' || !navigator.share) {
+            fallbackDownload();
+            return;
+        }
+
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+        let canShareFiles = false;
+        try {
+            canShareFiles = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
+        } catch (error) {
+            canShareFiles = false;
+        }
+        if (!canShareFiles) {
+            fallbackDownload();
+            return;
+        }
+
+        try {
+            await navigator.share({
+                title,
+                text: `Agenda de ${member.name} — ${this.daysOfWeek[safeDayIndex]}`,
+                files: [file]
+            });
+            this.setAgendaPdfStatus('Partage ouvert. Choisissez votre application de chat.', 'success');
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            this.downloadAgendaPdf(blob, fileName);
+            this.setAgendaPdfStatus('Partage impossible : le PDF a été téléchargé.', 'error');
+        }
     }
 
     renderAgenda() {
