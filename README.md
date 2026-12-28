@@ -203,3 +203,9 @@ Application d'organisation familiale.
 - Vue du stock par lieu de rangement (Réfrigérateur, Congélateur, Placard)
 - Filtres : recherche, type, rangement, péremption
 - Export du stock en tableau Excel (CSV)
+
+## Export PDF de l’agenda
+
+- Dans l’onglet Agenda, choisissez la personne et le jour, puis cliquez sur « Exporter / partager en PDF ».
+- Le PDF est généré localement, sans bibliothèque externe ni synchronisation cloud, et ne contient pas les Comptes.
+- Si le partage natif est disponible, choisissez votre application de chat dans le menu de partage. Sinon, le PDF est téléchargé pour être joint manuellement à WhatsApp ou Google Chat.

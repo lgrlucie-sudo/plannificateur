@@ -2626,6 +2626,23 @@ input:read-only {
     margin-bottom: 16px;
 }
 
+.agenda-pdf-status {
+    margin: -8px 0 12px;
+    font-size: 0.85rem;
+}
+
+.agenda-pdf-status:empty {
+    display: none;
+}
+
+.agenda-pdf-status.error {
+    color: var(--danger-color);
+}
+
+.agenda-pdf-status.success {
+    color: var(--success-color);
+}
+
 .agenda-regen {
     display: inline-flex;
     align-items: center;

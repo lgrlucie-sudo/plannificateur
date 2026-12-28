@@ -468,6 +468,10 @@ class PlannificateurMaison {
             this.printPlanning();
         });
 
+        document.getElementById('exportAgendaPdfBtn')?.addEventListener('click', () => {
+            this.exportAgendaDayPdf();
+        });
+
         // Calendar view toggle
         document.getElementById('calendarViewToggle')?.addEventListener('change', (e) => {
             if (e.target.checked) {
@@ -5652,6 +5656,199 @@ class PlannificateurMaison {
         const minutes = parseInt(parts[1], 10);
         if (isNaN(hours) || isNaN(minutes)) return null;
         return hours * 60 + minutes;
+    }
+
+    setAgendaPdfStatus(message = '', type = '') {
+        const element = document.getElementById('agendaPdfStatus');
+        if (!element) return;
+        element.textContent = message;
+        element.classList.toggle('error', type === 'error');
+        element.classList.toggle('success', type === 'success');
+    }
+
+    pdfTextHex(value) {
+        const special = {
+            '€': 128, '‘': 145, '’': 146, '“': 147, '”': 148,
+            '•': 149, '–': 150, '—': 151, '…': 133, 'œ': 156, 'Œ': 140
+        };
+        let hex = '';
+        const text = String(value ?? '').replace(/[\r\n\t]+/g, ' ');
+        for (const char of text) {
+            const code = char.codePointAt(0);
+            let byte = special[char];
+            if (byte === undefined && ((code >= 32 && code <= 126) || (code >= 160 && code <= 255))) {
+                byte = code;
+            }
+            if (byte === undefined) byte = 63;
+            hex += byte.toString(16).padStart(2, '0').toUpperCase();
+        }
+        return `<${hex}>`;
+    }
+
+    pdfWrapText(value, maxChars) {
+        const words = String(value ?? '').split(/\s+/).filter(Boolean);
+        const lines = [];
+        let current = '';
+        words.forEach(word => {
+            if (word.length > maxChars) {
+                if (current) {
+                    lines.push(current);
+                    current = '';
+                }
+                for (let index = 0; index < word.length; index += maxChars) {
+                    const part = word.slice(index, index + maxChars);
+                    if (part.length === maxChars) lines.push(part);
+                    else current = part;
+                }
+                return;
+            }
+            const candidate = current ? `${current} ${word}` : word;
+            if (candidate.length > maxChars && current) {
+                lines.push(current);
+                current = word;
+            } else {
+                current = candidate;
+            }
+        });
+        if (current) lines.push(current);
+        return lines.length > 0 ? lines : [''];
+    }
+
+    createAgendaPdf(member, memberIndex, dayIndex) {
+        const pages = [];
+        let operations = [];
+        let y = 800;
+        const startNewPage = () => {
+            if (operations.length > 0) pages.push(operations.join('\n'));
+            operations = [];
+            y = 800;
+        };
+        const ensureSpace = (needed = 18) => {
+            if (y - needed < 42) startNewPage();
+        };
+        const addLine = (text, font = 'F1', size = 10) => {
+            ensureSpace(size + 6);
+            operations.push(`BT /${font} ${size} Tf 1 0 0 1 42 ${y.toFixed(2)} Tm ${this.pdfTextHex(text)} Tj ET`);
+            y -= size + 5;
+        };
+        const addWrapped = (text, font = 'F1', size = 10, maxChars = 82) => {
+            this.pdfWrapText(text, maxChars).forEach(line => addLine(line, font, size));
+        };
+
+        addLine('Plannificateur Maison', 'F2', 18);
+        addLine(`Agenda de ${member.name} — ${this.daysOfWeek[dayIndex]}`, 'F2', 14);
+        addLine(`Statut : ${this.getDayStatusFor(member, dayIndex)}`, 'F1', 10);
+        addLine(`Généré le ${new Date().toLocaleDateString('fr-FR')}`, 'F1', 9);
+        y -= 10;
+
+        const blocks = this.buildDayBlocks(member, memberIndex, dayIndex);
+        if (blocks.length === 0) {
+            addWrapped('Aucun bloc planifié pour ce jour.');
+        } else {
+            blocks.forEach(block => {
+                const time = `${this.formatMinutes(block.start)} - ${this.formatMinutes(block.end)}`;
+                const lines = this.pdfWrapText(block.label || 'Activité', 68);
+                lines.forEach((line, index) => {
+                    const prefix = index === 0 ? time : '               ';
+                    addLine(`${prefix}  ${line}`, index === 0 ? 'F2' : 'F1', 10);
+                });
+                y -= 3;
+            });
+        }
+        if (operations.length > 0) pages.push(operations.join('\n'));
+
+        const objects = [];
+        const pageIds = pages.map((page, index) => 5 + index * 2);
+        objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+        objects[2] = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`;
+        objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+        objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+        pages.forEach((content, index) => {
+            const pageId = pageIds[index];
+            const contentId = pageId + 1;
+            const stream = `${content}\n`;
+            objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`;
+            objects[contentId] = `<< /Length ${stream.length} >>\nstream\n${stream}endstream`;
+        });
+
+        let pdf = '%PDF-1.4\n';
+        const offsets = [0];
+        for (let index = 1; index < objects.length; index++) {
+            offsets[index] = pdf.length;
+            pdf += `${index} 0 obj\n${objects[index]}\nendobj\n`;
+        }
+        const xrefOffset = pdf.length;
+        pdf += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+        for (let index = 1; index < objects.length; index++) {
+            pdf += `${String(offsets[index]).padStart(10, '0')} 00000 n \n`;
+        }
+        pdf += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+        const slug = String(member.name).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'personne';
+        return {
+            blob: new Blob([pdf], { type: 'application/pdf' }),
+            fileName: `agenda-${slug}-jour-${dayIndex + 1}.pdf`,
+            title: `Agenda de ${member.name} — ${this.daysOfWeek[dayIndex]}`
+        };
+    }
+
+    downloadAgendaPdf(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async exportAgendaDayPdf(dayIndex = this.currentAgendaDay) {
+        const memberIndex = this.currentAgendaPerson;
+        const member = this.members[memberIndex];
+        if (!member) {
+            alert('Ajoutez des membres dans Admin pour exporter un agenda.');
+            return;
+        }
+        const safeDayIndex = Number.isInteger(dayIndex) && dayIndex >= 0 && dayIndex < 7
+            ? dayIndex
+            : this.currentAgendaDay;
+        const { blob, fileName, title } = this.createAgendaPdf(member, memberIndex, safeDayIndex);
+        const fallbackDownload = () => {
+            this.downloadAgendaPdf(blob, fileName);
+            this.setAgendaPdfStatus('PDF téléchargé. Joignez-le à votre message dans votre chat.', 'success');
+        };
+
+        if (typeof File === 'undefined' || typeof navigator === 'undefined' || !navigator.share) {
+            fallbackDownload();
+            return;
+        }
+
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+        let canShareFiles = false;
+        try {
+            canShareFiles = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
+        } catch (error) {
+            canShareFiles = false;
+        }
+        if (!canShareFiles) {
+            fallbackDownload();
+            return;
+        }
+
+        try {
+            await navigator.share({
+                title,
+                text: `Agenda de ${member.name} — ${this.daysOfWeek[safeDayIndex]}`,
+                files: [file]
+            });
+            this.setAgendaPdfStatus('Partage ouvert. Choisissez votre application de chat.', 'success');
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            this.downloadAgendaPdf(blob, fileName);
+            this.setAgendaPdfStatus('Partage impossible : le PDF a été téléchargé.', 'error');
+        }
     }
 
     renderAgenda() {
