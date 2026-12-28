@@ -5714,6 +5714,31 @@ class PlannificateurMaison {
         return lines.length > 0 ? lines : [''];
     }
 
+    getAgendaPdfBlockStyle(type) {
+        const styles = {
+            'rituel-matin': { rgb: [0.608, 0.349, 0.714], alpha: 0.10 },
+            'rituel-soir': { rgb: [0.608, 0.349, 0.714], alpha: 0.10 },
+            'travail': { rgb: [0.161, 0.502, 0.725], alpha: 0.10 },
+            'ecole': { rgb: [0.161, 0.502, 0.725], alpha: 0.10 },
+            'cantine': { rgb: [0.161, 0.502, 0.725], alpha: 0.10 },
+            'garderie': { rgb: [0.161, 0.502, 0.725], alpha: 0.10 },
+            'trajet': { rgb: [0.498, 0.549, 0.553], alpha: 0.12 },
+            'repas': { rgb: [0.902, 0.494, 0.133], alpha: 0.10 },
+            'loisir': { rgb: [0.153, 0.682, 0.376], alpha: 0.10 },
+            'obligation': { rgb: [0.906, 0.298, 0.235], alpha: 0.10 },
+            'libre': { rgb: [0.690, 0.722, 0.737], alpha: 0 },
+            'conges': { rgb: [0.945, 0.769, 0.059], alpha: 0.10 },
+            'tache': { rgb: [0.902, 0.494, 0.133], alpha: 0.12 },
+            'coucher': { rgb: [0.204, 0.286, 0.369], alpha: 0.12 }
+        };
+        const style = styles[type] || { rgb: [0.800, 0.800, 0.800], alpha: 0.08 };
+        const format = values => values.map(value => value.toFixed(3)).join(' ');
+        return {
+            bar: format(style.rgb),
+            background: format(style.rgb.map(value => value * style.alpha + (1 - style.alpha)))
+        };
+    }
+
     createAgendaPdf(member, memberIndex, dayIndex) {
         const pages = [];
         let operations = [];
@@ -5726,16 +5751,44 @@ class PlannificateurMaison {
         const ensureSpace = (needed = 18) => {
             if (y - needed < 42) startNewPage();
         };
-        const addLine = (text, font = 'F1', size = 10) => {
+        const drawText = (text, font, size, color, x, lineY) => {
+            operations.push(`${color} rg`);
+            operations.push(`BT /${font} ${size} Tf 1 0 0 1 ${x} ${lineY.toFixed(2)} Tm ${this.pdfTextHex(text)} Tj ET`);
+        };
+        const addLine = (text, font = 'F1', size = 10, color = '0.173 0.243 0.314', x = 42) => {
             ensureSpace(size + 6);
-            operations.push(`BT /${font} ${size} Tf 1 0 0 1 42 ${y.toFixed(2)} Tm ${this.pdfTextHex(text)} Tj ET`);
+            drawText(text, font, size, color, x, y);
             y -= size + 5;
         };
         const addWrapped = (text, font = 'F1', size = 10, maxChars = 82) => {
             this.pdfWrapText(text, maxChars).forEach(line => addLine(line, font, size));
         };
+        const addBlockRowLine = (time, label, type, showTime) => {
+            const size = 10;
+            ensureSpace(size + 6);
+            const style = this.getAgendaPdfBlockStyle(type);
+            const height = size + 6;
+            const backgroundY = y - 3;
+            operations.push(`${style.background} rg 42 ${backgroundY.toFixed(2)} 511 ${height} re f`);
+            operations.push(`${style.bar} rg 42 ${backgroundY.toFixed(2)} 4 ${height} re f`);
+            if (showTime) drawText(time, 'F2', size, '0.173 0.243 0.314', 52, y);
+            drawText(label, 'F1', size, '0.173 0.243 0.314', 170, y);
+            y -= size + 5;
+        };
+        const addTableHeader = () => {
+            const size = 10;
+            ensureSpace(22);
+            const height = 20;
+            const backgroundY = y - 3;
+            operations.push(`0.930 0.920 1.000 rg 42 ${backgroundY.toFixed(2)} 511 ${height} re f`);
+            operations.push(`0.424 0.388 1.000 rg 42 ${backgroundY.toFixed(2)} 4 ${height} re f`);
+            drawText('Horaire', 'F2', size, '0.173 0.243 0.314', 52, y);
+            drawText('Activité', 'F2', size, '0.173 0.243 0.314', 170, y);
+            y -= 22;
+        };
 
-        addLine('Plannificateur Maison', 'F2', 18);
+        operations.push('0.424 0.388 1.000 rg 42 812 511 4 re f');
+        addLine('Plannificateur Maison', 'F2', 18, '0.424 0.388 1.000');
         addLine(`Agenda de ${member.name} — ${this.daysOfWeek[dayIndex]}`, 'F2', 14);
         addLine(`Statut : ${this.getDayStatusFor(member, dayIndex)}`, 'F1', 10);
         addLine(`Généré le ${new Date().toLocaleDateString('fr-FR')}`, 'F1', 9);
@@ -5745,12 +5798,12 @@ class PlannificateurMaison {
         if (blocks.length === 0) {
             addWrapped('Aucun bloc planifié pour ce jour.');
         } else {
+            addTableHeader();
             blocks.forEach(block => {
                 const time = `${this.formatMinutes(block.start)} - ${this.formatMinutes(block.end)}`;
-                const lines = this.pdfWrapText(block.label || 'Activité', 68);
+                const lines = this.pdfWrapText(block.label || 'Activité', 62);
                 lines.forEach((line, index) => {
-                    const prefix = index === 0 ? time : '               ';
-                    addLine(`${prefix}  ${line}`, index === 0 ? 'F2' : 'F1', 10);
+                    addBlockRowLine(time, line, block.type, index === 0);
                 });
                 y -= 3;
             });

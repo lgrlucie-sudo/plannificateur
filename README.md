@@ -208,4 +208,5 @@ Application d'organisation familiale.
 
 - Dans l’onglet Agenda, choisissez la personne et le jour, puis cliquez sur « Exporter / partager en PDF ».
 - Le PDF est généré localement, sans bibliothèque externe ni synchronisation cloud, et ne contient pas les Comptes.
+- Le planning est présenté sous forme de tableau « Horaire / Activité », avec les horaires en gras et les couleurs reprises de l’agenda.
 - Si le partage natif est disponible, choisissez votre application de chat dans le menu de partage. Sinon, le PDF est téléchargé pour être joint manuellement à WhatsApp ou Google Chat.
