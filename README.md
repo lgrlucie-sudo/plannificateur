@@ -203,3 +203,25 @@ Application d'organisation familiale.
 - Vue du stock par lieu de rangement (Réfrigérateur, Congélateur, Placard)
 - Filtres : recherche, type, rangement, péremption
 - Export du stock en tableau Excel (CSV)
+
+## Version mobile et partage
+
+- Nouvelle interface adaptable aux écrans de téléphone.
+- Nouvel onglet « Partage » : choix d’une personne, d’un jour et d’un mois pour créer un récapitulatif contenant les menus, le planning de la personne, ses tâches et ses rendez-vous.
+- Partage natif de l’appareil, ouverture de WhatsApp avec le texte prérempli, ou copie du texte pour le coller dans Google Chat.
+- Les Comptes ne sont jamais inclus dans un message partagé.
+
+## Connexion sécurisée Supabase (optionnelle)
+
+Sans configuration, l’application conserve son fonctionnement local. Pour activer la synchronisation sécurisée :
+
+1. Créez un projet Supabase.
+2. Exécutez le contenu de `supabase-schema.sql` dans l’éditeur SQL de Supabase. Cette commande crée la table `plannificateur_data` et ses politiques RLS.
+3. Activez l’authentification par e-mail et mot de passe dans Supabase Auth.
+4. Configurez l’URL HTTPS de l’application comme URL du site dans les paramètres d’authentification Supabase, notamment pour la confirmation par e-mail.
+5. Renseignez `url` et `anonKey` dans `supabase-config.js` avec les valeurs de votre projet. La clé `anon` est destinée à être publique ; ne placez jamais la clé `service_role` dans ce fichier ou dans le code client. L’application refuse automatiquement une clé `service_role` détectée.
+6. Hébergez l’application en HTTPS pour pouvoir l’ouvrir depuis votre téléphone.
+
+Chaque utilisateur authentifié ne peut lire ni modifier que sa propre ligne grâce aux politiques RLS. Les Comptes et les autres données synchronisées sont ainsi isolés par utilisateur. Supabase assure le chiffrement en transit avec HTTPS et le chiffrement au repos ; il ne s’agit pas d’un chiffrement de bout en bout avec une clé détenue uniquement par les utilisateurs. Le mode local sans Supabase ne doit pas être considéré comme une protection suffisante pour des Comptes sensibles.
+
+Au premier accès cloud, les données locales sont utilisées pour initialiser la table si elle est vide. Si des données locales différentes existent alors que le cloud contient déjà une sauvegarde, l’application demande quelle version conserver. Après une synchronisation réussie, les anciennes données locales sensibles sont effacées du navigateur. Les jetons de session sont conservés dans `sessionStorage`, pas dans `localStorage`.

@@ -3571,3 +3571,264 @@ input:read-only {
     border-radius: 6px;
     font-size: 0.85rem;
 }
+
+.auth-only,
+.cloud-only {
+    display: none !important;
+}
+
+body.cloud-authenticated .auth-only,
+body.cloud-authenticated .cloud-only {
+    display: inline-flex !important;
+}
+
+body.auth-pending .app-container {
+    display: none;
+}
+
+.auth-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(44, 62, 80, 0.75);
+}
+
+.auth-overlay.active {
+    display: flex;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    padding: 28px;
+    border-radius: var(--radius-lg);
+    background: var(--bg-primary);
+    box-shadow: var(--shadow-lg);
+}
+
+.auth-card h2 {
+    margin-bottom: 8px;
+    color: var(--text-primary);
+}
+
+.auth-card > p {
+    margin-bottom: 20px;
+    color: var(--text-secondary);
+}
+
+.auth-card .form-group {
+    margin-bottom: 16px;
+}
+
+.auth-card input {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    font: inherit;
+}
+
+.auth-actions,
+.share-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.auth-status,
+.share-status,
+.cloud-sync-status {
+    margin-top: 12px;
+    font-size: 0.85rem;
+}
+
+.auth-status.error,
+.share-status.error,
+.cloud-sync-status.error {
+    color: var(--danger-color);
+}
+
+.auth-status.success,
+.share-status.success,
+.cloud-sync-status.success {
+    color: var(--success-color);
+}
+
+.cloud-sync-status {
+    color: var(--text-secondary);
+}
+
+.share-panel {
+    padding: 20px;
+    border-radius: var(--radius-lg);
+    background: var(--bg-primary);
+    box-shadow: var(--shadow-md);
+}
+
+.share-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.share-filters input,
+.share-filters select {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    font: inherit;
+}
+
+.share-hint {
+    margin-top: 14px;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
+.share-preview {
+    max-height: 600px;
+    margin-top: 16px;
+    padding: 16px;
+    overflow: auto;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: var(--font-primary);
+    line-height: 1.5;
+}
+
+.share-preview:empty {
+    display: none;
+}
+
+.security-notice {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border: 1px solid #F0C36D;
+    border-radius: var(--radius-md);
+    background: #FFF7E0;
+    color: #7A4D00;
+}
+
+body.cloud-authenticated .security-notice {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .header {
+        padding: 0 10px;
+    }
+
+    .user-info {
+        gap: 5px;
+    }
+
+    .user-info .auth-only {
+        padding: 6px 8px;
+        font-size: 0.75rem;
+    }
+
+    .cloud-sync-status {
+        display: none !important;
+    }
+
+    .main-nav {
+        top: 50px;
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding: 8px;
+    }
+
+    .nav-btn {
+        flex: 0 0 64px;
+        min-width: 64px;
+        padding: 7px 4px;
+    }
+
+    .nav-btn span {
+        display: block;
+        font-size: 0.65rem;
+    }
+
+    .main-content {
+        padding: 12px;
+    }
+
+    .section-header {
+        margin-bottom: 16px;
+    }
+
+    .home-grid,
+    .menu-week,
+    .distribution-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .task-actions,
+    .appointment-actions,
+    .menu-actions,
+    .accounts-actions,
+    .share-actions,
+    .auth-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .task-actions button,
+    .appointment-actions button,
+    .menu-actions button,
+    .accounts-actions button,
+    .share-actions button,
+    .auth-actions button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .share-panel,
+    .auth-card {
+        padding: 16px;
+    }
+
+    .share-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .form-row {
+        display: block;
+    }
+
+    .form-modal {
+        max-height: 92vh;
+        overflow-y: auto;
+    }
+
+    .calendar-container {
+        overflow-x: auto;
+    }
+
+    .calendar-weekdays,
+    .calendar-days {
+        min-width: 350px;
+    }
+
+    input,
+    select,
+    button {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .main-nav {
+        top: 45px;
+    }
+}
