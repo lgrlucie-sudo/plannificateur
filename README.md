@@ -203,3 +203,9 @@ Application d'organisation familiale.
 - Vue du stock par lieu de rangement (Réfrigérateur, Congélateur, Placard)
 - Filtres : recherche, type, rangement, péremption
 - Export du stock en tableau Excel (CSV)
+
+## Planning hebdomadaire des tâches
+
+- Dans le menu Tâches, après avoir généré la répartition, cliquez sur « Exporter / partager la semaine en PDF ».
+- Le PDF contient les sept jours, les tâches de chaque membre, leurs durées et leur statut, avec des couleurs pour distinguer les personnes.
+- Le partage natif permet de choisir WhatsApp. Si le partage de fichiers n’est pas disponible, le PDF est téléchargé pour être joint manuellement à un message.
