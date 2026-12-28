@@ -3572,96 +3572,6 @@ input:read-only {
     font-size: 0.85rem;
 }
 
-.auth-only,
-.cloud-only {
-    display: none !important;
-}
-
-body.cloud-authenticated .auth-only,
-body.cloud-authenticated .cloud-only {
-    display: inline-flex !important;
-}
-
-body.auth-pending .app-container {
-    display: none;
-}
-
-.auth-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    background: rgba(44, 62, 80, 0.75);
-}
-
-.auth-overlay.active {
-    display: flex;
-}
-
-.auth-card {
-    width: 100%;
-    max-width: 440px;
-    padding: 28px;
-    border-radius: var(--radius-lg);
-    background: var(--bg-primary);
-    box-shadow: var(--shadow-lg);
-}
-
-.auth-card h2 {
-    margin-bottom: 8px;
-    color: var(--text-primary);
-}
-
-.auth-card > p {
-    margin-bottom: 20px;
-    color: var(--text-secondary);
-}
-
-.auth-card .form-group {
-    margin-bottom: 16px;
-}
-
-.auth-card input {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    font: inherit;
-}
-
-.auth-actions,
-.share-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-}
-
-.auth-status,
-.share-status,
-.cloud-sync-status {
-    margin-top: 12px;
-    font-size: 0.85rem;
-}
-
-.auth-status.error,
-.share-status.error,
-.cloud-sync-status.error {
-    color: var(--danger-color);
-}
-
-.auth-status.success,
-.share-status.success,
-.cloud-sync-status.success {
-    color: var(--success-color);
-}
-
-.cloud-sync-status {
-    color: var(--text-secondary);
-}
-
 .share-panel {
     padding: 20px;
     border-radius: var(--radius-lg);
@@ -3685,10 +3595,29 @@ body.auth-pending .app-container {
     font: inherit;
 }
 
+.share-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
 .share-hint {
     margin-top: 14px;
     color: var(--text-secondary);
     font-size: 0.85rem;
+}
+
+.share-status {
+    margin-top: 12px;
+    font-size: 0.85rem;
+}
+
+.share-status.error {
+    color: var(--danger-color);
+}
+
+.share-status.success {
+    color: var(--success-color);
 }
 
 .share-preview {
@@ -3718,26 +3647,9 @@ body.auth-pending .app-container {
     color: #7A4D00;
 }
 
-body.cloud-authenticated .security-notice {
-    display: none;
-}
-
 @media (max-width: 600px) {
     .header {
         padding: 0 10px;
-    }
-
-    .user-info {
-        gap: 5px;
-    }
-
-    .user-info .auth-only {
-        padding: 6px 8px;
-        font-size: 0.75rem;
-    }
-
-    .cloud-sync-status {
-        display: none !important;
     }
 
     .main-nav {
@@ -3777,8 +3689,7 @@ body.cloud-authenticated .security-notice {
     .appointment-actions,
     .menu-actions,
     .accounts-actions,
-    .share-actions,
-    .auth-actions {
+    .share-actions {
         align-items: stretch;
         flex-direction: column;
     }
@@ -3787,14 +3698,12 @@ body.cloud-authenticated .security-notice {
     .appointment-actions button,
     .menu-actions button,
     .accounts-actions button,
-    .share-actions button,
-    .auth-actions button {
+    .share-actions button {
         width: 100%;
         justify-content: center;
     }
 
-    .share-panel,
-    .auth-card {
+    .share-panel {
         padding: 16px;
     }
 

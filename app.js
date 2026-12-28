@@ -2,24 +2,6 @@
 
 class PlannificateurMaison {
     constructor() {
-        const config = typeof window !== 'undefined' && window.PLANNIFICATEUR_SUPABASE_CONFIG
-            ? window.PLANNIFICATEUR_SUPABASE_CONFIG
-            : { url: '', anonKey: '' };
-        this.supabaseConfig = {
-            url: String(config.url || '').replace(/\/+$/, ''),
-            anonKey: String(config.anonKey || '')
-        };
-        this.cloudRequested = Boolean(this.supabaseConfig.url || this.supabaseConfig.anonKey);
-        this.cloudKeyError = this.isServiceRoleKey()
-            ? 'La clé service_role ne doit pas être utilisée dans l’application. Remplacez-la par la clé anon.'
-            : '';
-        this.cloudConfigured = Boolean(this.supabaseConfig.url && this.supabaseConfig.anonKey) && !this.cloudKeyError;
-        this.cloudAuthReady = false;
-        this.currentUser = null;
-        this.cloudSyncTimer = null;
-        this.cloudSyncInProgress = false;
-        this.cloudSyncQueued = false;
-        this.shareText = '';
         this.currentSection = 'home';
         this.currentAdminTab = 'members';
         this.currentAppointmentTab = 'upcoming';
@@ -34,7 +16,7 @@ class PlannificateurMaison {
         this.distribution = this.loadStoredData('taskDistribution', null);
         if (!this.isValidDistribution(this.distribution)) {
             if (this.distribution !== null) {
-                this.removeStoredData('taskDistribution');
+                localStorage.removeItem('taskDistribution');
             }
             this.distribution = null;
         }
@@ -51,9 +33,9 @@ class PlannificateurMaison {
         if (!this.loadStoredData('mealDurationMigrated', false)) {
             if (parseInt(this.familySettings.mealDuration, 10) === 60) {
                 this.familySettings.mealDuration = 30;
-                this.setStoredData('familySettings', JSON.stringify(this.familySettings));
+                localStorage.setItem('familySettings', JSON.stringify(this.familySettings));
             }
-            this.setStoredData('mealDurationMigrated', 'true');
+            localStorage.setItem('mealDurationMigrated', 'true');
         }
         const storedMenuPlan = this.loadStoredData('menuPlan', null);
         this.menuPlan = (storedMenuPlan && Array.isArray(storedMenuPlan.dejeuner) && Array.isArray(storedMenuPlan.diner))
@@ -180,11 +162,7 @@ class PlannificateurMaison {
         // Reminder options
         this.reminderOptions = [1, 2, 3, 4];
         
-        if (this.cloudRequested) {
-            this.initializeCloud();
-        } else {
-            this.init();
-        }
+        this.init();
     }
     
     isValidDistribution(d) {
@@ -217,8 +195,6 @@ class PlannificateurMaison {
     }
     
     init() {
-        if (this.initialized) return;
-        this.initialized = true;
         this.setupEventListeners();
         this.showSection(this.currentSection);
         this.renderAllAdminData();
@@ -631,431 +607,6 @@ class PlannificateurMaison {
         }
     }
     
-    isServiceRoleKey() {
-        if (typeof atob === 'undefined') return false;
-        const parts = this.supabaseConfig.anonKey.split('.');
-        if (parts.length !== 3) return false;
-        try {
-            const normalized = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-            const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
-            const payload = JSON.parse(atob(padded));
-            return payload.role === 'service_role';
-        } catch (error) {
-            return false;
-        }
-    }
-
-    setStoredData(key, value) {
-        if (this.cloudRequested) {
-            if (this.cloudAuthReady) this.queueCloudSave();
-            return;
-        }
-        localStorage.setItem(key, value);
-    }
-
-    removeStoredData(key) {
-        if (this.cloudRequested) return;
-        localStorage.removeItem(key);
-    }
-
-    setCloudStatus(message, type = '') {
-        const element = document.getElementById('cloudSyncStatus');
-        if (!element) return;
-        element.textContent = message;
-        element.classList.toggle('error', type === 'error');
-        element.classList.toggle('success', type === 'success');
-    }
-
-    setAuthStatus(message = '', type = '') {
-        const element = document.getElementById('authStatus');
-        if (!element) return;
-        element.textContent = message;
-        element.classList.toggle('error', type === 'error');
-        element.classList.toggle('success', type === 'success');
-    }
-
-    showAuthOverlay(message = '', type = '') {
-        document.body.classList.add('auth-pending');
-        document.body.classList.remove('cloud-authenticated');
-        document.getElementById('authOverlay')?.classList.add('active');
-        this.setAuthStatus(message, type);
-    }
-
-    hideAuthOverlay() {
-        document.getElementById('authOverlay')?.classList.remove('active');
-        document.body.classList.remove('auth-pending');
-        document.body.classList.add('cloud-authenticated');
-    }
-
-    setupAuthListeners() {
-        if (this.authListenersReady) return;
-        this.authListenersReady = true;
-        document.getElementById('authForm')?.addEventListener('submit', event => this.handleLogin(event));
-        document.getElementById('signupBtn')?.addEventListener('click', () => this.handleSignup());
-        document.getElementById('logoutBtn')?.addEventListener('click', () => this.logout());
-    }
-
-    async initializeCloud() {
-        this.setupAuthListeners();
-        this.showAuthOverlay('Vérification de la session…');
-        if (this.cloudKeyError) {
-            this.showAuthOverlay(this.cloudKeyError, 'error');
-            return;
-        }
-        if (!this.cloudConfigured) {
-            this.showAuthOverlay('La configuration Supabase est incomplète. Renseignez l’URL et la clé anon dans supabase-config.js.', 'error');
-            return;
-        }
-
-        if (!this.readAuthSession()) {
-            this.showAuthOverlay();
-            return;
-        }
-
-        try {
-            const session = await this.getValidSession();
-            if (!session) {
-                this.showAuthOverlay('Votre session a expiré. reconnectez-vous.', 'error');
-                return;
-            }
-            const user = await this.getAuthUser(session);
-            await this.completeCloudLogin(session, user);
-        } catch (error) {
-            this.clearAuthSession();
-            this.showAuthOverlay('Impossible de restaurer la session. reconnectez-vous.', 'error');
-        }
-    }
-
-    readAuthSession() {
-        try {
-            const raw = sessionStorage.getItem('plannificateurAuth');
-            if (!raw) return null;
-            const session = JSON.parse(raw);
-            return session && session.access_token ? session : null;
-        } catch (error) {
-            return null;
-        }
-    }
-
-    saveAuthSession(payload) {
-        const previous = this.readAuthSession();
-        const user = payload.user || (previous ? previous.user : null);
-        if (!payload.access_token || !user) {
-            throw new Error('Réponse d’authentification invalide.');
-        }
-        const session = {
-            access_token: payload.access_token,
-            refresh_token: payload.refresh_token || (previous ? previous.refresh_token : '') || '',
-            expires_at: Date.now() + (Number(payload.expires_in) || 3600) * 1000,
-            user
-        };
-        sessionStorage.setItem('plannificateurAuth', JSON.stringify(session));
-        return session;
-    }
-
-    clearAuthSession() {
-        try {
-            sessionStorage.removeItem('plannificateurAuth');
-        } catch (error) {
-            return;
-        }
-    }
-
-    async authRequest(path, body) {
-        const response = await fetch(`${this.supabaseConfig.url}/auth/v1/${path}`, {
-            method: 'POST',
-            headers: {
-                apikey: this.supabaseConfig.anonKey,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(body)
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(payload.error_description || payload.msg || payload.message || 'Authentification impossible.');
-        }
-        return payload;
-    }
-
-    async refreshAuthSession(refreshToken) {
-        const payload = await this.authRequest('token?grant_type=refresh_token', { refresh_token: refreshToken });
-        return this.saveAuthSession(payload);
-    }
-
-    async getValidSession() {
-        const session = this.readAuthSession();
-        if (!session) return null;
-        if (!session.expires_at || session.expires_at > Date.now() + 60000) return session;
-        if (!session.refresh_token) return null;
-        try {
-            return await this.refreshAuthSession(session.refresh_token);
-        } catch (error) {
-            this.clearAuthSession();
-            return null;
-        }
-    }
-
-    async getAuthUser(session) {
-        const response = await fetch(`${this.supabaseConfig.url}/auth/v1/user`, {
-            headers: {
-                apikey: this.supabaseConfig.anonKey,
-                Authorization: `Bearer ${session.access_token}`
-            }
-        });
-        if (!response.ok) throw new Error('Session Supabase invalide.');
-        return response.json();
-    }
-
-    async handleLogin(event) {
-        event.preventDefault();
-        const email = document.getElementById('authEmail').value.trim();
-        const password = document.getElementById('authPassword').value;
-        const button = document.getElementById('loginBtn');
-        if (!email || !password) {
-            this.setAuthStatus('Renseignez votre e-mail et votre mot de passe.', 'error');
-            return;
-        }
-        button.disabled = true;
-        this.setAuthStatus('Connexion en cours…');
-        try {
-            const payload = await this.authRequest('token?grant_type=password', { email, password });
-            const session = this.saveAuthSession(payload);
-            await this.completeCloudLogin(session, payload.user);
-        } catch (error) {
-            this.setAuthStatus(error.message || 'Connexion impossible.', 'error');
-        } finally {
-            button.disabled = false;
-        }
-    }
-
-    async handleSignup() {
-        const email = document.getElementById('authEmail').value.trim();
-        const password = document.getElementById('authPassword').value;
-        const button = document.getElementById('signupBtn');
-        if (!email || password.length < 8) {
-            this.setAuthStatus('Renseignez un e-mail et un mot de passe d’au moins 8 caractères.', 'error');
-            return;
-        }
-        button.disabled = true;
-        this.setAuthStatus('Création du compte…');
-        try {
-            const payload = await this.authRequest('signup', { email, password });
-            if (payload.access_token && payload.user) {
-                const session = this.saveAuthSession(payload);
-                await this.completeCloudLogin(session, payload.user);
-            } else {
-                this.setAuthStatus('Compte créé. Vérifiez votre e-mail pour confirmer votre inscription.', 'success');
-            }
-        } catch (error) {
-            this.setAuthStatus(error.message || 'Création du compte impossible.', 'error');
-        } finally {
-            button.disabled = false;
-        }
-    }
-
-    async completeCloudLogin(session, user) {
-        this.currentUser = user;
-        this.cloudAuthReady = true;
-        this.setCloudStatus('Connexion…');
-        await this.loadCloudData();
-        document.getElementById('authPassword').value = '';
-        if (!this.initialized) {
-            this.init();
-        } else {
-            this.renderAllAdminData();
-            this.renderTasks();
-            this.renderDistribution();
-            this.renderStock();
-        }
-        this.hideAuthOverlay();
-        this.setCloudStatus('Synchronisé', 'success');
-    }
-
-    async logout() {
-        const session = this.readAuthSession();
-        if (session) {
-            try {
-                await fetch(`${this.supabaseConfig.url}/auth/v1/logout`, {
-                    method: 'POST',
-                    headers: {
-                        apikey: this.supabaseConfig.anonKey,
-                        Authorization: `Bearer ${session.access_token}`
-                    }
-                });
-            } catch (error) {
-                console.warn('Déconnexion Supabase impossible.');
-            }
-        }
-        this.clearAuthSession();
-        this.cloudAuthReady = false;
-        this.currentUser = null;
-        this.clearLocalData();
-        window.location.reload();
-    }
-
-    async cloudRequest(path, options = {}) {
-        const session = await this.getValidSession();
-        if (!session) {
-            this.cloudAuthReady = false;
-            this.showAuthOverlay('Votre session a expiré. reconnectez-vous.', 'error');
-            throw new Error('Session Supabase expirée.');
-        }
-        const response = await fetch(`${this.supabaseConfig.url}/rest/v1/${path}`, {
-            ...options,
-            headers: {
-                apikey: this.supabaseConfig.anonKey,
-                Authorization: `Bearer ${session.access_token}`,
-                'Content-Type': 'application/json',
-                ...(options.headers || {})
-            }
-        });
-        if (response.status === 401) {
-            this.clearAuthSession();
-            this.cloudAuthReady = false;
-            this.showAuthOverlay('Votre session a expiré. reconnectez-vous.', 'error');
-        }
-        if (!response.ok) {
-            throw new Error(`Erreur Supabase ${response.status}.`);
-        }
-        return response;
-    }
-
-    async loadCloudData() {
-        const localSnapshot = this.serializeData();
-        const hasLocalData = this.hasLocalData();
-        const response = await this.cloudRequest(`plannificateur_data?user_id=eq.${encodeURIComponent(this.currentUser.id)}&select=data,updated_at&limit=1`);
-        const rows = await response.json();
-        if (Array.isArray(rows) && rows.length > 0 && rows[0].data) {
-            const cloudData = rows[0].data;
-            const differs = hasLocalData && JSON.stringify(localSnapshot) !== JSON.stringify(cloudData);
-            if (differs) {
-                const useCloud = confirm('Des données locales différentes ont été détectées. OK : effacer les données locales et utiliser Supabase. Annuler : importer les données locales dans Supabase.');
-                if (!useCloud) {
-                    this.applyCloudData(localSnapshot);
-                    const imported = await this.syncCloudData();
-                    if (!imported) throw new Error('Impossible d’importer les données locales.');
-                    this.clearLocalData();
-                    return;
-                }
-            }
-            this.applyCloudData(cloudData);
-            this.clearLocalData();
-            return;
-        }
-        const synced = await this.syncCloudData();
-        if (!synced) throw new Error('Impossible d’initialiser les données Supabase.');
-        this.clearLocalData();
-    }
-
-    applyCloudData(data) {
-        const source = data && typeof data === 'object' ? data : {};
-        this.members = Array.isArray(source.members) ? source.members : [];
-        this.stores = Array.isArray(source.stores) ? source.stores : [];
-        this.meals = Array.isArray(source.meals) ? source.meals : [];
-        this.appointments = Array.isArray(source.appointments) ? source.appointments : [];
-        this.medicationOrders = Array.isArray(source.medicationOrders) ? source.medicationOrders : [];
-        this.houseTasks = Array.isArray(source.houseTasks) ? source.houseTasks : [];
-        this.distribution = this.isValidDistribution(source.taskDistribution) ? source.taskDistribution : null;
-        this.foods = Array.isArray(source.foods) ? source.foods : [];
-        this.rituals = source.rituals && typeof source.rituals === 'object' && !Array.isArray(source.rituals)
-            ? { morning: source.rituals.morning || {}, evening: source.rituals.evening || {} }
-            : { morning: {}, evening: {} };
-        this.leisures = Array.isArray(source.leisures) ? source.leisures : [];
-        this.familySettings = source.familySettings && typeof source.familySettings === 'object' && !Array.isArray(source.familySettings)
-            ? source.familySettings
-            : { lunchTime: '12:00', dinnerTime: '19:00', prepDuration: 30, mealDuration: 30 };
-        this.menuPlan = source.menuPlan && Array.isArray(source.menuPlan.dejeuner) && Array.isArray(source.menuPlan.diner)
-            ? source.menuPlan
-            : { dejeuner: Array(7).fill(''), diner: Array(7).fill('') };
-        this.importedShopping = source.importedShopping && Array.isArray(source.importedShopping.groups)
-            ? source.importedShopping
-            : null;
-        this.accountEntries = Array.isArray(source.accountEntries) ? source.accountEntries : [];
-        this.accountBaseBalances = source.accountBaseBalances && typeof source.accountBaseBalances === 'object' && !Array.isArray(source.accountBaseBalances)
-            ? source.accountBaseBalances
-            : {};
-        this.agendaSeed = parseInt(source.agendaSeed, 10) || 0;
-    }
-
-    serializeData() {
-        return {
-            members: this.members,
-            stores: this.stores,
-            meals: this.meals,
-            menuPlan: this.menuPlan,
-            importedShopping: this.importedShopping,
-            appointments: this.appointments,
-            medicationOrders: this.medicationOrders,
-            houseTasks: this.houseTasks,
-            taskDistribution: this.distribution,
-            foods: this.foods,
-            rituals: this.rituals,
-            leisures: this.leisures,
-            familySettings: this.familySettings,
-            accountEntries: this.accountEntries,
-            accountBaseBalances: this.accountBaseBalances,
-            agendaSeed: this.agendaSeed
-        };
-    }
-
-    queueCloudSave() {
-        if (!this.cloudAuthReady || !this.currentUser) return;
-        this.cloudSyncQueued = true;
-        this.setCloudStatus('Modifications en attente…');
-        clearTimeout(this.cloudSyncTimer);
-        this.cloudSyncTimer = setTimeout(() => this.syncCloudData(), 500);
-    }
-
-    async syncCloudData() {
-        if (!this.cloudAuthReady || !this.currentUser) return false;
-        if (this.cloudSyncInProgress) {
-            this.cloudSyncQueued = true;
-            return false;
-        }
-        this.cloudSyncInProgress = true;
-        this.cloudSyncQueued = false;
-        try {
-            await this.cloudRequest('plannificateur_data', {
-                method: 'POST',
-                headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-                body: JSON.stringify({
-                    user_id: this.currentUser.id,
-                    data: this.serializeData(),
-                    updated_at: new Date().toISOString()
-                })
-            });
-            this.setCloudStatus('Synchronisé', 'success');
-            return true;
-        } catch (error) {
-            this.setCloudStatus('Synchronisation impossible', 'error');
-            return false;
-        } finally {
-            this.cloudSyncInProgress = false;
-            if (this.cloudSyncQueued) {
-                this.cloudSyncQueued = false;
-                this.queueCloudSave();
-            }
-        }
-    }
-
-    hasLocalData() {
-        return [
-            'members', 'stores', 'meals', 'menuPlan', 'importedShopping', 'appointments',
-            'medicationOrders', 'houseTasks', 'taskDistribution', 'foods', 'rituals',
-            'leisures', 'familySettings', 'accountEntries', 'accountBaseBalances'
-        ].some(key => localStorage.getItem(key) !== null);
-    }
-
-    clearLocalData() {
-        const keys = [
-            'members', 'stores', 'meals', 'menuPlan', 'importedShopping', 'appointments',
-            'medicationOrders', 'houseTasks', 'taskDistribution', 'foods', 'rituals',
-            'leisures', 'familySettings', 'accountEntries', 'accountBaseBalances',
-            'accountBaseBalance', 'agendaSeed', 'mealDurationMigrated'
-        ];
-        keys.forEach(key => localStorage.removeItem(key));
-    }
-
     setShareStatus(message = '', type = '') {
         const element = document.getElementById('shareStatus');
         if (!element) return;
@@ -3608,7 +3159,7 @@ class PlannificateurMaison {
             balances[name] = 0;
         });
         balances['Compte commun'] = legacy;
-        this.removeStoredData('accountBaseBalance');
+        localStorage.removeItem('accountBaseBalance');
         return balances;
     }
 
@@ -5733,7 +5284,7 @@ class PlannificateurMaison {
 
     regenerateAgenda() {
         this.agendaSeed = this.getAgendaSeed() + 1;
-        this.setStoredData('agendaSeed', JSON.stringify(this.agendaSeed));
+        localStorage.setItem('agendaSeed', JSON.stringify(this.agendaSeed));
         this.renderAgenda();
     }
 
@@ -6445,10 +5996,6 @@ class PlannificateurMaison {
 
     // ===== Data Management =====
     saveData() {
-        if (this.cloudRequested) {
-            if (this.cloudAuthReady) this.queueCloudSave();
-            return;
-        }
         localStorage.setItem('members', JSON.stringify(this.members));
         localStorage.setItem('stores', JSON.stringify(this.stores));
         localStorage.setItem('meals', JSON.stringify(this.meals));

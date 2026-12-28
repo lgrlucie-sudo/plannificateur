@@ -19,10 +19,6 @@
                 <div class="user-info">
                     <span class="user-name">Lucie</span>
                     <i class="fas fa-user-circle"></i>
-                    <span id="cloudSyncStatus" class="cloud-sync-status cloud-only" aria-live="polite"></span>
-                    <button type="button" class="btn-secondary auth-only" id="logoutBtn">
-                        <i class="fas fa-right-from-bracket"></i> Déconnexion
-                    </button>
                 </div>
             </div>
         </header>
@@ -480,7 +476,7 @@
                 </div>
 
                 <p class="security-notice" id="localSecurityNotice">
-                    <i class="fas fa-triangle-exclamation"></i> Mode local : les Comptes sont stockés dans ce navigateur sans chiffrement applicatif. Configurez Supabase pour une synchronisation protégée.
+                    <i class="fas fa-triangle-exclamation"></i> Mode local : les Comptes sont stockés dans ce navigateur sans chiffrement applicatif. Évitez de saisir des données sensibles sur un appareil partagé.
                 </p>
 
                 <!-- Comptes Tabs (générées dynamiquement) -->
@@ -1369,32 +1365,9 @@
         </div>
     </div>
 
-    <div id="authOverlay" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-        <div class="auth-card">
-            <h2 id="authTitle">Connexion sécurisée</h2>
-            <p>Connectez-vous pour accéder à vos plannings et à vos Comptes synchronisés.</p>
-            <form id="authForm">
-                <div class="form-group">
-                    <label for="authEmail">Adresse e-mail</label>
-                    <input type="email" id="authEmail" autocomplete="username" required>
-                </div>
-                <div class="form-group">
-                    <label for="authPassword">Mot de passe</label>
-                    <input type="password" id="authPassword" autocomplete="current-password" minlength="8" required>
-                </div>
-                <div class="auth-actions">
-                    <button type="submit" class="btn-primary" id="loginBtn">Se connecter</button>
-                    <button type="button" class="btn-secondary" id="signupBtn">Créer un compte</button>
-                </div>
-            </form>
-            <p id="authStatus" class="auth-status" aria-live="polite"></p>
-        </div>
-    </div>
-
     <!-- Print-only planning view -->
     <div id="printArea" class="print-area"></div>
 
-    <script src="supabase-config.js"></script>
     <script src="app.js"></script>
 </body>
 </html>
