@@ -787,6 +787,31 @@ body {
 }
 
 /* Calendar Styles */
+.calendar-pdf-actions {
+    max-width: 800px;
+    margin: 0 auto 16px;
+}
+
+.calendar-pdf-status {
+    margin: 8px 0 0;
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+}
+
+.calendar-pdf-status:empty {
+    display: none;
+}
+
+.calendar-pdf-status.error {
+    color: var(--danger-color);
+    font-weight: 600;
+}
+
+.calendar-pdf-status.success {
+    color: #2E7D32;
+    font-weight: 600;
+}
+
 .calendar-container {
     background-color: var(--bg-primary);
     border-radius: var(--radius-lg);

@@ -298,6 +298,13 @@
 
                     <!-- Calendar Tab -->
                     <div id="calendar" class="appointment-tab-pane">
+                        <div class="calendar-pdf-actions no-print">
+                            <button type="button" class="btn-secondary" id="exportCalendarPdfBtn">
+                                <i class="fas fa-file-pdf"></i>
+                                Exporter le mois en PDF
+                            </button>
+                            <p id="calendarPdfStatus" class="calendar-pdf-status" role="status" aria-live="polite"></p>
+                        </div>
                         <div class="calendar-container" id="calendarContainer">
                             <div class="calendar-header">
                                 <button class="calendar-nav" id="prevMonth"><i class="fas fa-chevron-left"></i></button>

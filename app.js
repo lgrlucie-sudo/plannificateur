@@ -445,6 +445,10 @@ class PlannificateurMaison {
         document.getElementById('nextMonth')?.addEventListener('click', () => {
             this.navigateCalendar(1);
         });
+
+        document.getElementById('exportCalendarPdfBtn')?.addEventListener('click', () => {
+            this.exportCalendarPdf();
+        });
         
         // House task tabs
         document.querySelectorAll('.task-tab-btn').forEach(btn => {
@@ -2425,24 +2429,7 @@ class PlannificateurMaison {
     // ===== Calendar Management =====
     currentCalendarDate = new Date();
     
-    renderCalendar() {
-        const container = document.getElementById('calendarDays');
-        const title = document.getElementById('calendarTitle');
-        
-        const year = this.currentCalendarDate.getFullYear();
-        const month = this.currentCalendarDate.getMonth();
-        
-        // Update title
-        const monthName = this.months[month];
-        title.textContent = `${monthName} ${year}`;
-        
-        // Get first day of month and total days
-        const firstDay = new Date(year, month, 1);
-        const lastDay = new Date(year, month + 1, 0);
-        const startingDay = firstDay.getDay();
-        const totalDays = lastDay.getDate();
-        
-        // Get appointments and medication orders for this month
+    getCalendarMonthData(year, month) {
         const monthAppointments = this.appointments.filter(appt => {
             if (appt.date) {
                 const apptDate = new Date(appt.date);
@@ -2450,7 +2437,6 @@ class PlannificateurMaison {
             }
             return false;
         });
-        
         const monthMedications = this.medicationOrders.filter(order => {
             if (order.startDate && order.nextOrderDate) {
                 const nextDate = new Date(order.nextOrderDate);
@@ -2458,7 +2444,6 @@ class PlannificateurMaison {
             }
             return false;
         });
-        
         const monthReminders = this.medicationOrders.filter(order => {
             const lead = order.reminderMonths ?? 2;
             if (lead <= 0 || !order.startDate || !order.nextOrderDate) return false;
@@ -2466,7 +2451,6 @@ class PlannificateurMaison {
             const reminderDate = new Date(nextDate.getFullYear(), nextDate.getMonth() - lead, 1);
             return reminderDate.getFullYear() === year && reminderDate.getMonth() === month;
         });
-        
         const now = new Date();
         const upcomingYear = appt => appt.targetYear || (appt.targetMonth >= now.getMonth() ? now.getFullYear() : now.getFullYear() + 1);
         const monthUpcoming = this.appointments.filter(appt => {
@@ -2478,7 +2462,28 @@ class PlannificateurMaison {
             const reminderDate = new Date(upcomingYear(appt), appt.targetMonth - appt.reminderMonths, 1);
             return reminderDate.getFullYear() === year && reminderDate.getMonth() === month;
         });
+        return { monthAppointments, monthMedications, monthReminders, monthUpcoming, monthUpcomingReminders, upcomingYear };
+    }
+
+    renderCalendar() {
+        const container = document.getElementById('calendarDays');
+        const title = document.getElementById('calendarTitle');
+
+        const year = this.currentCalendarDate.getFullYear();
+        const month = this.currentCalendarDate.getMonth();
+
+        // Update title
+        const monthName = this.months[month];
+        title.textContent = `${monthName} ${year}`;
+
+        // Get first day of month and total days
+        const firstDay = new Date(year, month, 1);
+        const lastDay = new Date(year, month + 1, 0);
+        const startingDay = firstDay.getDay();
+        const totalDays = lastDay.getDate();
         
+        const { monthAppointments, monthMedications, monthReminders, monthUpcoming, monthUpcomingReminders } = this.getCalendarMonthData(year, month);
+
         // Create calendar days
         let html = '';
         
@@ -2561,6 +2566,253 @@ class PlannificateurMaison {
         container.innerHTML = html;
     }
     
+    pdfTextHex(value) {
+        const special = {
+            '€': 128, '‘': 145, '’': 146, '“': 147, '”': 148,
+            '•': 149, '–': 150, '—': 151, '…': 133, 'œ': 156, 'Œ': 140
+        };
+        let hex = '';
+        const text = String(value ?? '').replace(/[\r\n\t]+/g, ' ');
+        for (const char of text) {
+            const code = char.codePointAt(0);
+            let byte = special[char];
+            if (byte === undefined && ((code >= 32 && code <= 126) || (code >= 160 && code <= 255))) {
+                byte = code;
+            }
+            if (byte === undefined) byte = 63;
+            hex += byte.toString(16).padStart(2, '0').toUpperCase();
+        }
+        return `<${hex}>`;
+    }
+
+    pdfWrapText(value, maxChars) {
+        const words = String(value ?? '').split(/\s+/).filter(Boolean);
+        const lines = [];
+        let current = '';
+        words.forEach(word => {
+            if (word.length > maxChars) {
+                if (current) {
+                    lines.push(current);
+                    current = '';
+                }
+                for (let index = 0; index < word.length; index += maxChars) {
+                    const part = word.slice(index, index + maxChars);
+                    if (part.length === maxChars) lines.push(part);
+                    else current = part;
+                }
+                return;
+            }
+            const candidate = current ? `${current} ${word}` : word;
+            if (candidate.length > maxChars && current) {
+                lines.push(current);
+                current = word;
+            } else {
+                current = candidate;
+            }
+        });
+        if (current) lines.push(current);
+        return lines.length > 0 ? lines : [''];
+    }
+
+    createPdfBlob(pages) {
+        const objects = [];
+        const pageIds = pages.map((page, index) => 5 + index * 2);
+        objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+        objects[2] = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`;
+        objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+        objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+        pages.forEach((content, index) => {
+            const pageId = pageIds[index];
+            const contentId = pageId + 1;
+            const stream = `${content}\n`;
+            objects[pageId] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`;
+            objects[contentId] = `<< /Length ${stream.length} >>\nstream\n${stream}endstream`;
+        });
+        let pdf = '%PDF-1.4\n';
+        const offsets = [0];
+        for (let index = 1; index < objects.length; index++) {
+            offsets[index] = pdf.length;
+            pdf += `${index} 0 obj\n${objects[index]}\nendobj\n`;
+        }
+        const xrefOffset = pdf.length;
+        pdf += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+        for (let index = 1; index < objects.length; index++) {
+            pdf += `${String(offsets[index]).padStart(10, '0')} 00000 n \n`;
+        }
+        pdf += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+        return new Blob([pdf], { type: 'application/pdf' });
+    }
+
+    getCalendarPdfEvents(year, month) {
+        const data = this.getCalendarMonthData(year, month);
+        const events = [];
+        const personName = personIndex => personIndex !== null && personIndex !== undefined
+            ? this.members[personIndex]?.name || ''
+            : '';
+        const addEvent = (date, time, title, person, location, category, rgb) => {
+            if (!date || isNaN(date.getTime())) return;
+            events.push({
+                sortDate: date.getTime(),
+                dateLabel: `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`,
+                timeLabel: time || '',
+                title: title || 'Événement',
+                person: person || '',
+                location: location || '',
+                category,
+                rgb
+            });
+        };
+        data.monthAppointments.forEach(appt => {
+            addEvent(new Date(appt.date), appt.time || '', appt.title || 'Rendez-vous', personName(appt.personIndex), appt.location || '', 'Rendez-vous', [0.161, 0.502, 0.725]);
+        });
+        data.monthUpcoming.forEach(appt => {
+            const targetYear = data.upcomingYear(appt);
+            addEvent(new Date(targetYear, appt.targetMonth, 1), 'À planifier', appt.title || 'Rendez-vous', personName(appt.personIndex), '', 'À planifier', [0.608, 0.349, 0.714]);
+        });
+        data.monthMedications.forEach(order => {
+            addEvent(new Date(order.nextOrderDate), '', order.medicationName || 'Médicament', personName(order.personIndex), '', 'Commande', [0.153, 0.682, 0.376]);
+        });
+        data.monthReminders.forEach(order => {
+            const lead = order.reminderMonths ?? 2;
+            const nextDate = new Date(order.nextOrderDate);
+            const reminderDate = new Date(nextDate.getFullYear(), nextDate.getMonth() - lead, 1);
+            addEvent(reminderDate, '', `Prendre RDV ${order.medicationName || ''}`, personName(order.personIndex), '', 'Rappel', [0.902, 0.494, 0.133]);
+        });
+        data.monthUpcomingReminders.forEach(appt => {
+            const reminderDate = new Date(data.upcomingYear(appt), appt.targetMonth - appt.reminderMonths, 1);
+            addEvent(reminderDate, '', `Prendre RDV ${appt.title || ''}`, personName(appt.personIndex), '', 'Rappel', [0.902, 0.494, 0.133]);
+        });
+        return events.sort((a, b) => a.sortDate - b.sortDate || a.title.localeCompare(b.title));
+    }
+
+    createCalendarPdf(year, month) {
+        const events = this.getCalendarPdfEvents(year, month);
+        const pages = [];
+        let operations = [];
+        let y = 800;
+        const primary = '0.424 0.388 1.000';
+        const dark = '0.173 0.243 0.314';
+        const formatColor = values => values.map(value => value.toFixed(3)).join(' ');
+        const startNewPage = () => {
+            if (operations.length > 0) pages.push(operations.join('\n'));
+            operations = [];
+            y = 800;
+        };
+        const ensureSpace = (needed = 18) => {
+            if (y - needed < 42) startNewPage();
+        };
+        const drawText = (text, font, size, color, x, lineY) => {
+            operations.push(`${color} rg`);
+            operations.push(`BT /${font} ${size} Tf 1 0 0 1 ${x} ${lineY.toFixed(2)} Tm ${this.pdfTextHex(text)} Tj ET`);
+        };
+        const addLine = (text, font = 'F1', size = 10, color = dark, x = 42) => {
+            ensureSpace(size + 6);
+            drawText(text, font, size, color, x, y);
+            y -= size + 5;
+        };
+        const addColumnHeader = () => {
+            ensureSpace(20);
+            const backgroundY = y - 3;
+            operations.push(`0.940 0.940 0.940 rg 42 ${backgroundY.toFixed(2)} 511 18 re f`);
+            operations.push(`${primary} rg 42 ${backgroundY.toFixed(2)} 4 18 re f`);
+            drawText('Date', 'F2', 9, dark, 52, y);
+            drawText('Heure', 'F2', 9, dark, 140, y);
+            drawText('Événement', 'F2', 9, dark, 225, y);
+            drawText('Type', 'F2', 9, dark, 455, y);
+            y -= 20;
+        };
+        const addEventRow = event => {
+            const color = formatColor(event.rgb);
+            const background = formatColor(event.rgb.map(value => value * 0.08 + 0.92));
+            const details = [event.title, event.person ? `(${event.person})` : '', event.location].filter(Boolean).join(' ');
+            const lines = this.pdfWrapText(details, 38);
+            lines.forEach((line, index) => {
+                ensureSpace(15);
+                const backgroundY = y - 3;
+                operations.push(`${background} rg 42 ${backgroundY.toFixed(2)} 511 15 re f`);
+                operations.push(`${color} rg 42 ${backgroundY.toFixed(2)} 4 15 re f`);
+                if (index === 0) {
+                    drawText(event.dateLabel, 'F1', 9, dark, 52, y);
+                    drawText(event.timeLabel, 'F1', 9, dark, 140, y);
+                    drawText(event.category, 'F2', 9, color, 455, y);
+                }
+                drawText(line, 'F1', 9, dark, 225, y);
+                y -= 15;
+            });
+            y -= 3;
+        };
+
+        operations.push(`${primary} rg 42 812 511 4 re f`);
+        addLine(`Rendez-vous — ${this.months[month]} ${year}`, 'F2', 18, primary);
+        addLine(`Généré le ${new Date().toLocaleDateString('fr-FR')}`, 'F1', 9);
+        y -= 10;
+        addColumnHeader();
+        if (events.length === 0) {
+            addLine('Aucun événement ce mois-ci.', 'F1', 10, dark, 52);
+        } else {
+            events.forEach(event => addEventRow(event));
+        }
+        if (operations.length > 0) pages.push(operations.join('\n'));
+
+        return {
+            blob: this.createPdfBlob(pages),
+            fileName: `rendez-vous-${year}-${String(month + 1).padStart(2, '0')}.pdf`,
+            title: `Rendez-vous — ${this.months[month]} ${year}`
+        };
+    }
+
+    setCalendarPdfStatus(message = '', type = '') {
+        const element = document.getElementById('calendarPdfStatus');
+        if (!element) return;
+        element.textContent = message;
+        element.classList.toggle('error', type === 'error');
+        element.classList.toggle('success', type === 'success');
+    }
+
+    downloadCalendarPdf(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async exportCalendarPdf() {
+        const year = this.currentCalendarDate.getFullYear();
+        const month = this.currentCalendarDate.getMonth();
+        const { blob, fileName, title } = this.createCalendarPdf(year, month);
+        const fallbackDownload = () => {
+            this.downloadCalendarPdf(blob, fileName);
+            this.setCalendarPdfStatus('PDF téléchargé. Joignez-le à votre message WhatsApp.', 'success');
+        };
+        if (typeof File === 'undefined' || typeof navigator === 'undefined' || !navigator.share) {
+            fallbackDownload();
+            return;
+        }
+        const file = new File([blob], fileName, { type: 'application/pdf' });
+        let canShareFiles = false;
+        try {
+            canShareFiles = navigator.canShare ? navigator.canShare({ files: [file] }) : true;
+        } catch (error) {
+            canShareFiles = false;
+        }
+        if (!canShareFiles) {
+            fallbackDownload();
+            return;
+        }
+        try {
+            await navigator.share({ title, text: title, files: [file] });
+            this.setCalendarPdfStatus('Partage ouvert. Choisissez WhatsApp ou votre application de chat.', 'success');
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            this.downloadCalendarPdf(blob, fileName);
+            this.setCalendarPdfStatus('Partage impossible : le PDF a été téléchargé.', 'error');
+        }
+    }
+
     navigateCalendar(direction) {
         this.currentCalendarDate.setMonth(this.currentCalendarDate.getMonth() + direction);
         this.renderCalendar();
