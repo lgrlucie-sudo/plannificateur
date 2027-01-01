@@ -2041,6 +2041,29 @@ class PlannificateurMaison {
         return `${formatted} ${match[2]}`.trim();
     }
 
+    getShoppingIngredientParts(suffix) {
+        const units = [
+            'cuillère à soupe', 'cuillère à café', 'cuillères à soupe', 'cuillères à café',
+            'c. à soupe', 'c. à café', 'pièce(s)', 'boîte(s)', 'brique(s)', 'bouteille(s)',
+            'barquette(s)', 'paquet(s)', 'sachet(s)', 'pincée(s)', 'tranche(s)', 'tranches', 'tranche',
+            'filet(s)', 'filets', 'filet', 'botte(s)', 'bottes', 'botte', 'bouteilles', 'bouteille', 'boîtes', 'boîte',
+            'briques', 'brique', 'barquettes', 'barquette', 'paquets', 'paquet', 'sachets', 'sachet',
+            'pots', 'pot', 'tasses', 'tasse', 'pincées', 'pincée', 'pièces', 'pièce', 'unités', 'unité',
+            'kg', 'mg', 'cl', 'ml', 'g', 'l'
+        ];
+        const lower = suffix.toLowerCase();
+        const unit = [...units].sort((a, b) => b.length - a.length).find(candidate => {
+            const candidateLower = candidate.toLowerCase();
+            return lower.startsWith(candidateLower) &&
+                (lower.length === candidateLower.length || /\s/.test(lower[candidateLower.length]));
+        });
+        if (!unit) return { unit: '', label: suffix };
+        const label = suffix.slice(unit.length).trim()
+            .replace(/^(?:(?:de|des|du)\s+)?(?:d['’]|l['’]|le\s+|la\s+|les\s+)?/i, '')
+            .trim();
+        return { unit, label };
+    }
+
     parseShoppingIngredient(ingredient) {
         const match = String(ingredient).trim().match(/^(\d+(?:[.,]\d+)?)\s*(.+)$/);
         if (!match) return null;
@@ -2049,6 +2072,7 @@ class PlannificateurMaison {
         return {
             quantity: parseFloat(match[1].replace(',', '.')),
             suffix,
+            ...this.getShoppingIngredientParts(suffix),
             key: this.normalizeText(suffix).replace(/\s+/g, ' ').trim()
         };
     }
@@ -2061,6 +2085,7 @@ class PlannificateurMaison {
     formatShoppingIngredient(quantity, suffix) {
         const formatted = this.formatShoppingQuantity(quantity);
         if (quantity <= 1 || !Number.isInteger(quantity)) return `${formatted} ${suffix}`;
+        if (/^[a-zA-ZÀ-ÿ]+\(s\)/.test(suffix)) return `${formatted} ${suffix}`;
         const countableUnit = suffix.match(/^(tranches?|filets?|bott(e|es)|pots?|bouteilles?|boîtes?|paquets?|sachets?|tasses?|pincées?)\b/i);
         if (countableUnit && !/(s|x)$/i.test(countableUnit[1])) {
             return `${formatted} ${countableUnit[1]}s${suffix.slice(countableUnit[1].length)}`;
@@ -2075,6 +2100,117 @@ class PlannificateurMaison {
         if (/ou$/i.test(word)) plural = `${word.slice(0, -2)}x`;
         else if (/(eau|au|eu)$/i.test(word)) plural = `${word}x`;
         return `${formatted} ${plural}${match[2]}`;
+    }
+
+    normalizeStockLabel(value) {
+        const normalized = this.normalizeText(String(value || '').replace(/\([^)]*\)/g, ' '))
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim();
+        const words = normalized.split(' ').filter(Boolean).map(word => {
+            if (word === 'pois' || word === 'gras') return word;
+            if (word.length > 3 && /[sx]$/.test(word)) return word.slice(0, -1);
+            return word;
+        });
+        return words.join(' ')
+            .replace(/^compote de .*$/, 'compote')
+            .replace(/^fruit de saison$/, 'fruit')
+            .replace(/^legume de saison$/, 'legume');
+    }
+
+    getStockUnitInfo(unit) {
+        const compact = this.normalizeText(unit || '').replace(/[^a-z0-9]/g, '');
+        const groups = [
+            { group: 'weight', factor: 1, units: ['g', 'gramme', 'grammes'] },
+            { group: 'weight', factor: 1000, units: ['kg', 'kilogramme', 'kilogrammes'] },
+            { group: 'weight', factor: 0.001, units: ['mg', 'milligramme', 'milligrammes'] },
+            { group: 'volume', factor: 1, units: ['ml', 'millilitre', 'millilitres'] },
+            { group: 'volume', factor: 10, units: ['cl', 'centilitre', 'centilitres'] },
+            { group: 'volume', factor: 1000, units: ['l', 'litre', 'litres'] },
+            { group: 'count:piece', factor: 1, units: ['', 'piece', 'pieces', 'unite', 'unites'] },
+            { group: 'count:boite', factor: 1, units: ['boite', 'boites'] },
+            { group: 'count:brique', factor: 1, units: ['brique', 'briques'] },
+            { group: 'count:bouteille', factor: 1, units: ['bouteille', 'bouteilles'] },
+            { group: 'count:barquette', factor: 1, units: ['barquette', 'barquettes'] },
+            { group: 'count:paquet', factor: 1, units: ['paquet', 'paquets'] },
+            { group: 'count:sachet', factor: 1, units: ['sachet', 'sachets'] },
+            { group: 'count:pot', factor: 1, units: ['pot', 'pots'] },
+            { group: 'count:tasse', factor: 1, units: ['tasse', 'tasses'] },
+            { group: 'count:pincee', factor: 1, units: ['pincee', 'pincees'] },
+            { group: 'count:tranche', factor: 1, units: ['tranche', 'tranches'] },
+            { group: 'count:filet', factor: 1, units: ['filet', 'filets'] },
+            { group: 'count:botte', factor: 1, units: ['botte', 'bottes'] },
+            { group: 'volume', factor: 15, units: ['casoupe', 'cuillereasoupe'] },
+            { group: 'volume', factor: 5, units: ['cacafe', 'cuillereacafe'] }
+        ];
+        const match = groups.find(entry => entry.units.includes(compact));
+        return match ? { group: match.group, factor: match.factor } : { group: `unit:${compact}`, factor: 1 };
+    }
+
+    convertStockQuantity(quantity, fromUnit, toUnit) {
+        const value = Number(quantity);
+        if (!Number.isFinite(value)) return null;
+        const from = this.getStockUnitInfo(fromUnit);
+        const to = this.getStockUnitInfo(toUnit);
+        if (from.group !== to.group) return null;
+        return value * from.factor / to.factor;
+    }
+
+    getUsableStockEntries() {
+        return (Array.isArray(this.foods) ? this.foods : [])
+            .filter(food => food && Number(food.quantity) > 0)
+            .map((food, index) => ({
+                food,
+                index,
+                remaining: Number(food.quantity),
+                expiry: this.getExpiryInfo(food)
+            }))
+            .filter(entry => entry.expiry.status !== 'expired');
+    }
+
+    getStockEntriesForParts(parts, stockEntries, ignoreUnit = false) {
+        const label = this.normalizeStockLabel(parts?.label || '');
+        if (!label) return [];
+        const unitGroup = this.getStockUnitInfo(parts?.unit || '').group;
+        return stockEntries.filter(entry =>
+            entry.remaining > 0 &&
+            this.normalizeStockLabel(entry.food.name) === label &&
+            (ignoreUnit || this.getStockUnitInfo(entry.food.unit).group === unitGroup)
+        ).sort((a, b) => {
+            const aDays = a.expiry.daysLeft === null ? Infinity : a.expiry.daysLeft;
+            const bDays = b.expiry.daysLeft === null ? Infinity : b.expiry.daysLeft;
+            return aDays - bDays;
+        });
+    }
+
+    getMenuStockScore(idea, dayIndex, stockEntries = this.getUsableStockEntries()) {
+        const ingredients = Array.isArray(idea?.ingredients) ? idea.ingredients : [];
+        if (ingredients.length === 0 || stockEntries.length === 0) return 0;
+        const dayFactor = Math.max(1, 7 - (Number(dayIndex) || 0));
+        let coverage = 0;
+        let urgency = 0;
+        ingredients.forEach(ingredient => {
+            const parsed = this.parseShoppingIngredient(ingredient);
+            const parts = parsed || this.getShoppingIngredientParts(String(ingredient));
+            const required = parsed?.quantity || 1;
+            const matches = this.getStockEntriesForParts(parts, stockEntries, !parsed);
+            if (matches.length === 0) return;
+            if (!parsed) {
+                coverage += 1;
+            } else {
+                const available = matches.reduce((total, entry) => {
+                    const converted = this.convertStockQuantity(entry.remaining, entry.food.unit, parts.unit);
+                    return total + (converted || 0);
+                }, 0);
+                coverage += Math.min(1, available / required);
+            }
+            matches.forEach(entry => {
+                const daysLeft = entry.expiry.daysLeft;
+                if (daysLeft !== null && daysLeft <= 7) {
+                    urgency += (8 - daysLeft) * dayFactor;
+                }
+            });
+        });
+        return (coverage / ingredients.length) * 6 + Math.min(6, urgency * 0.08);
     }
 
     getScaledIngredientsForSlot(dayIndex, slot, meal) {
@@ -2235,6 +2371,7 @@ class PlannificateurMaison {
         const seasonMonths = this.getMenuAiSeasonMonths();
         const promptRules = this.getMenuAiPromptRules();
         const globalExcludedTerms = [...this.getMenuAiExcludedTerms(), ...promptRules.excluded];
+        const stockEntries = this.getUsableStockEntries();
         const plan = { petitDejeuner: Array(7).fill(''), dejeuner: Array(7).fill(''), gouter: Array(7).fill(''), diner: Array(7).fill('') };
         const generatedMeals = {};
         const personalTitles = {};
@@ -2270,7 +2407,8 @@ class PlannificateurMaison {
                     const positiveRatings = this.getMenuRatingHistoryForTitle(idea.title)
                         .filter(entry => participantIndexes.includes(Number(entry.memberIndex)) && entry.note >= 4).length;
                     const usedPenalty = usedTitles.has(idea.title) ? 0.25 : 0;
-                    return { idea, score: promptScore + positiveRatings * 3 - usedPenalty, tie: Math.random(), participants, participantIndexes };
+                    const stockScore = this.getMenuStockScore(idea, dayIndex, stockEntries);
+                    return { idea, score: promptScore + positiveRatings * 3 - usedPenalty + stockScore, tie: Math.random(), participants, participantIndexes };
                 });
                 scored.sort((a, b) => b.score - a.score || a.tie - b.tie);
                 slotCandidates[slot] = scored;
@@ -2375,7 +2513,8 @@ class PlannificateurMaison {
                         const positiveRatings = this.getMenuRatingHistoryForTitle(idea.title)
                             .filter(entry => Number(entry.memberIndex) === memberIndex && entry.note >= 4).length;
                         const usedPenalty = usedTitles.has(idea.title) ? 0.25 : 0;
-                        return { idea, score: promptScore + positiveRatings * 3 - usedPenalty, tie: Math.random() };
+                        const stockScore = this.getMenuStockScore(idea, dayIndex, stockEntries);
+                        return { idea, score: promptScore + positiveRatings * 3 - usedPenalty + stockScore, tie: Math.random() };
                     });
                     scored.sort((a, b) => b.score - a.score || a.tie - b.tie);
                     personalCandidates[slot] = scored;
@@ -2461,8 +2600,12 @@ class PlannificateurMaison {
                 ? 'Objectifs nutritionnels atteints sur les estimations.'
                 : `${unmetGoals} objectif(s) journalier(s) non atteint(s) — voir le contrôle.`;
         const totalProposals = Object.keys(personalMeals).length + Object.keys(generatedMeals).length;
+        const expiringStockCount = stockEntries.filter(entry => entry.expiry.status === 'soon').length;
+        const stockMessage = stockEntries.length > 0
+            ? ` Stock priorisé : ${stockEntries.length} aliment(s) disponible(s), dont ${expiringStockCount} à consommer vite.`
+            : ' Aucun aliment non périmé exploitable dans le stock.';
         this.setMenuAiStatus(
-            `✓ ${totalProposals} propositions locales créées (saison : ${seasonMonths.join(', ')}). ${nutritionMessage} Prompt, dégoûts et notes pris en compte ; liste de courses recalculée.`,
+            `✓ ${totalProposals} propositions locales créées (saison : ${seasonMonths.join(', ')}). ${nutritionMessage}${stockMessage} Prompt, dégoûts et notes pris en compte ; courses générées déduites du stock non périmé.`,
             unmetGoals > 0 ? 'error' : 'success'
         );
     }
@@ -2612,6 +2755,8 @@ class PlannificateurMaison {
                         name: ingredient,
                         quantity: parsed ? parsed.quantity : null,
                         suffix: parsed?.suffix || '',
+                        unit: parsed ? parsed.unit : '',
+                        label: parsed ? parsed.label : ingredient,
                         count: 1
                     });
                 }
@@ -2635,7 +2780,41 @@ class PlannificateurMaison {
             });
         });
 
+        this.subtractStockFromShoppingList(itemsByCategory);
         return hasMeals ? itemsByCategory : null;
+    }
+
+    subtractStockFromShoppingList(itemsByCategory) {
+        const stockEntries = this.getUsableStockEntries();
+        if (stockEntries.length === 0) return;
+        Object.values(itemsByCategory).forEach(items => {
+            Array.from(items.entries()).forEach(([key, item]) => {
+                const matches = this.getStockEntriesForParts(item, stockEntries, item.quantity === null);
+                if (matches.length === 0) return;
+                if (item.quantity === null) {
+                    items.delete(key);
+                    return;
+                }
+                let remaining = item.quantity;
+                matches.forEach(entry => {
+                    if (remaining <= 0) return;
+                    const needed = this.convertStockQuantity(remaining, item.unit, entry.food.unit);
+                    if (needed === null) return;
+                    const used = Math.min(entry.remaining, needed);
+                    if (used <= 0) return;
+                    const usedInItemUnit = this.convertStockQuantity(used, entry.food.unit, item.unit);
+                    if (usedInItemUnit === null) return;
+                    entry.remaining = Math.max(0, Math.round((entry.remaining - used) * 1000000) / 1000000);
+                    remaining = Math.max(0, Math.round((remaining - usedInItemUnit) * 1000000) / 1000000);
+                });
+                if (remaining <= 0.000001) {
+                    items.delete(key);
+                } else {
+                    item.quantity = remaining;
+                    item.name = this.formatShoppingIngredient(remaining, item.suffix);
+                }
+            });
+        });
     }
     
     categorizeIngredient(ingredient) {
@@ -2681,7 +2860,7 @@ class PlannificateurMaison {
         const itemsByCategory = this.buildShoppingList();
         if (!itemsByCategory) return null;
         return this.shoppingCategoryOrder
-            .filter(cat => itemsByCategory[cat])
+            .filter(cat => itemsByCategory[cat]?.size > 0)
             .map(cat => {
                 const config = this.shoppingCategories.find(c => c.name === cat);
                 return {
@@ -2707,11 +2886,14 @@ class PlannificateurMaison {
         const groups = this.getShoppingDisplayGroups();
         const importedGroups = this.getImportedShoppingGroups();
         
-        if (!groups) {
+        if (!groups || groups.length === 0) {
+            const message = groups
+                ? 'Tous les ingrédients nécessaires sont déjà dans votre stock non périmé.'
+                : 'Planifiez d\'abord vos repas dans l\'onglet « Agenda des menus » ou importez un fichier Markdown avec une liste de courses';
             container.innerHTML = `
                 <div class="empty-state">
                     <i class="fas fa-basket-shopping"></i>
-                    <p>Planifiez d'abord vos repas dans l'onglet \u00ab Agenda des menus \u00bb ou importez un fichier Markdown avec une liste de courses</p>
+                    <p>${message}</p>
                 </div>
             `;
             return;
@@ -3047,8 +3229,8 @@ class PlannificateurMaison {
         
         if (this.currentMenuTab === 'menuCourses') {
             const groups = this.getShoppingDisplayGroups();
-            if (!groups) {
-                alert('Aucun repas planifi\u00e9 cette semaine. Remplissez d\u2019abord l\u2019agenda des menus ou importez un fichier avec une liste de courses.');
+            if (!groups || groups.length === 0) {
+                alert(groups ? 'Tous les ingrédients nécessaires sont déjà dans votre stock non périmé.' : 'Aucun repas planifié cette semaine. Remplissez d’abord l’agenda des menus ou importez un fichier avec une liste de courses.');
                 return;
             }
             
@@ -6033,6 +6215,7 @@ class PlannificateurMaison {
         this.saveData();
         this.closeAllForms();
         this.renderStock();
+        this.renderShoppingList();
     }
     
     editFood(index) {
@@ -6044,6 +6227,7 @@ class PlannificateurMaison {
             this.foods.splice(index, 1);
             this.saveData();
             this.renderStock();
+            this.renderShoppingList();
         }
     }
     
@@ -6159,6 +6343,7 @@ class PlannificateurMaison {
                 this.foods.splice(index, 1);
                 this.saveData();
                 this.renderStock();
+                this.renderShoppingList();
             }
             return;
         }
@@ -6166,6 +6351,7 @@ class PlannificateurMaison {
         food.quantity = newQty;
         this.saveData();
         this.renderStock();
+        this.renderShoppingList();
     }
     
     renderFoodCard(food, index) {
