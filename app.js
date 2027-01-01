@@ -78,6 +78,11 @@ class PlannificateurMaison {
         this.menuRatingHistory = (storedMenuRatingHistory && typeof storedMenuRatingHistory === 'object' && !Array.isArray(storedMenuRatingHistory))
             ? storedMenuRatingHistory
             : {};
+        const storedManualMenuSelections = this.loadStoredData('manualMenuSelections', null);
+        this.manualMenuSelections = {
+            shared: this.normalizeManualMenuSelections(storedManualMenuSelections?.shared),
+            personal: this.normalizeManualMenuSelections(storedManualMenuSelections?.personal)
+        };
         this.currentMenuTab = 'menuAgenda';
         this.agendaSeed = parseInt(this.loadStoredData('agendaSeed', 0), 10) || 0;
         const storedImportedShopping = this.loadStoredData('importedShopping', null);
@@ -241,6 +246,29 @@ class PlannificateurMaison {
         }
     }
     
+    normalizeManualMenuSelections(selections) {
+        const normalized = {};
+        if (!selections || typeof selections !== 'object' || Array.isArray(selections)) return normalized;
+        Object.entries(selections).forEach(([key, selection]) => {
+            if (typeof selection === 'string' && selection) {
+                normalized[key] = { title: selection, meal: null };
+            } else if (selection && typeof selection.title === 'string' && selection.title) {
+                normalized[key] = {
+                    title: selection.title,
+                    meal: selection.meal && typeof selection.meal === 'object' ? selection.meal : null
+                };
+            }
+        });
+        return normalized;
+    }
+
+    ensureManualMenuSelections() {
+        if (!this.manualMenuSelections) this.manualMenuSelections = { shared: {}, personal: {} };
+        if (!this.manualMenuSelections.shared) this.manualMenuSelections.shared = {};
+        if (!this.manualMenuSelections.personal) this.manualMenuSelections.personal = {};
+        return this.manualMenuSelections;
+    }
+
     init() {
         this.setupEventListeners();
         this.showSection(this.currentSection);
@@ -481,6 +509,9 @@ class PlannificateurMaison {
         });
         document.getElementById('generateMenusBtn')?.addEventListener('click', () => {
             this.generateMenusLocally();
+        });
+        document.getElementById('clearMenusBtn')?.addEventListener('click', () => {
+            this.clearMenus();
         });
         document.getElementById('addGeneratedMealsBtn')?.addEventListener('click', () => {
             this.addGeneratedMealsToLibrary();
@@ -1559,14 +1590,118 @@ class PlannificateurMaison {
     getMealByTitle(title) {
         return this.meals.find(m => m.title === title) || null;
     }
-    
+
+    findMenuMealByTitle(title, key, personal = false) {
+        if (!title) return null;
+        const generated = personal ? this.menuPersonalMeals?.[key] : this.menuGeneratedMeals?.[key];
+        if (generated?.title === title) return generated;
+        const initial = personal ? this.menuPersonalInitialProposals?.[key] : this.menuInitialProposals?.[key];
+        if (initial?.title === title) return initial;
+        const libraryMeal = (this.meals || []).find(meal => meal.title === title);
+        if (libraryMeal) return libraryMeal;
+        const allMeals = [
+            ...Object.values(this.menuGeneratedMeals || {}),
+            ...Object.values(this.menuPersonalMeals || {}),
+            ...Object.values(this.menuInitialProposals || {}),
+            ...Object.values(this.menuPersonalInitialProposals || {})
+        ];
+        return allMeals.find(meal => meal?.title === title) || null;
+    }
+
+    captureManualMenuSelections() {
+        this.ensureManualMenuSelections();
+        this.daysOfWeek.forEach((_, dayIndex) => {
+            this.sharedMenuSlots.forEach(slot => {
+                const key = this.getGeneratedMealKey(dayIndex, slot);
+                const title = this.menuPlan[slot]?.[dayIndex] || '';
+                if (!title || this.menuGeneratedMeals[key]) {
+                    delete this.manualMenuSelections.shared[key];
+                    return;
+                }
+                const existing = this.manualMenuSelections.shared[key];
+                if (!existing || existing.title !== title) {
+                    this.manualMenuSelections.shared[key] = {
+                        title,
+                        meal: this.findMenuMealByTitle(title, key, false)
+                    };
+                }
+            });
+            this.personalMenuSlots.forEach(slot => {
+                this.members.forEach((__, memberIndex) => {
+                    const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+                    const title = this.getPersonalMealTitle(dayIndex, memberIndex, slot);
+                    if (!title || this.menuPersonalMeals[key]) {
+                        delete this.manualMenuSelections.personal[key];
+                        return;
+                    }
+                    const existing = this.manualMenuSelections.personal[key];
+                    if (!existing || existing.title !== title) {
+                        this.manualMenuSelections.personal[key] = {
+                            title,
+                            meal: this.findMenuMealByTitle(title, key, true)
+                        };
+                    }
+                });
+            });
+        });
+    }
+
+    applyManualMenuSelections(plan, generatedMeals, personalTitles, personalMeals) {
+        this.ensureManualMenuSelections();
+        Object.entries(this.manualMenuSelections.shared).forEach(([key, selection]) => {
+            const [slot, dayValue] = key.split(':');
+            const dayIndex = Number(dayValue);
+            if (!this.sharedMenuSlots.includes(slot) || !Number.isInteger(dayIndex) || !plan[slot] || !selection.title) return;
+            plan[slot][dayIndex] = selection.title;
+            if (!selection.meal) {
+                const generatedCandidate = generatedMeals[key];
+                const candidate = generatedCandidate?.title === selection.title
+                    ? generatedCandidate
+                    : this.findMenuMealByTitle(selection.title, key, false);
+                if (candidate?.title === selection.title) selection.meal = { ...candidate, generated: false };
+            } else {
+                selection.meal = { ...selection.meal, generated: false };
+            }
+            delete generatedMeals[key];
+        });
+        Object.entries(this.manualMenuSelections.personal).forEach(([key, selection]) => {
+            const [slot, dayValue, memberValue] = key.split(':');
+            const dayIndex = Number(dayValue);
+            const memberIndex = Number(memberValue);
+            if (!this.personalMenuSlots.includes(slot) || !Number.isInteger(dayIndex) ||
+                !Number.isInteger(memberIndex) || !this.members[memberIndex] || !selection.title) return;
+            personalTitles[key] = selection.title;
+            if (!selection.meal) {
+                const generatedCandidate = personalMeals[key];
+                const candidate = generatedCandidate?.title === selection.title
+                    ? generatedCandidate
+                    : this.findMenuMealByTitle(selection.title, key, true);
+                if (candidate?.title === selection.title) selection.meal = { ...candidate, generated: false };
+            } else {
+                selection.meal = { ...selection.meal, generated: false };
+            }
+            delete personalMeals[key];
+        });
+    }
+
     setMenuSlot(dayIndex, slot, title) {
         const key = this.getGeneratedMealKey(dayIndex, slot);
+        const cleanTitle = title || '';
+        const manualSelections = this.ensureManualMenuSelections();
         const currentGenerated = this.menuGeneratedMeals[key];
         if (currentGenerated && !this.menuInitialProposals[key]) this.menuInitialProposals[key] = currentGenerated;
         delete this.menuGeneratedMeals[key];
         delete this.menuRatings[key];
-        this.menuPlan[slot][dayIndex] = title || '';
+        this.menuPlan[slot][dayIndex] = cleanTitle;
+        if (cleanTitle) {
+            const meal = this.findMenuMealByTitle(cleanTitle, key, false);
+            manualSelections.shared[key] = {
+                title: cleanTitle,
+                meal: meal ? { ...meal, generated: false } : null
+            };
+        } else {
+            delete manualSelections.shared[key];
+        }
         this.saveData();
         this.renderMenuAgenda();
         this.renderShoppingList();
@@ -1574,18 +1709,53 @@ class PlannificateurMaison {
 
     setPersonalMenuSlot(dayIndex, memberIndex, slot, title) {
         const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+        const cleanTitle = title || '';
+        const manualSelections = this.ensureManualMenuSelections();
         const currentGenerated = this.menuPersonalMeals[key];
         if (currentGenerated && !this.menuPersonalInitialProposals[key]) this.menuPersonalInitialProposals[key] = currentGenerated;
-        if (title) {
-            this.menuPersonalTitles[key] = title;
+        if (cleanTitle) {
+            this.menuPersonalTitles[key] = cleanTitle;
         } else {
             delete this.menuPersonalTitles[key];
         }
         delete this.menuPersonalMeals[key];
         delete this.menuRatings[key];
+        if (cleanTitle) {
+            const meal = this.findMenuMealByTitle(cleanTitle, key, true);
+            manualSelections.personal[key] = {
+                title: cleanTitle,
+                meal: meal ? { ...meal, generated: false } : null
+            };
+        } else {
+            delete manualSelections.personal[key];
+        }
         this.saveData();
         this.renderMenuAgenda();
         this.renderShoppingList();
+    }
+
+    clearMenus() {
+        if (!confirm('Vider tous les menus de la semaine ? Les recettes, le stock et les objectifs seront conservés.')) return;
+        this.menuPlan = {
+            petitDejeuner: Array(7).fill(''),
+            dejeuner: Array(7).fill(''),
+            gouter: Array(7).fill(''),
+            diner: Array(7).fill('')
+        };
+        this.menuGeneratedMeals = {};
+        this.menuPersonalTitles = {};
+        this.menuPersonalMeals = {};
+        this.menuInitialProposals = {};
+        this.menuPersonalInitialProposals = {};
+        this.menuRatings = {};
+        this.importedShopping = null;
+        this.manualMenuSelections = { shared: {}, personal: {} };
+        this.saveData();
+        this.renderMenuAgenda();
+        this.renderShoppingList();
+        this.renderMenuAiParticipants();
+        this.renderMenuNutrition();
+        this.setMenuAiStatus('Menus vidés. Vous pouvez générer une nouvelle proposition locale.', 'success');
     }
 
     renderMenuPortionBadge(dayIndex, slot, memberIndex = null) {
@@ -1615,6 +1785,7 @@ class PlannificateurMaison {
 
     restoreInitialProposal(dayIndex, slot, memberIndex = null) {
         const personal = this.isPersonalMenuSlot(slot);
+        const manualSelections = this.ensureManualMenuSelections();
         if (personal) {
             if (memberIndex === null) return;
             const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
@@ -1622,6 +1793,7 @@ class PlannificateurMaison {
             if (!initial) return;
             this.menuPersonalTitles[key] = initial.title;
             this.menuPersonalMeals[key] = initial;
+            delete manualSelections.personal[key];
             delete this.menuRatings[key];
         } else {
             const key = this.getGeneratedMealKey(dayIndex, slot);
@@ -1629,6 +1801,7 @@ class PlannificateurMaison {
             if (!initial) return;
             this.menuPlan[slot][dayIndex] = initial.title;
             this.menuGeneratedMeals[key] = initial;
+            delete manualSelections.shared[key];
             delete this.menuRatings[key];
         }
         this.saveData();
@@ -2027,7 +2200,10 @@ class PlannificateurMaison {
     getPersonalMealForSlot(dayIndex, memberIndex, slot) {
         const title = this.getPersonalMealTitle(dayIndex, memberIndex, slot);
         if (!title) return null;
-        const generated = this.menuPersonalMeals[this.getPersonalMealKey(dayIndex, memberIndex, slot)];
+        const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+        const manualMeal = this.manualMenuSelections?.personal?.[key];
+        if (manualMeal?.title === title && manualMeal.meal) return manualMeal.meal;
+        const generated = this.menuPersonalMeals[key];
         if (generated && generated.title === title) return generated;
         const sharedGenerated = this.menuGeneratedMeals[this.getGeneratedMealKey(dayIndex, slot)];
         if (sharedGenerated && sharedGenerated.title === title) return sharedGenerated;
@@ -2037,13 +2213,20 @@ class PlannificateurMaison {
     getMenuMealForSlot(dayIndex, slot) {
         const title = this.menuPlan[slot]?.[dayIndex];
         if (!title) return null;
-        const generated = this.menuGeneratedMeals[this.getGeneratedMealKey(dayIndex, slot)];
+        const key = this.getGeneratedMealKey(dayIndex, slot);
+        const manualMeal = this.manualMenuSelections?.shared?.[key];
+        if (manualMeal?.title === title && manualMeal.meal) return manualMeal.meal;
+        const generated = this.menuGeneratedMeals[key];
         if (generated && generated.title === title) return generated;
         return this.getMealByTitle(title);
     }
 
     isGeneratedMealTitle(title) {
-        return [...Object.values(this.menuGeneratedMeals), ...Object.values(this.menuPersonalMeals)]
+        const manualMeals = [
+            ...Object.values(this.manualMenuSelections?.shared || {}),
+            ...Object.values(this.manualMenuSelections?.personal || {})
+        ].map(selection => selection?.meal).filter(Boolean);
+        return [...Object.values(this.menuGeneratedMeals), ...Object.values(this.menuPersonalMeals), ...manualMeals]
             .some(meal => meal && meal.title === title);
     }
 
@@ -2482,6 +2665,7 @@ class PlannificateurMaison {
     }
 
     generateMenusLocally() {
+        this.captureManualMenuSelections();
         this.saveMenuAiRules();
         const seasonMonths = this.getMenuAiSeasonMonths();
         const promptRules = this.getMenuAiPromptRules();
@@ -2700,13 +2884,22 @@ class PlannificateurMaison {
             if (personalError) return;
         }
 
+        const previousInitialProposals = this.menuInitialProposals || {};
+        const previousPersonalInitialProposals = this.menuPersonalInitialProposals || {};
+        this.applyManualMenuSelections(plan, generatedMeals, personalTitles, personalMeals);
         this.menuPlan = plan;
         this.menuGeneratedMeals = generatedMeals;
         this.menuPersonalTitles = personalTitles;
         this.menuPersonalMeals = personalMeals;
         this.adjustMenuPortionsToCalories();
         this.menuInitialProposals = { ...generatedMeals };
+        Object.keys(this.manualMenuSelections.shared).forEach(key => {
+            if (previousInitialProposals[key]) this.menuInitialProposals[key] = previousInitialProposals[key];
+        });
         this.menuPersonalInitialProposals = { ...personalMeals };
+        Object.keys(this.manualMenuSelections.personal).forEach(key => {
+            if (previousPersonalInitialProposals[key]) this.menuPersonalInitialProposals[key] = previousPersonalInitialProposals[key];
+        });
         this.menuRatings = {};
         this.importedShopping = null;
         this.saveData();
@@ -3340,6 +3533,7 @@ class PlannificateurMaison {
             this.menuInitialProposals = {};
             this.menuPersonalInitialProposals = {};
             this.menuRatings = {};
+            this.manualMenuSelections = { shared: {}, personal: {} };
         }
         this.importedShopping = shoppingGroups.length > 0 ? { fileName, groups: shoppingGroups } : null;
         this.saveData();
@@ -8335,6 +8529,7 @@ class PlannificateurMaison {
 
     // ===== Data Management =====
     saveData() {
+        this.ensureManualMenuSelections();
         localStorage.setItem('members', JSON.stringify(this.members));
         localStorage.setItem('stores', JSON.stringify(this.stores));
         localStorage.setItem('meals', JSON.stringify(this.meals));
@@ -8348,6 +8543,7 @@ class PlannificateurMaison {
         localStorage.setItem('menuRatingHistory', JSON.stringify(this.menuRatingHistory));
         localStorage.setItem('importedShopping', JSON.stringify(this.importedShopping));
         localStorage.setItem('menuAiRules', JSON.stringify(this.menuAiRules));
+        localStorage.setItem('manualMenuSelections', JSON.stringify(this.manualMenuSelections));
         localStorage.setItem('appointments', JSON.stringify(this.appointments));
         localStorage.setItem('medicationOrders', JSON.stringify(this.medicationOrders));
         localStorage.setItem('houseTasks', JSON.stringify(this.houseTasks));
