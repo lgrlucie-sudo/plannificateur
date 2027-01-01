@@ -2502,6 +2502,30 @@ input:read-only {
     font-size: 0.9rem;
 }
 
+.menu-ratings {
+    display: flex;
+    gap: 6px 10px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+.menu-rating {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+}
+
+.menu-rating select {
+    padding: 2px 4px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 0.75rem;
+}
+
 .menu-ai-panel {
     background-color: var(--bg-primary);
     border: 1px dashed var(--primary-color);

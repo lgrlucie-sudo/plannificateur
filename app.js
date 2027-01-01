@@ -45,6 +45,14 @@ class PlannificateurMaison {
         this.menuGeneratedMeals = (storedGeneratedMeals && typeof storedGeneratedMeals === 'object' && !Array.isArray(storedGeneratedMeals))
             ? storedGeneratedMeals
             : {};
+        const storedMenuRatings = this.loadStoredData('menuRatings', null);
+        this.menuRatings = (storedMenuRatings && typeof storedMenuRatings === 'object' && !Array.isArray(storedMenuRatings))
+            ? storedMenuRatings
+            : {};
+        const storedMenuRatingHistory = this.loadStoredData('menuRatingHistory', null);
+        this.menuRatingHistory = (storedMenuRatingHistory && typeof storedMenuRatingHistory === 'object' && !Array.isArray(storedMenuRatingHistory))
+            ? storedMenuRatingHistory
+            : {};
         this.currentMenuTab = 'menuAgenda';
         this.agendaSeed = parseInt(this.loadStoredData('agendaSeed', 0), 10) || 0;
         const storedImportedShopping = this.loadStoredData('importedShopping', null);
@@ -54,7 +62,7 @@ class PlannificateurMaison {
         const storedMenuAiRules = this.loadStoredData('menuAiRules', null);
         this.menuAiRules = (storedMenuAiRules && typeof storedMenuAiRules === 'object' && !Array.isArray(storedMenuAiRules))
             ? storedMenuAiRules
-            : { season: 'auto', diet: '', allergies: '' };
+            : { season: 'auto', diet: '', allergies: '', prompt: '' };
 
         // Comptes : multi-comptes
         this.accounts = ['Compte commun', 'Compte Baptiste', 'Compte Lucie', 'LDD Baptiste', 'LDD Lucie', 'Livret A Baptiste', 'Livret A Lucie', 'Livret A Sacha', 'Assurance Vie Baptiste', 'Assurance Vie Lucie'];
@@ -443,7 +451,7 @@ class PlannificateurMaison {
         document.getElementById('generateMenusBtn')?.addEventListener('click', () => {
             this.generateMenusLocally();
         });
-        ['menuAiSeason', 'menuAiDiet', 'menuAiAllergies'].forEach(id => {
+        ['menuAiSeason', 'menuAiDiet', 'menuAiAllergies', 'menuAiPrompt'].forEach(id => {
             const element = document.getElementById(id);
             element?.addEventListener('change', () => this.saveMenuAiRules());
             element?.addEventListener('input', () => this.saveMenuAiRules());
@@ -889,6 +897,7 @@ class PlannificateurMaison {
             document.getElementById('memberBedtime').value = member.bedtime || '20:30';
             document.getElementById('memberTaskTimeMax').value = this.getMemberTaskTimeMax(member);
             document.getElementById('memberAlwaysMeals').checked = Boolean(member.alwaysCountForMeals);
+            document.getElementById('memberDislikes').value = member.dislikes || '';
             
             // Set schedule
             this.renderScheduleInputs(member.schedule || {});
@@ -905,6 +914,7 @@ class PlannificateurMaison {
             document.getElementById('memberBedtime').value = '20:30';
             document.getElementById('memberTaskTimeMax').value = 120;
             document.getElementById('memberAlwaysMeals').checked = false;
+            document.getElementById('memberDislikes').value = '';
             
             // Set default schedule
             const defaultSchedule = {};
@@ -945,6 +955,7 @@ class PlannificateurMaison {
         const taskTimeMaxRaw = document.getElementById('memberTaskTimeMax').value;
         const taskTimeMax = taskTimeMaxRaw === '' ? null : Math.max(0, parseInt(taskTimeMaxRaw) || 0);
         const alwaysCountForMeals = Boolean(document.getElementById('memberAlwaysMeals')?.checked);
+        const dislikes = document.getElementById('memberDislikes')?.value.trim() || '';
         
         if (!name) {
             alert('Veuillez entrer un prénom pour le membre');
@@ -961,7 +972,7 @@ class PlannificateurMaison {
         // Calculate age
         const age = this.calculateAgeFromBirthday(birthday);
         
-        const member = { name, birthday, age, fatigue, stress, bedtime, schedule, taskTimeMax, alwaysCountForMeals };
+        const member = { name, birthday, age, fatigue, stress, bedtime, schedule, taskTimeMax, alwaysCountForMeals, dislikes };
         
         if (this.currentEditIndex !== null) {
             // Update existing
@@ -1031,6 +1042,11 @@ class PlannificateurMaison {
                     <div class="info-item">
                         <i class="fas fa-utensils"></i>
                         <span><strong>Repas:</strong> toujours compté(e) au midi et au soir</span>
+                    </div>` : ''}
+                    ${member.dislikes ? `
+                    <div class="info-item">
+                        <i class="fas fa-ban"></i>
+                        <span><strong>Dégoûts:</strong> ${this.escapeHtml(member.dislikes)}</span>
                     </div>` : ''}
                     <div class="info-item">
                         <i class="fas fa-tired"></i>
@@ -1358,11 +1374,63 @@ class PlannificateurMaison {
     }
     
     setMenuSlot(dayIndex, slot, title) {
-        delete this.menuGeneratedMeals[this.getGeneratedMealKey(dayIndex, slot)];
+        const key = this.getGeneratedMealKey(dayIndex, slot);
+        delete this.menuGeneratedMeals[key];
+        delete this.menuRatings[key];
         this.menuPlan[slot][dayIndex] = title || '';
         this.saveData();
         this.renderMenuAgenda();
         this.renderShoppingList();
+    }
+
+    renderMenuRatings(dayIndex, slot) {
+        const title = this.menuPlan[slot]?.[dayIndex];
+        if (!title || this.members.length === 0) return '';
+        const ratings = this.menuRatings[this.getGeneratedMealKey(dayIndex, slot)] || {};
+        return `
+            <div class="menu-ratings no-print">
+                ${this.members.map((member, memberIndex) => {
+                    const value = Number(ratings[memberIndex]) || 0;
+                    return `
+                        <label class="menu-rating">
+                            <span>${this.escapeHtml(member.name)}</span>
+                            <select onchange="app.setMenuRating(${dayIndex}, '${slot}', ${memberIndex}, this.value)">
+                                <option value="">—</option>
+                                ${[1, 2, 3, 4, 5].map(note => `<option value="${note}" ${value === note ? 'selected' : ''}>${note}★</option>`).join('')}
+                            </select>
+                        </label>`;
+                }).join('')}
+            </div>`;
+    }
+
+    setMenuRating(dayIndex, slot, memberIndex, value) {
+        const key = this.getGeneratedMealKey(dayIndex, slot);
+        const title = this.menuPlan[slot]?.[dayIndex];
+        const note = parseInt(value, 10);
+        if (!this.menuRatings[key]) this.menuRatings[key] = {};
+        if (note >= 1 && note <= 5) {
+            this.menuRatings[key][memberIndex] = note;
+        } else {
+            delete this.menuRatings[key][memberIndex];
+        }
+        if (Object.keys(this.menuRatings[key]).length === 0) delete this.menuRatings[key];
+
+        const historyKey = title ? `${this.normalizeText(title)}|${memberIndex}` : '';
+        if (historyKey) {
+            if (note >= 1 && note <= 5) {
+                this.menuRatingHistory[historyKey] = { title, memberIndex, note };
+            } else {
+                delete this.menuRatingHistory[historyKey];
+            }
+        }
+        this.saveData();
+    }
+
+    getMenuRatingHistoryForTitle(title) {
+        const normalizedTitle = this.normalizeText(title);
+        return Object.values(this.menuRatingHistory).filter(entry =>
+            entry && this.normalizeText(entry.title) === normalizedTitle
+        );
     }
 
     setMenuAiStatus(message = '', type = '') {
@@ -1377,7 +1445,8 @@ class PlannificateurMaison {
         this.menuAiRules = {
             season: document.getElementById('menuAiSeason')?.value || 'auto',
             diet: document.getElementById('menuAiDiet')?.value || '',
-            allergies: document.getElementById('menuAiAllergies')?.value || ''
+            allergies: document.getElementById('menuAiAllergies')?.value || '',
+            prompt: document.getElementById('menuAiPrompt')?.value || ''
         };
         this.saveData();
     }
@@ -1386,10 +1455,12 @@ class PlannificateurMaison {
         const season = document.getElementById('menuAiSeason');
         const diet = document.getElementById('menuAiDiet');
         const allergies = document.getElementById('menuAiAllergies');
-        if (!season || !diet || !allergies) return;
+        const prompt = document.getElementById('menuAiPrompt');
+        if (!season || !diet || !allergies || !prompt) return;
         season.value = this.menuAiRules.season || 'auto';
         diet.value = this.menuAiRules.diet || '';
         allergies.value = this.menuAiRules.allergies || '';
+        prompt.value = this.menuAiRules.prompt || '';
         this.renderMenuAiParticipants();
     }
 
@@ -1470,6 +1541,31 @@ class PlannificateurMaison {
         return terms;
     }
 
+    getMenuAiPromptRules() {
+        const excluded = [];
+        const stopWords = ['avec', 'sans', 'pour', 'plutot', 'mais', 'et', 'ou', 'de', 'du', 'des', 'le', 'la', 'les', 'un', 'une', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'nous', 'vous', 'pas', 'veux', 'veut', 'voulais', 'voudrais', 'repas', 'menu', 'menus', 'jour', 'semaine', 'petit', 'dejeuner', 'diner', 'faites', 'faire', 'aime', 'aimer', 'aimez', 'ne', 'je', 'tu', 'il', 'elle', 'on'];
+        let text = this.normalizeText(this.menuAiRules.prompt || '');
+        const negationRegex = /(?:sans|pas de|evite|exclu\w*)\s+([^,;.]+)/g;
+        let match;
+        while ((match = negationRegex.exec(text)) !== null) {
+            match[1].split(/\s+et\s+|,/).forEach(part => {
+                const term = part.replace(/^(de|du|des|le|la|les)\s+/, '').trim();
+                if (term) excluded.push(term);
+            });
+        }
+        text = text.replace(negationRegex, ' ');
+        const preferred = text.split(/[^a-z0-9]+/).filter(word =>
+            word.length >= 3 && !stopWords.includes(word)
+        );
+        return { excluded, preferred: [...new Set(preferred)] };
+    }
+
+    getMemberDislikeTerms(member) {
+        return String(member?.dislikes || '').split(/[,;]|\s+et\s+/).map(term =>
+            this.normalizeText(term).replace(/^(de|du|des|le|la|les)\s+/, '').trim()
+        ).filter(Boolean);
+    }
+
     mealMatchesTerm(meal, term) {
         const normalizedTerm = this.normalizeText(term).trim();
         if (!normalizedTerm) return false;
@@ -1548,27 +1644,50 @@ class PlannificateurMaison {
     generateMenusLocally() {
         this.saveMenuAiRules();
         const seasonMonths = this.getMenuAiSeasonMonths();
-        const excludedTerms = this.getMenuAiExcludedTerms();
+        const promptRules = this.getMenuAiPromptRules();
+        const globalExcludedTerms = [...this.getMenuAiExcludedTerms(), ...promptRules.excluded];
         const ideas = this.getLocalMenuIdeas();
-        const candidates = ideas.filter(idea => {
-            const outOfSeason = idea.months.length > 0 && !idea.months.some(month => seasonMonths.includes(month));
-            const excludedByTerm = excludedTerms.some(term => this.mealMatchesTerm(idea, term));
-            return !outOfSeason && !excludedByTerm;
-        });
-        if (candidates.length === 0) {
-            this.setMenuAiStatus('Aucune proposition ne respecte ces règles. Élargissez la saison, le régime ou les exclusions.', 'error');
-            return;
-        }
-        const pool = [...candidates];
-        const pick = () => {
-            if (pool.length === 0) pool.push(...candidates);
-            const index = Math.floor(Math.random() * pool.length);
-            return pool.splice(index, 1)[0];
-        };
         const plan = { dejeuner: Array(7).fill(''), diner: Array(7).fill('') };
         const generatedMeals = {};
-        this.daysOfWeek.forEach((_, dayIndex) => {
-            ['dejeuner', 'diner'].forEach(slot => {
+
+        for (let dayIndex = 0; dayIndex < this.daysOfWeek.length; dayIndex++) {
+            for (const slot of ['dejeuner', 'diner']) {
+                const participants = this.getMealParticipants(dayIndex, slot);
+                const participantIndexes = participants.map(member => this.members.indexOf(member));
+                const slotExcludedTerms = [
+                    ...globalExcludedTerms,
+                    ...participants.flatMap(member => this.getMemberDislikeTerms(member))
+                ];
+                const candidates = ideas.filter(idea => {
+                    const outOfSeason = idea.months.length > 0 && !idea.months.some(month => seasonMonths.includes(month));
+                    if (outOfSeason) return false;
+                    if (slotExcludedTerms.some(term => this.mealMatchesTerm(idea, term))) return false;
+                    const ratingHistory = this.getMenuRatingHistoryForTitle(idea.title)
+                        .filter(entry => participantIndexes.includes(Number(entry.memberIndex)));
+                    return !ratingHistory.some(entry => entry.note <= 2);
+                });
+                if (candidates.length === 0) {
+                    this.setMenuAiStatus(`Aucune proposition pour ${this.daysOfWeek[dayIndex]} (${slot}) avec ces règles, dégoûts ou notes.`, 'error');
+                    return;
+                }
+                const scored = candidates.map(idea => {
+                    const promptScore = promptRules.preferred.filter(term => this.mealMatchesTerm(idea, term)).length;
+                    const positiveRatings = this.getMenuRatingHistoryForTitle(idea.title)
+                        .filter(entry => participantIndexes.includes(Number(entry.memberIndex)) && entry.note >= 4).length;
+                    return { idea, score: promptScore + positiveRatings, tie: Math.random() };
+                });
+                scored.sort((a, b) => b.score - a.score || a.tie - b.tie);
+                const pool = scored.map(entry => entry.idea);
+                const pick = () => {
+                    if (pool.length === 0) {
+                        pool.push(...scored.map(entry => entry.idea));
+                        for (let i = pool.length - 1; i > 0; i--) {
+                            const j = Math.floor(Math.random() * (i + 1));
+                            [pool[i], pool[j]] = [pool[j], pool[i]];
+                        }
+                    }
+                    return pool.shift();
+                };
                 const idea = pick();
                 plan[slot][dayIndex] = idea.title;
                 generatedMeals[this.getGeneratedMealKey(dayIndex, slot)] = {
@@ -1577,20 +1696,22 @@ class PlannificateurMaison {
                     steps: idea.steps,
                     months: idea.months,
                     baseServings: idea.baseServings,
-                    servings: this.getMealParticipantCount(dayIndex, slot),
+                    servings: participants.length,
                     generated: true
                 };
-            });
-        });
+            }
+        }
+
         this.menuPlan = plan;
         this.menuGeneratedMeals = generatedMeals;
+        this.menuRatings = {};
         this.importedShopping = null;
         this.saveData();
         this.renderMenuAgenda();
         this.renderShoppingList();
         this.renderMenuAiParticipants();
         this.setMenuAiStatus(
-            `✓ 14 propositions locales créées depuis ${candidates.length} idées compatibles (${ideas.length - candidates.length} exclue(s) par les règles, saison : ${seasonMonths.join(', ')}). Quantités adaptatives et liste de courses recalculées.`,
+            `✓ 14 propositions locales créées (saison : ${seasonMonths.join(', ')}). Prompt, dégoûts et notes pris en compte ; quantités adaptatives et liste de courses recalculées.`,
             'success'
         );
     }
@@ -1643,6 +1764,7 @@ class PlannificateurMaison {
                                 ${getSlotOptions(dayIndex, 'dejeuner')}
                             </select>
                             ${this.renderFreeTextSlot(this.menuPlan.dejeuner[dayIndex])}
+                            ${this.renderMenuRatings(dayIndex, 'dejeuner')}
                         </div>
                         <div class="menu-slot" data-day="${dayIndex}" data-slot="diner">
                             <div class="menu-slot-label"><span class="slot-emoji">\ud83c\udf19</span> D\u00eener <span class="menu-slot-participants">${this.getMealParticipantCount(dayIndex, 'diner')} pers.</span></div>
@@ -1650,6 +1772,7 @@ class PlannificateurMaison {
                                 ${getSlotOptions(dayIndex, 'diner')}
                             </select>
                             ${this.renderFreeTextSlot(this.menuPlan.diner[dayIndex])}
+                            ${this.renderMenuRatings(dayIndex, 'diner')}
                         </div>
                     </div>
                 `).join('')}
@@ -2060,6 +2183,7 @@ class PlannificateurMaison {
         if (count > 0) {
             this.menuPlan = plan;
             this.menuGeneratedMeals = {};
+            this.menuRatings = {};
         }
         this.importedShopping = shoppingGroups.length > 0 ? { fileName, groups: shoppingGroups } : null;
         this.saveData();
@@ -7049,6 +7173,8 @@ class PlannificateurMaison {
         localStorage.setItem('meals', JSON.stringify(this.meals));
         localStorage.setItem('menuPlan', JSON.stringify(this.menuPlan));
         localStorage.setItem('menuGeneratedMeals', JSON.stringify(this.menuGeneratedMeals));
+        localStorage.setItem('menuRatings', JSON.stringify(this.menuRatings));
+        localStorage.setItem('menuRatingHistory', JSON.stringify(this.menuRatingHistory));
         localStorage.setItem('importedShopping', JSON.stringify(this.importedShopping));
         localStorage.setItem('menuAiRules', JSON.stringify(this.menuAiRules));
         localStorage.setItem('appointments', JSON.stringify(this.appointments));
