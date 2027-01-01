@@ -1317,10 +1317,33 @@ body {
 
 /* Meal Details */
 .meal-details {
-    margin-top: 10px;
+    margin-top: 8px;
+    padding: 0;
+    background-color: transparent;
+    border-top: 1px solid var(--border-color);
+    border-radius: 0;
+}
+
+.meal-details summary {
+    padding: 8px 0 0;
+    color: var(--primary-color);
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.meal-details[open] summary {
+    padding-bottom: 8px;
+}
+
+.meal-details-content {
     padding: 10px;
     background-color: var(--bg-secondary);
     border-radius: var(--radius-sm);
+}
+
+.meal-details .meal-section:last-child {
+    margin-bottom: 0;
 }
 
 .meal-section {
@@ -1357,12 +1380,61 @@ body {
     gap: 5px;
 }
 
+.meals-list {
+    padding: 15px;
+}
+
+.meal-card {
+    padding: 12px;
+    margin-bottom: 10px;
+}
+
+.meal-card .meal-header {
+    margin-bottom: 8px;
+}
+
+.meal-card .meal-title {
+    font-size: 1rem;
+}
+
+.meal-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 8px;
+}
+
+.meal-info .info-item {
+    flex: 1 1 220px;
+    align-items: flex-start;
+    min-width: 0;
+    line-height: 1.5;
+}
+
+.meal-info .info-item > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.meal-info .nutrition-info {
+    flex-basis: 100%;
+}
+
+.months-info > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
 .month-tag {
+    display: inline-block;
     background-color: var(--primary-color);
     color: var(--text-white);
     padding: 3px 8px;
     border-radius: var(--radius-sm);
     font-size: 0.8rem;
+    line-height: 1.2;
 }
 
 /* Empty State */

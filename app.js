@@ -1471,32 +1471,35 @@ class PlannificateurMaison {
                         <i class="fas fa-utensils"></i>
                         <span><strong>Types:</strong> ${meal.slots?.length ? meal.slots.map(slot => this.menuSlotLabels[slot] || slot).join(', ') : 'Tous les repas'}</span>
                     </div>
-                    <div class="info-item">
+                    <div class="info-item months-info">
                         <i class="fas fa-calendar"></i>
                         <span><strong>Mois:</strong> 
                         ${meal.months?.length > 0 ? meal.months.map(m => `<span class="month-tag">${m}</span>`).join('') : 'Tous'}
                         </span>
                     </div>
                     ${meal.nutrition ? `
-                    <div class="info-item">
+                    <div class="info-item nutrition-info">
                         <i class="fas fa-chart-line"></i>
                         <span><strong>Nutrition:</strong> ${meal.nutrition.calories || 0} kcal · P ${meal.nutrition.protein || 0} g · G ${meal.nutrition.carbs || 0} g · L ${meal.nutrition.fat || 0} g · F ${meal.nutrition.fiber || 0} g</span>
                     </div>` : ''}
                 </div>
-                <div class="meal-details">
-                    <div class="meal-section">
-                        <h4>Ingrédients (${meal.ingredients?.length || 0})</h4>
-                        <ul class="ingredients-list">
-                            ${meal.ingredients?.map(ing => `<li>${this.escapeHtml(ing)}</li>`).join('') || ''}
-                        </ul>
+                <details class="meal-details">
+                    <summary>Voir la recette</summary>
+                    <div class="meal-details-content">
+                        <div class="meal-section">
+                            <h4>Ingrédients (${meal.ingredients?.length || 0})</h4>
+                            <ul class="ingredients-list">
+                                ${meal.ingredients?.map(ing => `<li>${this.escapeHtml(ing)}</li>`).join('') || ''}
+                            </ul>
+                        </div>
+                        <div class="meal-section">
+                            <h4>Étapes (${meal.steps?.length || 0})</h4>
+                            <ol class="steps-list">
+                                ${meal.steps?.map((step, i) => `<li>${i + 1}. ${this.escapeHtml(step)}</li>`).join('') || ''}
+                            </ol>
+                        </div>
                     </div>
-                    <div class="meal-section">
-                        <h4>Étapes (${meal.steps?.length || 0})</h4>
-                        <ol class="steps-list">
-                            ${meal.steps?.map((step, i) => `<li>${i + 1}. ${this.escapeHtml(step)}</li>`).join('') || ''}
-                        </ol>
-                    </div>
-                </div>
+                </details>
             </div>
         `).join('');
     }
