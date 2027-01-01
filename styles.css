@@ -2502,6 +2502,25 @@ input:read-only {
     font-size: 0.9rem;
 }
 
+.menu-personal-meal {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+.menu-personal-name {
+    min-width: 70px;
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.menu-personal-meal .menu-ratings {
+    margin-top: 0;
+}
+
 .menu-ratings {
     display: flex;
     gap: 6px 10px;
