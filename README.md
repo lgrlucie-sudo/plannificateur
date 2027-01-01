@@ -18,6 +18,8 @@ Application d'organisation familiale.
 - Notes 1–5 par membre et par repas dans l’agenda des menus : les notes ≤ 2 excluent le plat pour ce participant et les notes ≥ 4 sont favorisées lors des générations suivantes ; l’historique reste local
 - Objectifs nutritionnels journaliers par membre dans la fiche membre : kcal visés avec une marge de 10 %, minima de protéines, glucides, lipides et fibres facultatifs
 - Contrôle quotidien des totaux dans le panneau Menus, petits-déjeuners et goûters individuels inclus, et sélection des combinaisons qui respectent au mieux ces objectifs, basé sur des estimations locales et non sur une garantie diététique
+- Admin › Repas : choix des types de repas (petit-déjeuner, déjeuner, dîner, goûter) et des valeurs nutritionnelles par portion (kcal, protéines, glucides, lipides, fibres), avec filtrage des repas proposés dans les menus
+- Les propositions initiales sont conservées après un choix manuel et restaurables via « Rétablir la proposition initiale »
 
 28/12 (45)
 - Rendez-vous → Calendrier : nouveau bouton « Exporter le mois en PDF » pour le mois affiché

@@ -2541,6 +2541,12 @@ input:read-only {
     margin-top: 0;
 }
 
+.menu-restore-proposal {
+    margin-top: 6px;
+    padding: 4px 8px;
+    font-size: 0.75rem;
+}
+
 details.menu-ratings {
     display: block;
     margin-top: 8px;
@@ -2664,6 +2670,19 @@ details.menu-ratings {
     border-radius: var(--radius-md);
     padding: 2px 8px;
     color: var(--text-secondary);
+}
+
+.meal-slots {
+    display: flex;
+    gap: 8px 14px;
+    flex-wrap: wrap;
+}
+
+.meal-slots label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.9rem;
 }
 
 .nutrition-goals-grid {

@@ -982,6 +982,40 @@
                     <input type="number" id="mealServings" placeholder="Nombre de portions" min="1" value="1">
                 </div>
                 <div class="form-group">
+                    <label>Types de repas</label>
+                    <div id="mealSlots" class="meal-slots">
+                        <label><input type="checkbox" value="petitDejeuner" checked> Petit-déjeuner</label>
+                        <label><input type="checkbox" value="dejeuner" checked> Déjeuner</label>
+                        <label><input type="checkbox" value="diner" checked> Dîner</label>
+                        <label><input type="checkbox" value="gouter" checked> Goûter</label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Valeurs nutritionnelles par portion (optionnel)</label>
+                    <div class="nutrition-goals-grid">
+                        <div>
+                            <label for="mealCalories">Kcal</label>
+                            <input type="number" id="mealCalories" min="0" step="any">
+                        </div>
+                        <div>
+                            <label for="mealProtein">Protéines (g)</label>
+                            <input type="number" id="mealProtein" min="0" step="any">
+                        </div>
+                        <div>
+                            <label for="mealCarbs">Glucides (g)</label>
+                            <input type="number" id="mealCarbs" min="0" step="any">
+                        </div>
+                        <div>
+                            <label for="mealFat">Lipides (g)</label>
+                            <input type="number" id="mealFat" min="0" step="any">
+                        </div>
+                        <div>
+                            <label for="mealFiber">Fibres (g)</label>
+                            <input type="number" id="mealFiber" min="0" step="any">
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
                     <label>Mois disponibles</label>
                     <div id="mealMonths"></div>
                 </div>
