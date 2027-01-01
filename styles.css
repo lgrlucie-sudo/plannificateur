@@ -2563,6 +2563,20 @@ input:read-only {
     text-transform: none;
 }
 
+.menu-portion-badge {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 2px 7px;
+    border-radius: var(--radius-md);
+    background-color: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+}
+
+.menu-personal-meal .menu-portion-badge {
+    margin-top: 0;
+}
+
 .slot-emoji {
     font-size: 1.1rem;
 }

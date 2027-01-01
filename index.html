@@ -424,7 +424,7 @@
                         <label>Contrôle nutritionnel du jour</label>
                         <div id="menuAiNutrition" class="menu-ai-nutrition"></div>
                     </div>
-                    <p class="menu-ai-note">Les propositions sont créées localement, petit-déjeuner inclus, sans piocher dans ta bibliothèque Admin › Repas. Au midi, « Sur site », « En sortie » et la cantine sont exclus sauf option « toujours compter » ; les autres repas comptent tous les membres. Le prompt utilise des filtres simples ; dégoûts et notes influencent les générations. Les objectifs nutritionnels sont contrôlés avec des estimations locales, pas avec une garantie diététique. Le stock non périmé est priorisé dans les propositions et déduit de la liste de courses générée ; les aliments déjà périmés sont ignorés.</p>
+                    <p class="menu-ai-note">Les propositions sont créées localement, petit-déjeuner inclus, sans piocher dans ta bibliothèque Admin › Repas. Au midi, « Sur site », « En sortie » et la cantine sont exclus sauf option « toujours compter » ; les autres repas comptent tous les membres. Le prompt utilise des filtres simples ; dégoûts et notes influencent les générations. Les objectifs nutritionnels sont contrôlés avec des estimations locales, pas avec une garantie diététique. Le stock non périmé est priorisé dans les propositions et déduit de la liste de courses générée ; les aliments déjà périmés sont ignorés. Les calories sont prioritaires avec une marge de 5 % ; les portions sont adaptées pour approcher la cible et les protéines ou fibres au-dessus des minima restent vertes.</p>
                     <button class="btn-secondary" id="addGeneratedMealsBtn">
                         <i class="fas fa-plus"></i> Ajouter les recettes générées à Admin › Repas
                     </button>
@@ -934,7 +934,7 @@
                             <input type="number" id="memberFiberMin" min="0" step="1" placeholder="Ex : 20">
                         </div>
                     </div>
-                    <small class="form-hint">Les kcal sont visées avec une marge de 10 %. Les minima non remplis sont ignorés.</small>
+                    <small class="form-hint">Les kcal sont prioritaires avec une marge de 5 %. Les portions sont adaptées automatiquement pour approcher la cible ; les quantités au-dessus des minima sont acceptées.</small>
                 </div>
                 <div class="form-group">
                     <label for="memberAlwaysMeals" class="member-always-meals">
