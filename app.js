@@ -85,9 +85,15 @@ class PlannificateurMaison {
             ? storedImportedShopping
             : null;
         const storedMenuAiRules = this.loadStoredData('menuAiRules', null);
+        const defaultMenuAiRules = { season: 'auto', diet: '', allergies: '', prompt: '', slotDiets: { dejeuner: 'any', diner: 'any' } };
         this.menuAiRules = (storedMenuAiRules && typeof storedMenuAiRules === 'object' && !Array.isArray(storedMenuAiRules))
-            ? storedMenuAiRules
-            : { season: 'auto', diet: '', allergies: '', prompt: '' };
+            ? { ...defaultMenuAiRules, ...storedMenuAiRules }
+            : defaultMenuAiRules;
+        const storedSlotDiets = this.menuAiRules.slotDiets && typeof this.menuAiRules.slotDiets === 'object' ? this.menuAiRules.slotDiets : {};
+        this.menuAiRules.slotDiets = {
+            dejeuner: ['any', 'meat', 'vegetarian'].includes(storedSlotDiets.dejeuner) ? storedSlotDiets.dejeuner : 'any',
+            diner: ['any', 'meat', 'vegetarian'].includes(storedSlotDiets.diner) ? storedSlotDiets.diner : 'any'
+        };
 
         // Comptes : multi-comptes
         this.accounts = ['Compte commun', 'Compte Baptiste', 'Compte Lucie', 'LDD Baptiste', 'LDD Lucie', 'Livret A Baptiste', 'Livret A Lucie', 'Livret A Sacha', 'Assurance Vie Baptiste', 'Assurance Vie Lucie'];
@@ -479,7 +485,7 @@ class PlannificateurMaison {
         document.getElementById('addGeneratedMealsBtn')?.addEventListener('click', () => {
             this.addGeneratedMealsToLibrary();
         });
-        ['menuAiSeason', 'menuAiDiet', 'menuAiAllergies', 'menuAiPrompt'].forEach(id => {
+        ['menuAiSeason', 'menuAiDiet', 'menuAiAllergies', 'menuAiDejeunerDiet', 'menuAiDinerDiet', 'menuAiPrompt'].forEach(id => {
             const element = document.getElementById(id);
             element?.addEventListener('change', () => this.saveMenuAiRules());
             element?.addEventListener('input', () => this.saveMenuAiRules());
@@ -1699,11 +1705,17 @@ class PlannificateurMaison {
     }
 
     saveMenuAiRules() {
+        const lunchDiet = document.getElementById('menuAiDejeunerDiet');
+        const dinnerDiet = document.getElementById('menuAiDinerDiet');
         this.menuAiRules = {
             season: document.getElementById('menuAiSeason')?.value || 'auto',
             diet: document.getElementById('menuAiDiet')?.value || '',
             allergies: document.getElementById('menuAiAllergies')?.value || '',
-            prompt: document.getElementById('menuAiPrompt')?.value || ''
+            prompt: document.getElementById('menuAiPrompt')?.value || '',
+            slotDiets: {
+                dejeuner: lunchDiet ? lunchDiet.value : (this.menuAiRules.slotDiets?.dejeuner || 'any'),
+                diner: dinnerDiet ? dinnerDiet.value : (this.menuAiRules.slotDiets?.diner || 'any')
+            }
         };
         this.saveData();
     }
@@ -1713,11 +1725,15 @@ class PlannificateurMaison {
         const diet = document.getElementById('menuAiDiet');
         const allergies = document.getElementById('menuAiAllergies');
         const prompt = document.getElementById('menuAiPrompt');
+        const lunchDiet = document.getElementById('menuAiDejeunerDiet');
+        const dinnerDiet = document.getElementById('menuAiDinerDiet');
         if (!season || !diet || !allergies || !prompt) return;
         season.value = this.menuAiRules.season || 'auto';
         diet.value = this.menuAiRules.diet || '';
         allergies.value = this.menuAiRules.allergies || '';
         prompt.value = this.menuAiRules.prompt || '';
+        if (lunchDiet) lunchDiet.value = this.menuAiRules.slotDiets?.dejeuner || 'any';
+        if (dinnerDiet) dinnerDiet.value = this.menuAiRules.slotDiets?.diner || 'any';
         this.renderMenuAiParticipants();
         this.renderMenuNutrition();
     }
@@ -1879,14 +1895,46 @@ class PlannificateurMaison {
         return audience.includes('adulte');
     }
 
+    getMenuAiMeatTerms() {
+        return [
+            'viande', 'poulet', 'boeuf', 'boef', 'porc', 'veau', 'agneau', 'mouton', 'dinde', 'jambon',
+            'lardon', 'saucisse', 'steak', 'bacon', 'chorizo', 'merguez', 'kefta', 'escalope', 'cote',
+            'foie', 'lapin', 'canard', 'andouille', 'salami', 'pastrami'
+        ];
+    }
+
+    getMenuAiFishTerms() {
+        return [
+            'poisson', 'saumon', 'thon', 'cabillaud', 'truite', 'sardine', 'maquereau', 'crevette', 'moule',
+            'calamar', 'surimi', 'lotte', 'dorade', 'colin', 'anchois', 'fruits de mer', 'gambas', 'crabe',
+            'langouste', 'homard'
+        ];
+    }
+
+    getMenuAiVegetarianTerms() {
+        return [...new Set([...this.getMenuAiMeatTerms(), ...this.getMenuAiFishTerms(), 'hache'])];
+    }
+
+    getMenuSlotDiet(slot) {
+        return this.menuAiRules.slotDiets?.[slot] || 'any';
+    }
+
+    mealMatchesSlotDiet(meal, slot) {
+        const diet = this.getMenuSlotDiet(slot);
+        if (diet === 'meat') {
+            return this.getMenuAiMeatTerms().some(term => this.mealMatchesTerm(meal, term));
+        }
+        if (diet === 'vegetarian') {
+            return !this.getMenuAiVegetarianTerms().some(term => this.mealMatchesTerm(meal, term));
+        }
+        return true;
+    }
+
     getMenuAiExcludedTerms() {
         const terms = [];
         const diet = this.normalizeText(this.menuAiRules.diet || '');
         if (diet.includes('vegetar')) {
-            terms.push('viande', 'poulet', 'boeuf', 'boef', 'porc', 'veau', 'agneau', 'mouton', 'dinde', 'jambon',
-                'lardon', 'saucisse', 'steak', 'hache', 'bacon', 'chorizo', 'merguez', 'kefta', 'escalope', 'cote',
-                'poisson', 'saumon', 'thon', 'cabillaud', 'truite', 'sardine', 'maquereau', 'crevette', 'moule',
-                'calamar', 'surimi', 'lotte', 'dorade', 'colin', 'anchois', 'fruits de mer', 'gambas');
+            terms.push(...this.getMenuAiVegetarianTerms());
         }
         if (diet.includes('sans porc')) {
             terms.push('porc', 'jambon', 'lardon', 'bacon', 'chorizo');
@@ -2171,6 +2219,7 @@ class PlannificateurMaison {
                 ];
                 const candidates = ideas.filter(idea => {
                     if (!this.isMealInSeason(idea, seasonMonths)) return false;
+                    if (!this.mealMatchesSlotDiet(idea, slot)) return false;
                     if (slotExcludedTerms.some(term => this.mealMatchesTerm(idea, term))) return false;
                     const ratingHistory = this.getMenuRatingHistoryForTitle(idea.title)
                         .filter(entry => participantIndexes.includes(Number(entry.memberIndex)));

@@ -393,7 +393,24 @@
                             <label for="menuAiAllergies">Allergies / exclusions</label>
                             <input type="text" id="menuAiAllergies" placeholder="Ex : arachide, lactose">
                         </div>
+                        <div class="form-group">
+                            <label for="menuAiDejeunerDiet">Type au déjeuner</label>
+                            <select id="menuAiDejeunerDiet">
+                                <option value="any">Sans préférence</option>
+                                <option value="meat">Avec viande</option>
+                                <option value="vegetarian">Végétarien</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="menuAiDinerDiet">Type au dîner</label>
+                            <select id="menuAiDinerDiet">
+                                <option value="any">Sans préférence</option>
+                                <option value="meat">Avec viande</option>
+                                <option value="vegetarian">Végétarien</option>
+                            </select>
+                        </div>
                     </div>
+                    <small class="form-hint">« Avec viande » impose un plat carné. « Végétarien » exclut la viande, le poisson et les fruits de mer ; le régime global et les allergies restent appliqués.</small>
                     <div class="form-group">
                         <label for="menuAiPrompt">Prompt / préférences (filtres simples)</label>
                         <textarea id="menuAiPrompt" rows="2" placeholder="Ex : avec lentilles et riz, sans poisson"></textarea>
