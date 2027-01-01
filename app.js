@@ -47,6 +47,10 @@ class PlannificateurMaison {
         this.importedShopping = (storedImportedShopping && Array.isArray(storedImportedShopping.groups))
             ? storedImportedShopping
             : null;
+        const storedMenuAiRules = this.loadStoredData('menuAiRules', null);
+        this.menuAiRules = (storedMenuAiRules && typeof storedMenuAiRules === 'object' && !Array.isArray(storedMenuAiRules))
+            ? storedMenuAiRules
+            : { season: 'auto', diet: '', allergies: '', presentMembers: [] };
 
         // Comptes : multi-comptes
         this.accounts = ['Compte commun', 'Compte Baptiste', 'Compte Lucie', 'LDD Baptiste', 'LDD Lucie', 'Livret A Baptiste', 'Livret A Lucie', 'Livret A Sacha', 'Assurance Vie Baptiste', 'Assurance Vie Lucie'];
@@ -432,6 +436,14 @@ class PlannificateurMaison {
             }
             e.target.value = '';
         });
+        document.getElementById('generateMenusBtn')?.addEventListener('click', () => {
+            this.generateMenusLocally();
+        });
+        ['menuAiSeason', 'menuAiDiet', 'menuAiAllergies'].forEach(id => {
+            const element = document.getElementById(id);
+            element?.addEventListener('change', () => this.saveMenuAiRules());
+            element?.addEventListener('input', () => this.saveMenuAiRules());
+        });
         
         document.getElementById('stockSearch')?.addEventListener('input', (e) => {
             this.stockFilters.search = e.target.value.toLowerCase();
@@ -563,6 +575,7 @@ class PlannificateurMaison {
         
         // If switching to menus, refresh both tabs
         if (section === 'menus') {
+            this.renderMenuAiPanel();
             this.switchMenuTab(this.currentMenuTab);
         }
 
@@ -1336,6 +1349,144 @@ class PlannificateurMaison {
         this.menuPlan[slot][dayIndex] = title || '';
         this.saveData();
         this.renderShoppingList();
+    }
+
+    setMenuAiStatus(message = '', type = '') {
+        const element = document.getElementById('menuAiStatus');
+        if (!element) return;
+        element.textContent = message;
+        element.classList.toggle('error', type === 'error');
+        element.classList.toggle('success', type === 'success');
+    }
+
+    saveMenuAiRules() {
+        this.menuAiRules = {
+            season: document.getElementById('menuAiSeason')?.value || 'auto',
+            diet: document.getElementById('menuAiDiet')?.value || '',
+            allergies: document.getElementById('menuAiAllergies')?.value || '',
+            presentMembers: Array.from(document.querySelectorAll('#menuAiMembers input[type="checkbox"]:checked'))
+                .map(cb => parseInt(cb.value, 10))
+                .filter(index => Number.isInteger(index))
+        };
+        this.saveData();
+    }
+
+    renderMenuAiPanel() {
+        const season = document.getElementById('menuAiSeason');
+        const diet = document.getElementById('menuAiDiet');
+        const allergies = document.getElementById('menuAiAllergies');
+        if (!season || !diet || !allergies) return;
+        season.value = this.menuAiRules.season || 'auto';
+        diet.value = this.menuAiRules.diet || '';
+        allergies.value = this.menuAiRules.allergies || '';
+        const container = document.getElementById('menuAiMembers');
+        if (!container) return;
+        const present = Array.isArray(this.menuAiRules.presentMembers) && this.menuAiRules.presentMembers.length > 0
+            ? this.menuAiRules.presentMembers
+            : this.members.map((_, index) => index);
+        container.innerHTML = this.members.length > 0
+            ? this.members.map((member, index) => `
+                <label class="menu-ai-member">
+                    <input type="checkbox" value="${index}" ${present.includes(index) ? 'checked' : ''}> ${this.escapeHtml(member.name)}
+                </label>`).join('')
+            : '<span class="menu-ai-empty">Aucun membre pour l\'instant — ajoutez des membres dans Admin.</span>';
+        container.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            cb.addEventListener('change', () => this.saveMenuAiRules());
+        });
+    }
+
+    getMenuAiSeasonMonths() {
+        const seasons = { printemps: [2, 3, 4], ete: [5, 6, 7], automne: [8, 9, 10], hiver: [11, 0, 1] };
+        const monthToSeason = (monthIndex) => {
+            const m = ((monthIndex % 12) + 12) % 12;
+            if (m >= 2 && m <= 4) return 'printemps';
+            if (m >= 5 && m <= 7) return 'ete';
+            if (m >= 8 && m <= 10) return 'automne';
+            return 'hiver';
+        };
+        const season = this.menuAiRules.season || 'auto';
+        const target = seasons[season] ? season : monthToSeason(new Date().getMonth());
+        return seasons[target].map(m => this.months[m]);
+    }
+
+    getMenuAiExcludedTerms() {
+        const terms = [];
+        const diet = this.normalizeText(this.menuAiRules.diet || '');
+        if (diet.includes('vegetar')) {
+            terms.push('viande', 'poulet', 'boeuf', 'boef', 'porc', 'veau', 'agneau', 'mouton', 'dinde', 'jambon',
+                'lardon', 'saucisse', 'steak', 'hache', 'bacon', 'chorizo', 'merguez', 'kefta', 'escalope', 'cote',
+                'poisson', 'saumon', 'thon', 'cabillaud', 'truite', 'sardine', 'maquereau', 'crevette', 'moule',
+                'calamar', 'surimi', 'lotte', 'dorade', 'colin', 'anchois', 'fruits de mer', 'gambas');
+        }
+        if (diet.includes('sans porc')) {
+            terms.push('porc', 'jambon', 'lardon', 'bacon', 'chorizo');
+        }
+        [this.menuAiRules.diet, this.menuAiRules.allergies].forEach(text => {
+            String(text || '').split(/[,;]/).forEach(term => {
+                const normalized = this.normalizeText(term).trim();
+                if (normalized) terms.push(normalized);
+            });
+        });
+        return terms;
+    }
+
+    mealMatchesTerm(meal, term) {
+        const normalizedTerm = this.normalizeText(term).trim();
+        if (!normalizedTerm) return false;
+        const haystack = this.normalizeText([meal.title || '', ...(meal.ingredients || [])].join(' '));
+        if (normalizedTerm.includes(' ')) return haystack.includes(normalizedTerm);
+        const escaped = normalizedTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`(^|[^a-z])${escaped}(s|x|es)?([^a-z]|$)`).test(haystack);
+    }
+
+    generateMenusLocally() {
+        this.saveMenuAiRules();
+        if (this.meals.length === 0) {
+            this.setMenuAiStatus('Ajoutez d\'abord des repas dans Admin › Repas.', 'error');
+            return;
+        }
+        const seasonMonths = this.getMenuAiSeasonMonths();
+        const excludedTerms = this.getMenuAiExcludedTerms();
+        const candidates = [];
+        let excludedCount = 0;
+        this.meals.forEach(meal => {
+            const outOfSeason = Array.isArray(meal.months) && meal.months.length > 0
+                && !meal.months.some(m => seasonMonths.includes(m));
+            const excludedByTerm = excludedTerms.some(term => this.mealMatchesTerm(meal, term));
+            if (outOfSeason || excludedByTerm) {
+                excludedCount++;
+            } else {
+                candidates.push(meal);
+            }
+        });
+        if (candidates.length === 0) {
+            this.setMenuAiStatus('Aucun repas ne respecte ces règles. Élargissez la saison, le régime ou les exclusions.', 'error');
+            return;
+        }
+        const pool = [...candidates];
+        const pick = () => {
+            if (pool.length === 0) pool.push(...candidates);
+            const index = Math.floor(Math.random() * pool.length);
+            return pool.splice(index, 1)[0];
+        };
+        const plan = { dejeuner: Array(7).fill(''), diner: Array(7).fill('') };
+        this.daysOfWeek.forEach((_, dayIndex) => {
+            ['dejeuner', 'diner'].forEach(slot => {
+                plan[slot][dayIndex] = pick().title;
+            });
+        });
+        this.menuPlan = plan;
+        this.importedShopping = null;
+        this.saveData();
+        this.renderMenuAgenda();
+        this.renderShoppingList();
+        const presentCount = Array.isArray(this.menuAiRules.presentMembers) && this.menuAiRules.presentMembers.length > 0
+            ? this.menuAiRules.presentMembers.length
+            : this.members.length;
+        this.setMenuAiStatus(
+            `✓ 14 repas générés localement depuis ${candidates.length} repas compatibles (${excludedCount} exclu(s) par les règles, saison : ${seasonMonths.join(', ')}), pour ${presentCount} membre(s) présent(s). Liste de courses recalculée.`,
+            'success'
+        );
     }
     
     renderFreeTextSlot(title) {
@@ -6782,6 +6933,7 @@ class PlannificateurMaison {
         localStorage.setItem('meals', JSON.stringify(this.meals));
         localStorage.setItem('menuPlan', JSON.stringify(this.menuPlan));
         localStorage.setItem('importedShopping', JSON.stringify(this.importedShopping));
+        localStorage.setItem('menuAiRules', JSON.stringify(this.menuAiRules));
         localStorage.setItem('appointments', JSON.stringify(this.appointments));
         localStorage.setItem('medicationOrders', JSON.stringify(this.medicationOrders));
         localStorage.setItem('houseTasks', JSON.stringify(this.houseTasks));

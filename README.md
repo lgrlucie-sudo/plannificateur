@@ -4,6 +4,11 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+01/01 (46)
+- Menus : prototype local de génération automatique des menus (simule l'IA, sans aucun appel réseau) — nouveau panneau « Règles de génération » dans l'onglet Menus (saison automatique ou forcée, régime, allergies/exclusions, membres présents) et bouton « Générer les menus (proto local) »
+- La génération pioche 14 repas dans la bibliothèque en excluant ceux hors saison ou contenant un terme de régime/allergie, remplit l'agenda des menus (sans répétition tant que possible) et recalcule la liste de courses ; une liste de courses importée est remplacée
+- Les règles sont persistées dans `localStorage` ; la présence des membres est informative à ce stade (les quantités ne sont pas recalculées)
+
 28/12 (45)
 - Rendez-vous → Calendrier : nouveau bouton « Exporter le mois en PDF » pour le mois affiché
 - PDF local avec tableau Date / Heure / Événement / Type et couleurs pour les rendez-vous, les rendez-vous à planifier, les commandes de médicaments et les rappels
