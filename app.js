@@ -2265,9 +2265,22 @@ class PlannificateurMaison {
         return `<div class="slot-free-text">\ud83d\udccb ${this.escapeHtml(title)}</div>`;
     }
     
+    getOpenMenuDays(container) {
+        return new Set(Array.from(container.querySelectorAll('details.menu-day-card[open]'))
+            .map(detail => Number(detail.dataset.day))
+            .filter(Number.isInteger));
+    }
+
+    restoreOpenMenuDays(container, openDays) {
+        container.querySelectorAll('details.menu-day-card').forEach(detail => {
+            detail.open = openDays.has(Number(detail.dataset.day));
+        });
+    }
+
     renderMenuAgenda() {
         const container = document.getElementById('menuAgenda');
         if (!container) return;
+        const openDays = this.getOpenMenuDays(container);
 
         const hasAnyMenu = this.menuSlots.some(slot => (this.menuPlan[slot] || []).some(Boolean)) || Object.keys(this.menuPersonalTitles).length > 0;
         if (this.meals.length === 0 && !hasAnyMenu) {
@@ -2303,7 +2316,7 @@ class PlannificateurMaison {
             <p class="menu-hint no-print">Clique sur un jour pour modifier ses repas, ou génère des propositions locales, puis imprimez l'agenda ou la liste de courses.</p>
             <div class="menu-week">
                 ${this.daysOfWeek.map((day, dayIndex) => `
-                    <details class="menu-day-card" style="--day-color: var(--menu-day-${dayIndex + 1})">
+                    <details class="menu-day-card" data-day="${dayIndex}" style="--day-color: var(--menu-day-${dayIndex + 1})">
                         <summary class="menu-day-header">
                             <span class="menu-day-icon">${this.menuDayIcons[dayIndex]}</span>
                             <h3>${day}</h3>
@@ -2354,6 +2367,7 @@ class PlannificateurMaison {
                 });
             });
         });
+        this.restoreOpenMenuDays(container, openDays);
         this.renderMenuNutrition();
     }
     

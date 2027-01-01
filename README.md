@@ -7,6 +7,7 @@ Application d'organisation familiale.
 01/01 (46)
 - Menus : prototype local de propositions de repas (simule l'IA, sans aucun appel réseau) — nouveau panneau « Règles de génération » dans l'onglet Menus (saison automatique ou forcée, régime, allergies/exclusions) et bouton « Proposer des menus (proto local) »
 - Ergonomie des menus : panneau de réglages replié, jours repliés par défaut et notes accessibles via « Notes » pour alléger l’affichage
+- Correction des volets quotidiens : les cartes fermées ne s’étirent plus et les jours ouverts restent ouverts après modification d’un menu
 - Les propositions sont créées à partir de catalogues locaux de recettes avec ingrédients, étapes et estimations nutritionnelles, sans piocher dans la bibliothèque Admin › Repas ; le petit-déjeuner et le goûter sont générés individuellement pour chaque membre, le déjeuner et le dîner restent partagés
 - Nouveau bouton « Ajouter les recettes générées à Admin › Repas » pour les transférer dans la bibliothèque sans doublon
 - Filtrage strict par saison pour tous les repas, avec des goûters adaptés aux enfants et aux adultes
