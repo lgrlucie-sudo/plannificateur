@@ -2041,6 +2041,42 @@ class PlannificateurMaison {
         return `${formatted} ${match[2]}`.trim();
     }
 
+    parseShoppingIngredient(ingredient) {
+        const match = String(ingredient).trim().match(/^(\d+(?:[.,]\d+)?)\s*(.+)$/);
+        if (!match) return null;
+        const suffix = match[2].trim();
+        if (!suffix || suffix.startsWith('/')) return null;
+        return {
+            quantity: parseFloat(match[1].replace(',', '.')),
+            suffix,
+            key: this.normalizeText(suffix).replace(/\s+/g, ' ').trim()
+        };
+    }
+
+    formatShoppingQuantity(quantity) {
+        const rounded = Math.round((quantity + Number.EPSILON) * 100) / 100;
+        return String(rounded).replace('.', ',');
+    }
+
+    formatShoppingIngredient(quantity, suffix) {
+        const formatted = this.formatShoppingQuantity(quantity);
+        if (quantity <= 1 || !Number.isInteger(quantity)) return `${formatted} ${suffix}`;
+        const countableUnit = suffix.match(/^(tranches?|filets?|bott(e|es)|pots?|bouteilles?|boîtes?|paquets?|sachets?|tasses?|pincées?)\b/i);
+        if (countableUnit && !/(s|x)$/i.test(countableUnit[1])) {
+            return `${formatted} ${countableUnit[1]}s${suffix.slice(countableUnit[1].length)}`;
+        }
+        if (/^(kg|mg|g|cl|ml|l)\b/i.test(suffix) || /^(c\.|cuill)/i.test(suffix)) {
+            return `${formatted} ${suffix}`;
+        }
+        const match = suffix.match(/^([a-zA-ZÀ-ÿŒœÆæ]+)(.*)$/);
+        if (!match || /(s|x)$/i.test(match[1])) return `${formatted} ${suffix}`;
+        const word = match[1];
+        let plural = `${word}s`;
+        if (/ou$/i.test(word)) plural = `${word.slice(0, -2)}x`;
+        else if (/(eau|au|eu)$/i.test(word)) plural = `${word}x`;
+        return `${formatted} ${plural}${match[2]}`;
+    }
+
     getScaledIngredientsForSlot(dayIndex, slot, meal) {
         const ingredients = Array.isArray(meal?.ingredients) ? meal.ingredients : [];
         if (!meal?.generated) return ingredients;
@@ -2562,12 +2598,22 @@ class PlannificateurMaison {
             cleaned.forEach(ingredient => {
                 const category = this.categorizeIngredient(ingredient);
                 if (!itemsByCategory[category]) itemsByCategory[category] = new Map();
-                const key = ingredient.toLowerCase();
+                const parsed = this.parseShoppingIngredient(ingredient);
+                const key = parsed ? `quantity:${parsed.key}` : `text:${this.normalizeText(ingredient)}`;
                 const existing = itemsByCategory[category].get(key);
                 if (existing) {
                     existing.count++;
+                    if (parsed && existing.quantity !== null) {
+                        existing.quantity += parsed.quantity;
+                        existing.name = this.formatShoppingIngredient(existing.quantity, existing.suffix);
+                    }
                 } else {
-                    itemsByCategory[category].set(key, { name: ingredient, count: 1 });
+                    itemsByCategory[category].set(key, {
+                        name: ingredient,
+                        quantity: parsed ? parsed.quantity : null,
+                        suffix: parsed?.suffix || '',
+                        count: 1
+                    });
                 }
             });
         };
@@ -2644,7 +2690,7 @@ class PlannificateurMaison {
                     color: config.color,
                     items: Array.from(itemsByCategory[cat].values()).map(item => ({
                         name: item.name,
-                        badge: item.count > 1 ? `\u00d7${item.count}` : ''
+                        badge: item.quantity === null && item.count > 1 ? `\u00d7${item.count}` : ''
                     }))
                 };
             });
