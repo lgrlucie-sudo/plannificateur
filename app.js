@@ -2492,6 +2492,14 @@ class PlannificateurMaison {
         const personalTitles = {};
         const personalMeals = {};
         const usedTitles = new Set();
+        const menuSlots = this.menuSlots || [...this.sharedMenuSlots, ...this.personalMenuSlots];
+        const usedTitlesBySlot = Object.fromEntries(menuSlots.map(slot => [slot, new Map()]));
+        const getSlotUses = (slot, title) => usedTitlesBySlot[slot]?.get(title) || 0;
+        const markTitleUsed = (slot, title) => {
+            usedTitles.add(title);
+            if (!usedTitlesBySlot[slot]) usedTitlesBySlot[slot] = new Map();
+            usedTitlesBySlot[slot].set(title, getSlotUses(slot, title) + 1);
+        };
         const emptyNutrition = () => ({ calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
         const sharedRatio = this.getMenuSharedRatio();
 
@@ -2521,7 +2529,7 @@ class PlannificateurMaison {
                     const promptScore = promptRules.preferred.filter(term => this.mealMatchesTerm(idea, term)).length;
                     const positiveRatings = this.getMenuRatingHistoryForTitle(idea.title)
                         .filter(entry => participantIndexes.includes(Number(entry.memberIndex)) && entry.note >= 4).length;
-                    const usedPenalty = usedTitles.has(idea.title) ? 0.25 : 0;
+                    const usedPenalty = getSlotUses(slot, idea.title) * 2 + (usedTitles.has(idea.title) ? 0.25 : 0);
                     const stockScore = this.getMenuStockScore(idea, dayIndex, stockEntries);
                     return { idea, score: promptScore + positiveRatings * 3 - usedPenalty + stockScore, tie: Math.random(), participants, participantIndexes };
                 });
@@ -2562,7 +2570,8 @@ class PlannificateurMaison {
                         deficit += this.getNutritionGoalDeficit(totals, sharedGoals);
                         if (this.mealMeetsNutritionGoals(totals, sharedGoals)) score += 10;
                     });
-                    combo.forEach(candidate => {
+                    combo.forEach((candidate, slotIndex) => {
+                        deficit += getSlotUses(this.sharedMenuSlots[slotIndex], candidate.idea.title) * 0.1;
                         score += candidate.score;
                     });
                     if (deficit < bestSharedDeficit - 1e-9 || (Math.abs(deficit - bestSharedDeficit) < 1e-9 && score > bestSharedScore)) {
@@ -2603,7 +2612,7 @@ class PlannificateurMaison {
                     servings: candidate.participants.length,
                     generated: true
                 };
-                usedTitles.add(idea.title);
+                markTitleUsed(slot, idea.title);
             });
 
             let personalError = false;
@@ -2629,7 +2638,7 @@ class PlannificateurMaison {
                         const promptScore = promptRules.preferred.filter(term => this.mealMatchesTerm(idea, term)).length;
                         const positiveRatings = this.getMenuRatingHistoryForTitle(idea.title)
                             .filter(entry => Number(entry.memberIndex) === memberIndex && entry.note >= 4).length;
-                        const usedPenalty = usedTitles.has(idea.title) ? 0.25 : 0;
+                        const usedPenalty = getSlotUses(slot, idea.title) * 2 + (usedTitles.has(idea.title) ? 0.25 : 0);
                         const stockScore = this.getMenuStockScore(idea, dayIndex, stockEntries);
                         return { idea, score: promptScore + positiveRatings * 3 - usedPenalty + stockScore, tie: Math.random() };
                     });
@@ -2653,7 +2662,9 @@ class PlannificateurMaison {
                                 totals[key] += Number(nutrition[key]) || 0;
                             });
                         });
-                        const deficit = this.getNutritionGoalDeficit(totals, goals);
+                        const deficit = this.getNutritionGoalDeficit(totals, goals) +
+                            [breakfast, snack].reduce((total, candidate, index) =>
+                                total + getSlotUses(this.personalMenuSlots[index], candidate.idea.title) * 0.1, 0);
                         const score = breakfast.score + snack.score +
                             (this.mealMeetsNutritionGoals(totals, goals) ? 10 : 0) + Math.random() * 0.01;
                         if (deficit < bestPersonalDeficit - 1e-9 || (Math.abs(deficit - bestPersonalDeficit) < 1e-9 && score > bestPersonalScore)) {
@@ -2683,7 +2694,7 @@ class PlannificateurMaison {
                         servings: 1,
                         generated: true
                     };
-                    usedTitles.add(idea.title);
+                    markTitleUsed(slot, idea.title);
                 });
             });
             if (personalError) return;
