@@ -403,7 +403,11 @@
                         <label>Participants calculés depuis l’agenda</label>
                         <div id="menuAiParticipants" class="menu-ai-participants"></div>
                     </div>
-                    <p class="menu-ai-note">Les propositions sont créées localement, sans piocher dans ta bibliothèque Admin › Repas. Au midi, « Sur site », « En sortie » et la cantine sont exclus sauf option « toujours compter » ; au dîner, tous les membres sont comptés. Le prompt utilise des filtres simples ; les dégoûts et notes influencent les prochaines générations. Tout reste dans ton navigateur.</p>
+                    <div class="form-group">
+                        <label>Contrôle nutritionnel du jour</label>
+                        <div id="menuAiNutrition" class="menu-ai-nutrition"></div>
+                    </div>
+                    <p class="menu-ai-note">Les propositions sont créées localement, petit-déjeuner inclus, sans piocher dans ta bibliothèque Admin › Repas. Au midi, « Sur site », « En sortie » et la cantine sont exclus sauf option « toujours compter » ; les autres repas comptent tous les membres. Le prompt utilise des filtres simples ; dégoûts et notes influencent les générations. Les objectifs nutritionnels sont contrôlés avec des estimations locales, pas avec une garantie diététique.</p>
                     <p id="menuAiStatus" class="menu-ai-status" aria-live="polite"></p>
                 </div>
 
@@ -885,6 +889,32 @@
                 <div class="form-group">
                     <label for="memberDislikes">Aliments détestés / à éviter</label>
                     <input type="text" id="memberDislikes" placeholder="Ex : brocoli, poisson, fromage">
+                </div>
+                <div class="form-group">
+                    <label>Objectifs nutritionnels journaliers (optionnel)</label>
+                    <div class="nutrition-goals-grid">
+                        <div>
+                            <label for="memberCalories">Kcal/jour</label>
+                            <input type="number" id="memberCalories" min="0" step="50" placeholder="Ex : 1450">
+                        </div>
+                        <div>
+                            <label for="memberProteinMin">Protéines min (g)</label>
+                            <input type="number" id="memberProteinMin" min="0" step="1" placeholder="Ex : 90">
+                        </div>
+                        <div>
+                            <label for="memberCarbsMin">Glucides min (g)</label>
+                            <input type="number" id="memberCarbsMin" min="0" step="1" placeholder="Optionnel">
+                        </div>
+                        <div>
+                            <label for="memberFatMin">Lipides min (g)</label>
+                            <input type="number" id="memberFatMin" min="0" step="1" placeholder="Optionnel">
+                        </div>
+                        <div>
+                            <label for="memberFiberMin">Fibres min (g)</label>
+                            <input type="number" id="memberFiberMin" min="0" step="1" placeholder="Ex : 20">
+                        </div>
+                    </div>
+                    <small class="form-hint">Les kcal sont visées avec une marge de 10 %. Les minima non remplis sont ignorés.</small>
                 </div>
                 <div class="form-group">
                     <label for="memberAlwaysMeals" class="member-always-meals">

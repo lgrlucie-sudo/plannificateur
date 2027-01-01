@@ -2589,6 +2589,50 @@ input:read-only {
     color: var(--text-secondary);
 }
 
+.nutrition-goals-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+}
+
+.nutrition-goals-grid label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+}
+
+.menu-ai-nutrition {
+    display: grid;
+    gap: 8px;
+}
+
+.menu-ai-nutrition-day {
+    display: grid;
+    gap: 4px;
+}
+
+.menu-ai-nutrition-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.82rem;
+}
+
+.menu-ai-nutrition .success {
+    color: var(--success-color);
+}
+
+.menu-ai-nutrition .error {
+    color: var(--danger-color);
+}
+
+.menu-ai-empty {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
 .menu-ai-note {
     color: var(--text-secondary);
     font-size: 0.85rem;

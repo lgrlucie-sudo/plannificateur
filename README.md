@@ -6,12 +6,14 @@ Application d'organisation familiale.
 
 01/01 (46)
 - Menus : prototype local de propositions de repas (simule l'IA, sans aucun appel réseau) — nouveau panneau « Règles de génération » dans l'onglet Menus (saison automatique ou forcée, régime, allergies/exclusions) et bouton « Proposer des menus (proto local) »
-- Les 14 propositions sont créées à partir d'un catalogue local de recettes avec ingrédients et étapes, sans piocher dans la bibliothèque Admin › Repas ; elles remplissent l'agenda des menus et recalculent la liste de courses
-- Participants calculés par jour et par repas depuis les statuts : au midi, « Sur site », « En sortie » et la cantine sont exclus ; au dîner, tous les membres sont comptés
+- Les 21 propositions (petit-déjeuner, déjeuner, dîner) sont créées à partir de catalogues locaux de recettes avec ingrédients, étapes et estimations nutritionnelles, sans piocher dans la bibliothèque Admin › Repas ; elles remplissent l'agenda des menus et recalculent la liste de courses
+- Participants calculés par jour et par repas depuis les statuts : au midi, « Sur site », « En sortie » et la cantine sont exclus ; au petit-déjeuner et au dîner, tous les membres sont comptés
 - Nouvelle case « Toujours compter pour les repas (midi et soir) » sur la fiche membre pour inclusion obligatoire, notamment pour ton fils ; les quantités des propositions et la liste de courses sont adaptées au nombre de participants
 - Prompt libre avec filtres simples : les mots-clés sont privilégiés et les termes après « sans », « pas de » ou « évite » sont exclus
 - Dégoûts alimentaires par membre dans la fiche membre, pris en compte pour les participants de chaque repas
 - Notes 1–5 par membre et par repas dans l’agenda des menus : les notes ≤ 2 excluent le plat pour ce participant et les notes ≥ 4 sont favorisées lors des générations suivantes ; l’historique reste local
+- Objectifs nutritionnels journaliers par membre dans la fiche membre : kcal visés avec une marge de 10 %, minima de protéines, glucides, lipides et fibres facultatifs
+- Contrôle quotidien des totaux dans le panneau Menus et sélection de la combinaison de repas qui respecte au mieux ces objectifs, basé sur des estimations locales et non sur une garantie diététique
 
 28/12 (45)
 - Rendez-vous → Calendrier : nouveau bouton « Exporter le mois en PDF » pour le mois affiché
