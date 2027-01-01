@@ -366,17 +366,14 @@
                     <button class="btn-primary" id="generateMenusBtn">
                         <i class="fas fa-wand-magic-sparkles"></i> Proposer des menus (proto local)
                     </button>
-                    <button class="btn-secondary" id="addGeneratedMealsBtn">
-                        <i class="fas fa-plus"></i> Ajouter les recettes générées à Admin › Repas
-                    </button>
                     <input type="file" id="importMenusFile" accept=".md,.markdown,.txt" hidden>
                 </div>
 
-                <div class="menu-ai-panel no-print" id="menuAiPanel">
-                    <div class="menu-ai-panel-header">
-                        <h3><i class="fas fa-sliders"></i> Règles de génération</h3>
+                <details class="menu-ai-panel no-print" id="menuAiPanel">
+                    <summary class="menu-ai-panel-header">
+                        <h3><i class="fas fa-sliders"></i> Réglages, objectifs et recettes</h3>
                         <span class="menu-ai-badge">Prototype local — simule l'IA, aucun appel réseau</span>
-                    </div>
+                    </summary>
                     <div class="menu-ai-grid">
                         <div class="form-group">
                             <label for="menuAiSeason">Saison</label>
@@ -411,8 +408,11 @@
                         <div id="menuAiNutrition" class="menu-ai-nutrition"></div>
                     </div>
                     <p class="menu-ai-note">Les propositions sont créées localement, petit-déjeuner inclus, sans piocher dans ta bibliothèque Admin › Repas. Au midi, « Sur site », « En sortie » et la cantine sont exclus sauf option « toujours compter » ; les autres repas comptent tous les membres. Le prompt utilise des filtres simples ; dégoûts et notes influencent les générations. Les objectifs nutritionnels sont contrôlés avec des estimations locales, pas avec une garantie diététique.</p>
+                    <button class="btn-secondary" id="addGeneratedMealsBtn">
+                        <i class="fas fa-plus"></i> Ajouter les recettes générées à Admin › Repas
+                    </button>
                     <p id="menuAiStatus" class="menu-ai-status" aria-live="polite"></p>
-                </div>
+                </details>
 
                 <div class="menu-tabs no-print">
                     <button class="menu-tab-btn active" data-tab="menuAgenda">

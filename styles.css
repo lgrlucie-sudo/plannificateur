@@ -2422,6 +2422,25 @@ input:read-only {
     flex-direction: column;
 }
 
+.menu-day-card > summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.menu-day-card > summary::-webkit-details-marker {
+    display: none;
+}
+
+.menu-day-card > summary::after {
+    content: '▾';
+    margin-left: auto;
+    color: var(--text-white);
+}
+
+.menu-day-card[open] > summary::after {
+    content: '▴';
+}
+
 .menu-day-header {
     display: flex;
     align-items: center;
@@ -2521,11 +2540,27 @@ input:read-only {
     margin-top: 0;
 }
 
-.menu-ratings {
+details.menu-ratings {
+    display: block;
+    margin-top: 8px;
+}
+
+.menu-ratings > summary {
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    list-style: none;
+}
+
+.menu-ratings > summary::-webkit-details-marker {
+    display: none;
+}
+
+.menu-ratings-content {
     display: flex;
     gap: 6px 10px;
     flex-wrap: wrap;
-    margin-top: 8px;
+    margin-top: 4px;
 }
 
 .menu-rating {
@@ -2551,6 +2586,28 @@ input:read-only {
     border-radius: var(--radius-lg);
     padding: 16px 20px;
     margin-bottom: 20px;
+}
+
+.menu-ai-panel > summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.menu-ai-panel > summary::-webkit-details-marker {
+    display: none;
+}
+
+.menu-ai-panel > summary::after {
+    content: '▾';
+    margin-left: auto;
+}
+
+.menu-ai-panel[open] > summary::after {
+    content: '▴';
+}
+
+.menu-ai-panel:not([open]) > summary {
+    margin-bottom: 0;
 }
 
 .menu-ai-panel-header {

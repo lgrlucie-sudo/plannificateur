@@ -1520,7 +1520,9 @@ class PlannificateurMaison {
             : this.members.map((member, index) => ({ member, index }));
         if (entries.some(entry => !entry.member)) return '';
         return `
-            <div class="menu-ratings no-print">
+            <details class="menu-ratings no-print">
+                <summary>Notes</summary>
+                <div class="menu-ratings-content">
                 ${entries.map(({ member, index }) => {
                     const value = Number(ratings[index]) || 0;
                     return `
@@ -1532,7 +1534,8 @@ class PlannificateurMaison {
                             </select>
                         </label>`;
                 }).join('')}
-            </div>`;
+                </div>
+            </details>`;
     }
 
     setMenuRating(dayIndex, slot, memberIndex, value) {
@@ -2297,14 +2300,15 @@ class PlannificateurMaison {
         };
 
         container.innerHTML = `
-            <p class="menu-hint no-print">Choisis vos repas ou génère des propositions locales pour chaque moment de la journée, puis imprimez l'agenda ou la liste de courses.</p>
+            <p class="menu-hint no-print">Clique sur un jour pour modifier ses repas, ou génère des propositions locales, puis imprimez l'agenda ou la liste de courses.</p>
             <div class="menu-week">
                 ${this.daysOfWeek.map((day, dayIndex) => `
-                    <div class="menu-day-card" style="--day-color: var(--menu-day-${dayIndex + 1})">
-                        <div class="menu-day-header">
+                    <details class="menu-day-card" style="--day-color: var(--menu-day-${dayIndex + 1})">
+                        <summary class="menu-day-header">
                             <span class="menu-day-icon">${this.menuDayIcons[dayIndex]}</span>
                             <h3>${day}</h3>
-                        </div>
+                        </summary>
+                        <div class="menu-day-content">
                         ${this.menuSlots.map(slot => {
                             if (this.isPersonalMenuSlot(slot)) {
                                 return `
@@ -2330,7 +2334,8 @@ class PlannificateurMaison {
                                     ${this.renderMenuRatings(dayIndex, slot)}
                                 </div>`;
                         }).join('')}
-                    </div>
+                        </div>
+                    </details>
                 `).join('')}
             </div>
         `;
