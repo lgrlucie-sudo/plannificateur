@@ -1,5 +1,8 @@
 // ===== Plannificateur Maison - Full Application =====
 
+const MENU_PORTION_MIN_RATIO = 0.5;
+const MENU_PORTION_MAX_RATIO = 1.5;
+
 class PlannificateurMaison {
     constructor() {
         this.currentSection = 'home';
@@ -38,15 +41,69 @@ class PlannificateurMaison {
             localStorage.setItem('mealDurationMigrated', 'true');
         }
         const storedMenuPlan = this.loadStoredData('menuPlan', null);
-        this.menuPlan = (storedMenuPlan && Array.isArray(storedMenuPlan.dejeuner) && Array.isArray(storedMenuPlan.diner))
-            ? storedMenuPlan
-            : { dejeuner: Array(7).fill(''), diner: Array(7).fill('') };
+        const hasStoredMenuPlan = storedMenuPlan && Array.isArray(storedMenuPlan.dejeuner) && Array.isArray(storedMenuPlan.diner);
+        this.menuPlan = hasStoredMenuPlan ? {
+            petitDejeuner: Array.isArray(storedMenuPlan.petitDejeuner) ? storedMenuPlan.petitDejeuner : Array(7).fill(''),
+            dejeuner: storedMenuPlan.dejeuner,
+            gouter: Array.isArray(storedMenuPlan.gouter) ? storedMenuPlan.gouter : Array(7).fill(''),
+            diner: storedMenuPlan.diner
+        } : { petitDejeuner: Array(7).fill(''), dejeuner: Array(7).fill(''), gouter: Array(7).fill(''), diner: Array(7).fill('') };
+        this.menuSlots = ['petitDejeuner', 'dejeuner', 'gouter', 'diner'];
+        this.menuAgendaSlots = ['petitDejeuner', 'dejeuner', 'diner', 'gouter'];
+        this.sharedMenuSlots = ['dejeuner', 'diner'];
+        this.personalMenuSlots = ['petitDejeuner', 'gouter'];
+        this.menuSlotLabels = { petitDejeuner: 'Petit-déjeuner', dejeuner: 'Déjeuner', gouter: 'Goûter', diner: 'Dîner' };
+        this.menuSlotIcons = { petitDejeuner: '🌅', dejeuner: '🌞', gouter: '🍎', diner: '🌙' };
+        const storedGeneratedMeals = this.loadStoredData('menuGeneratedMeals', null);
+        this.menuGeneratedMeals = (storedGeneratedMeals && typeof storedGeneratedMeals === 'object' && !Array.isArray(storedGeneratedMeals))
+            ? storedGeneratedMeals
+            : {};
+        const storedPersonalTitles = this.loadStoredData('menuPersonalTitles', null);
+        this.menuPersonalTitles = (storedPersonalTitles && typeof storedPersonalTitles === 'object' && !Array.isArray(storedPersonalTitles))
+            ? storedPersonalTitles
+            : {};
+        const storedPersonalMeals = this.loadStoredData('menuPersonalMeals', null);
+        this.menuPersonalMeals = (storedPersonalMeals && typeof storedPersonalMeals === 'object' && !Array.isArray(storedPersonalMeals))
+            ? storedPersonalMeals
+            : {};
+        const storedInitialProposals = this.loadStoredData('menuInitialProposals', null);
+        this.menuInitialProposals = (storedInitialProposals && typeof storedInitialProposals === 'object' && !Array.isArray(storedInitialProposals))
+            ? storedInitialProposals
+            : {};
+        const storedPersonalInitialProposals = this.loadStoredData('menuPersonalInitialProposals', null);
+        this.menuPersonalInitialProposals = (storedPersonalInitialProposals && typeof storedPersonalInitialProposals === 'object' && !Array.isArray(storedPersonalInitialProposals))
+            ? storedPersonalInitialProposals
+            : {};
+        const storedMenuRatings = this.loadStoredData('menuRatings', null);
+        this.menuRatings = (storedMenuRatings && typeof storedMenuRatings === 'object' && !Array.isArray(storedMenuRatings))
+            ? storedMenuRatings
+            : {};
+        const storedMenuRatingHistory = this.loadStoredData('menuRatingHistory', null);
+        this.menuRatingHistory = (storedMenuRatingHistory && typeof storedMenuRatingHistory === 'object' && !Array.isArray(storedMenuRatingHistory))
+            ? storedMenuRatingHistory
+            : {};
+        const storedManualMenuSelections = this.loadStoredData('manualMenuSelections', null);
+        this.manualMenuSelections = {
+            shared: this.normalizeManualMenuSelections(storedManualMenuSelections?.shared),
+            personal: this.normalizeManualMenuSelections(storedManualMenuSelections?.personal)
+        };
         this.currentMenuTab = 'menuAgenda';
+        this.currentMenuMealSlot = 'petitDejeuner';
         this.agendaSeed = parseInt(this.loadStoredData('agendaSeed', 0), 10) || 0;
         const storedImportedShopping = this.loadStoredData('importedShopping', null);
         this.importedShopping = (storedImportedShopping && Array.isArray(storedImportedShopping.groups))
             ? storedImportedShopping
             : null;
+        const storedMenuAiRules = this.loadStoredData('menuAiRules', null);
+        const defaultMenuAiRules = { season: 'auto', diet: '', allergies: '', prompt: '', slotDiets: { dejeuner: 'any', diner: 'any' } };
+        this.menuAiRules = (storedMenuAiRules && typeof storedMenuAiRules === 'object' && !Array.isArray(storedMenuAiRules))
+            ? { ...defaultMenuAiRules, ...storedMenuAiRules }
+            : defaultMenuAiRules;
+        const storedSlotDiets = this.menuAiRules.slotDiets && typeof this.menuAiRules.slotDiets === 'object' ? this.menuAiRules.slotDiets : {};
+        this.menuAiRules.slotDiets = {
+            dejeuner: ['any', 'meat', 'vegetarian'].includes(storedSlotDiets.dejeuner) ? storedSlotDiets.dejeuner : 'any',
+            diner: ['any', 'meat', 'vegetarian'].includes(storedSlotDiets.diner) ? storedSlotDiets.diner : 'any'
+        };
 
         // Comptes : multi-comptes
         this.accounts = ['Compte commun', 'Compte Baptiste', 'Compte Lucie', 'LDD Baptiste', 'LDD Lucie', 'Livret A Baptiste', 'Livret A Lucie', 'Livret A Sacha', 'Assurance Vie Baptiste', 'Assurance Vie Lucie'];
@@ -96,15 +153,15 @@ class PlannificateurMaison {
         // Shopping list categories for the menus section
         this.shoppingCategories = [
             { name: 'Fruits', icon: '\ud83c\udf4e', color: '#e74c3c', keywords: ['pomme', 'poire', 'banane', 'orange', 'mandarine', 'cl\u00e9mentine', 'citron', 'raisin', 'fraise', 'framboise', 'myrtille', 'cerise', 'p\u00eache', 'nectarine', 'abricot', 'prune', 'melon', 'past\u00e8que', 'ananas', 'mangue', 'kiwi', 'fruit', 'compote', 'avocat', 'grenade', 'litchi', 'passion', 'rhubarbe'] },
-            { name: 'L\u00e9gumes', icon: '\ud83e\udd55', color: '#27ae60', keywords: ['l\u00e9gume', 'tomate', 'carotte', 'poireau', 'oignon', '\u00e9chalote', 'ail', 'salade', 'laitue', 'endive', '\u00e9pinard', 'courgette', 'aubergine', 'poivron', 'concombre', 'cornichon', 'c\u00e9leri', 'chou', 'champignon', 'brocoli', 'haricot vert', 'petit pois', 'betterave', 'radis', 'navet', 'asperge', 'artichaut', 'fenouil', 'potiron', 'courge', 'butternut', 'persil', 'basilic', 'ciboulette', 'coriandre', 'menthe', 'herbe', 'salade verte'] },
+            { name: 'L\u00e9gumes', icon: '\ud83e\udd55', color: '#27ae60', keywords: ['l\u00e9gume', 'tomate', 'carotte', 'poireau', 'oignon', '\u00e9chalote', 'ail', 'salade', 'laitue', 'endive', '\u00e9pinard', 'courgette', 'aubergine', 'poivron', 'concombre', 'cornichon', 'c\u00e9leri', 'chou', 'champignon', 'brocoli', 'haricot vert', 'petit pois', 'betterave', 'radis', 'navet', 'asperge', 'artichaut', 'fenouil', 'potiron', 'potimarron', 'courge', 'butternut', 'roquette', 'persil', 'basilic', 'ciboulette', 'coriandre', 'menthe', 'herbe', 'salade verte'] },
             { name: 'Viandes', icon: '\ud83e\udd69', color: '#c0392b', keywords: ['viande', 'poulet', 'boeuf', 'b\u0153uf', 'veau', 'porc', 'agneau', 'mouton', 'dinde', 'jambon', 'lardon', 'saucisse', 'merguez', 'steak', 'hach\u00e9', 'escalope', 'c\u00f4telette', 'chorizo', 'bacon', 'kefta', 'rago\u00fbt', 'c\u00f4te de'] },
             { name: 'Poissons', icon: '\ud83d\udc1f', color: '#2980b9', keywords: ['poisson', 'saumon', 'thon', 'cabillaud', 'truite', 'sardine', 'maquereau', 'crevette', 'moule', 'calamar', 'surimi', 'lotte', 'dorade', 'colin', 'anchois', 'fruits de mer', 'gambas', 'tilapia', 'lieu'] },
-            { name: 'Produits laitiers', icon: '\ud83e\udd5b', color: '#f39c12', keywords: ['lait', 'beurre', 'yaourt', 'yogourt', 'fromage', 'gruy\u00e8re', 'emmental', 'mozzarella', 'ch\u00e8vre', 'cr\u00e8me', 'mascarpone', 'ricotta', 'feta', 'comt\u00e9', 'cantal', 'roquefort', 'parmesan', 'morbier', 'reblochon', 'gorgonzola', 'cr\u00e8me fra\u00eeche', 'fromage blanc', 'petit-suisse'] },
+            { name: 'Produits laitiers', icon: '\ud83e\udd5b', color: '#f39c12', keywords: ['lait', 'beurre', 'yaourt', 'yogourt', 'fromage', 'gruy\u00e8re', 'emmental', 'mozzarella', 'ch\u00e8vre', 'cr\u00e8me', 'mascarpone', 'ricotta', 'feta', 'comt\u00e9', 'cantal', 'roquefort', 'parmesan', 'morbier', 'reblochon', 'gorgonzola', 'cr\u00e8me fra\u00eeche', 'fromage blanc', 'petit-suisse', 'skyr', 'oeuf'] },
             { name: 'F\u00e9culents', icon: '\ud83c\udf5d', color: '#8e44ad', keywords: ['p\u00e2tes', 'p\u00e2te', 'pate', 'riz', 'semoule', 'couscous', 'boulgour', 'quinoa', 'farine', 'pain', 'baguette', 'brioche', 'pomme de terre', 'pommes de terre', 'patate', 'gnocchi', 'polenta', 'nouille', 'ramen', 'lasagne', 'lasagnes', 'tortilla', 'ma\u00efs', 'avoine', 'flocons', 'c\u00e9r\u00e9ale', 'muesli', 'galette', 'frites'] },
             { name: 'L\u00e9gumes secs', icon: '\ud83e\uded2', color: '#6d4c41', keywords: ['lentille', 'pois chiche', 'haricot blanc', 'haricot rouge', 'haricot noir', 'pois cass\u00e9', 'flageolet', 'f\u00e8ve', 'soja', 'dahl'] },
             { name: 'Mati\u00e8res grasses', icon: '\ud83e\udfc8', color: '#f1c40f', keywords: ['huile', 'margarine', 'graisse', 'mayonnaise', 'saindoux', 'vinaigrette'] },
-            { name: '\u00c9piceries sucr\u00e9es', icon: '\ud83c\udf6b', color: '#d35400', keywords: ['sucre', 'miel', 'confiture', 'chocolat', 'vanille', 'sirop', 'cassonade', 'sirop d\u00e9rable', 'p\u00e2te \u00e0 tartiner'] },
-            { name: '\u00c9piceries sal\u00e9es', icon: '\ud83e\uddc2', color: '#16a085', keywords: ['sel', 'poivre', 'vinaigre', '\u00e9pice', 'thym', 'laurier', 'origan', 'curcuma', 'paprika', 'cumin', 'cannelle', 'muscade', 'moutarde', 'ketchup', 'bouillon', 'cube', 'sauce', 'levure', 'olive', 'c\u00e2pre', 'soja'] },
+            { name: '\u00c9piceries sucr\u00e9es', icon: '\ud83c\udf6b', color: '#d35400', keywords: ['sucre', 'miel', 'confiture', 'chocolat', 'vanille', 'sirop', 'cassonade', 'sirop d\u00e9rable', 'p\u00e2te \u00e0 tartiner', 'chocapic', 'biscuit'] },
+            { name: '\u00c9piceries sal\u00e9es', icon: '\ud83e\uddc2', color: '#16a085', keywords: ['sel', 'poivre', 'vinaigre', '\u00e9pice', 'thym', 'laurier', 'origan', 'curcuma', 'paprika', 'cumin', 'cannelle', 'muscade', 'moutarde', 'ketchup', 'bouillon', 'cube', 'sauce', 'levure', 'olive', 'c\u00e2pre', 'soja', 'amande', 'chia', 'noix', 'noisette', 'graine de lin', 'graine de courge'] },
             { name: 'Autres', icon: '\ud83d\uded2', color: '#7f8c8d', keywords: [] }
         ];
         this.shoppingCategoryOrder = ['Fruits', 'L\u00e9gumes', 'Viandes', 'Poissons', 'Produits laitiers', 'F\u00e9culents', 'L\u00e9gumes secs', 'Mati\u00e8res grasses', '\u00c9piceries sucr\u00e9es', '\u00c9piceries sal\u00e9es', 'Autres'];
@@ -194,7 +251,32 @@ class PlannificateurMaison {
         }
     }
     
+    normalizeManualMenuSelections(selections) {
+        const normalized = {};
+        if (!selections || typeof selections !== 'object' || Array.isArray(selections)) return normalized;
+        Object.entries(selections).forEach(([key, selection]) => {
+            if (typeof selection === 'string' && selection) {
+                normalized[key] = { title: selection, meal: null };
+            } else if (selection && typeof selection.title === 'string' && selection.title) {
+                normalized[key] = {
+                    title: selection.title,
+                    meal: selection.meal && typeof selection.meal === 'object' ? selection.meal : null
+                };
+            }
+        });
+        return normalized;
+    }
+
+    ensureManualMenuSelections() {
+        if (!this.manualMenuSelections) this.manualMenuSelections = { shared: {}, personal: {} };
+        if (!this.manualMenuSelections.shared) this.manualMenuSelections.shared = {};
+        if (!this.manualMenuSelections.personal) this.manualMenuSelections.personal = {};
+        return this.manualMenuSelections;
+    }
+
     init() {
+        this.normalizePersonalMealPortions();
+        this.importMarkdownMenuRecipes();
         this.setupEventListeners();
         this.showSection(this.currentSection);
         this.renderAllAdminData();
@@ -222,7 +304,7 @@ class PlannificateurMaison {
         const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         const appointmentCount = this.appointments.filter(a => a.date === todayStr).length;
         
-        const menuCount = [...this.menuPlan.dejeuner, ...this.menuPlan.diner].filter(Boolean).length;
+        const menuCount = this.menuSlots.flatMap(slot => this.menuPlan[slot] || []).filter(Boolean).length + Object.keys(this.menuPersonalTitles).length;
         
         const statTasks = document.getElementById('statTasks');
         const statAppointments = document.getElementById('statAppointments');
@@ -432,6 +514,20 @@ class PlannificateurMaison {
             }
             e.target.value = '';
         });
+        document.getElementById('generateMenusBtn')?.addEventListener('click', () => {
+            this.generateMenusLocally();
+        });
+        document.getElementById('clearMenusBtn')?.addEventListener('click', () => {
+            this.clearMenus();
+        });
+        document.getElementById('addGeneratedMealsBtn')?.addEventListener('click', () => {
+            this.addGeneratedMealsToLibrary();
+        });
+        ['menuAiSeason', 'menuAiDiet', 'menuAiAllergies', 'menuAiDejeunerDiet', 'menuAiDinerDiet', 'menuAiPrompt'].forEach(id => {
+            const element = document.getElementById(id);
+            element?.addEventListener('change', () => this.saveMenuAiRules());
+            element?.addEventListener('input', () => this.saveMenuAiRules());
+        });
         
         document.getElementById('stockSearch')?.addEventListener('input', (e) => {
             this.stockFilters.search = e.target.value.toLowerCase();
@@ -563,6 +659,7 @@ class PlannificateurMaison {
         
         // If switching to menus, refresh both tabs
         if (section === 'menus') {
+            this.renderMenuAiPanel();
             this.switchMenuTab(this.currentMenuTab);
         }
 
@@ -599,6 +696,13 @@ class PlannificateurMaison {
         
         this.renderMenuAgenda();
         this.renderShoppingList();
+    }
+
+    switchMenuMealSlot(slot) {
+        const agendaSlots = this.menuAgendaSlots || ['petitDejeuner', 'dejeuner', 'diner', 'gouter'];
+        if (!agendaSlots.includes(slot)) return;
+        this.currentMenuMealSlot = slot;
+        this.renderMenuAgenda();
     }
     
     switchAdminTab(tab) {
@@ -713,9 +817,11 @@ class PlannificateurMaison {
         ];
 
         this.daysOfWeek.forEach((day, index) => {
+            const breakfast = this.getPersonalMealTitle(index, memberIndex, 'petitDejeuner') || '—';
+            const snack = this.getPersonalMealTitle(index, memberIndex, 'gouter') || '—';
             const lunch = this.menuPlan.dejeuner[index] || '—';
             const dinner = this.menuPlan.diner[index] || '—';
-            lines.push(`${day} : déjeuner ${lunch} ; dîner ${dinner}`);
+            lines.push(`${day} : petit-déjeuner ${breakfast} ; goûter ${snack} ; déjeuner ${lunch} ; dîner ${dinner}`);
         });
 
         lines.push('', `📋 Planning de ${member.name} — ${this.daysOfWeek[safeDayIndex]}`);
@@ -855,6 +961,36 @@ class PlannificateurMaison {
         return 'Sur site'; // Default
     }
     
+    setNutritionGoalsForm(goals = {}) {
+        const fields = {
+            memberCalories: 'calories',
+            memberProteinMin: 'proteinMin',
+            memberCarbsMin: 'carbsMin',
+            memberFatMin: 'fatMin',
+            memberFiberMin: 'fiberMin'
+        };
+        Object.entries(fields).forEach(([id, key]) => {
+            const element = document.getElementById(id);
+            if (element) element.value = goals[key] ?? '';
+        });
+    }
+
+    readNutritionGoalsFromForm() {
+        const read = id => {
+            const element = document.getElementById(id);
+            if (!element || element.value === '') return null;
+            const value = Number(element.value);
+            return Number.isFinite(value) && value >= 0 ? value : null;
+        };
+        return {
+            calories: read('memberCalories'),
+            proteinMin: read('memberProteinMin'),
+            carbsMin: read('memberCarbsMin'),
+            fatMin: read('memberFatMin'),
+            fiberMin: read('memberFiberMin')
+        };
+    }
+
     // ===== Members Management =====
     openMemberForm(member = null, index = null) {
         const overlay = document.getElementById('memberFormOverlay');
@@ -871,6 +1007,9 @@ class PlannificateurMaison {
             document.getElementById('memberStress').value = member.stress || 1;
             document.getElementById('memberBedtime').value = member.bedtime || '20:30';
             document.getElementById('memberTaskTimeMax').value = this.getMemberTaskTimeMax(member);
+            document.getElementById('memberAlwaysMeals').checked = Boolean(member.alwaysCountForMeals);
+            document.getElementById('memberDislikes').value = member.dislikes || '';
+            this.setNutritionGoalsForm(member.nutritionGoals || {});
             
             // Set schedule
             this.renderScheduleInputs(member.schedule || {});
@@ -886,6 +1025,9 @@ class PlannificateurMaison {
             document.getElementById('memberStress').value = 1;
             document.getElementById('memberBedtime').value = '20:30';
             document.getElementById('memberTaskTimeMax').value = 120;
+            document.getElementById('memberAlwaysMeals').checked = false;
+            document.getElementById('memberDislikes').value = '';
+            this.setNutritionGoalsForm();
             
             // Set default schedule
             const defaultSchedule = {};
@@ -925,6 +1067,9 @@ class PlannificateurMaison {
         const bedtime = document.getElementById('memberBedtime').value || '20:30';
         const taskTimeMaxRaw = document.getElementById('memberTaskTimeMax').value;
         const taskTimeMax = taskTimeMaxRaw === '' ? null : Math.max(0, parseInt(taskTimeMaxRaw) || 0);
+        const alwaysCountForMeals = Boolean(document.getElementById('memberAlwaysMeals')?.checked);
+        const dislikes = document.getElementById('memberDislikes')?.value.trim() || '';
+        const nutritionGoals = this.readNutritionGoalsFromForm();
         
         if (!name) {
             alert('Veuillez entrer un prénom pour le membre');
@@ -941,7 +1086,7 @@ class PlannificateurMaison {
         // Calculate age
         const age = this.calculateAgeFromBirthday(birthday);
         
-        const member = { name, birthday, age, fatigue, stress, bedtime, schedule, taskTimeMax };
+        const member = { name, birthday, age, fatigue, stress, bedtime, schedule, taskTimeMax, alwaysCountForMeals, dislikes, nutritionGoals };
         
         if (this.currentEditIndex !== null) {
             // Update existing
@@ -980,6 +1125,8 @@ class PlannificateurMaison {
         container.innerHTML = this.members.map((member, index) => {
             const birthday = member.birthday ? new Date(member.birthday) : null;
             const birthdayStr = birthday ? birthday.toLocaleDateString('fr-FR') : 'Non spécifié';
+            const nutritionGoals = member.nutritionGoals || {};
+            const hasNutritionGoals = Object.values(nutritionGoals).some(value => value !== null && value !== undefined && value !== '');
             
             return `
             <div class="member-card">
@@ -1007,6 +1154,21 @@ class PlannificateurMaison {
                         <i class="fas fa-bed"></i>
                         <span><strong>Coucher:</strong> ${this.escapeHtml(member.bedtime || '20:30')}</span>
                     </div>
+                    ${member.alwaysCountForMeals ? `
+                    <div class="info-item">
+                        <i class="fas fa-utensils"></i>
+                        <span><strong>Repas:</strong> toujours compté(e) au midi et au soir</span>
+                    </div>` : ''}
+                    ${member.dislikes ? `
+                    <div class="info-item">
+                        <i class="fas fa-ban"></i>
+                        <span><strong>Dégoûts:</strong> ${this.escapeHtml(member.dislikes)}</span>
+                    </div>` : ''}
+                    ${hasNutritionGoals ? `
+                    <div class="info-item">
+                        <i class="fas fa-chart-line"></i>
+                        <span><strong>Objectif:</strong> ${nutritionGoals.calories || '—'} kcal/j · P ≥ ${nutritionGoals.proteinMin || 0} g · F ≥ ${nutritionGoals.fiberMin || 0} g</span>
+                    </div>` : ''}
                     <div class="info-item">
                         <i class="fas fa-tired"></i>
                         <span><strong>Fatigue:</strong> ${member.fatigue === 6 ? '🤒 Malade' : member.fatigue + '/5'}
@@ -1156,6 +1318,53 @@ class PlannificateurMaison {
     }
     
     // ===== Meals Management =====
+    setMealSlotsForm(slots) {
+        const selected = Array.isArray(slots) && slots.length > 0 ? slots : this.menuSlots;
+        document.querySelectorAll('#mealSlots input[type="checkbox"]').forEach(cb => {
+            cb.checked = selected.includes(cb.value);
+        });
+    }
+
+    readMealSlotsForm() {
+        return Array.from(document.querySelectorAll('#mealSlots input[type="checkbox"]:checked'))
+            .map(cb => cb.value);
+    }
+
+    setMealNutritionForm(nutrition = {}) {
+        const fields = {
+            mealCalories: 'calories',
+            mealProtein: 'protein',
+            mealCarbs: 'carbs',
+            mealFat: 'fat',
+            mealFiber: 'fiber'
+        };
+        Object.entries(fields).forEach(([id, key]) => {
+            const element = document.getElementById(id);
+            if (element) element.value = nutrition[key] ?? '';
+        });
+    }
+
+    readMealNutritionForm() {
+        const read = id => {
+            const element = document.getElementById(id);
+            if (!element || element.value === '') return null;
+            const value = Number(element.value);
+            return Number.isFinite(value) && value >= 0 ? value : null;
+        };
+        const nutrition = {
+            calories: read('mealCalories'),
+            protein: read('mealProtein'),
+            carbs: read('mealCarbs'),
+            fat: read('mealFat'),
+            fiber: read('mealFiber')
+        };
+        return Object.values(nutrition).some(value => value !== null) ? nutrition : null;
+    }
+
+    mealMatchesSlot(meal, slot) {
+        return !Array.isArray(meal.slots) || meal.slots.length === 0 || meal.slots.includes(slot);
+    }
+
     openMealForm(meal = null, index = null) {
         const overlay = document.getElementById('mealFormOverlay');
         
@@ -1169,6 +1378,8 @@ class PlannificateurMaison {
             document.getElementById('mealServings').value = meal.servings || 1;
             document.getElementById('mealIngredients').value = meal.ingredients?.join('\n') || '';
             document.getElementById('mealSteps').value = meal.steps?.join('\n') || '';
+            this.setMealSlotsForm(meal.slots);
+            this.setMealNutritionForm(meal.nutrition || {});
             
             // Set months
             this.renderMonthCheckboxes(meal.months || []);
@@ -1182,6 +1393,8 @@ class PlannificateurMaison {
             document.getElementById('mealServings').value = 1;
             document.getElementById('mealIngredients').value = '';
             document.getElementById('mealSteps').value = '';
+            this.setMealSlotsForm();
+            this.setMealNutritionForm();
             
             // Set months
             this.renderMonthCheckboxes([]);
@@ -1218,6 +1431,8 @@ class PlannificateurMaison {
             .split('\n')
             .map(s => s.trim())
             .filter(s => s);
+        const slots = this.readMealSlotsForm();
+        const nutrition = this.readMealNutritionForm();
         
         // Get selected months
         const months = [];
@@ -1239,8 +1454,13 @@ class PlannificateurMaison {
             alert('Veuillez ajouter au moins une étape');
             return;
         }
+
+        if (slots.length === 0) {
+            alert('Veuillez sélectionner au moins un type de repas');
+            return;
+        }
         
-        const meal = { title, prepTime, servings, ingredients, steps, months };
+        const meal = { title, prepTime, servings, ingredients, steps, months, slots, ...(nutrition ? { nutrition } : {}) };
         
         if (this.currentEditIndex !== null) {
             // Update existing
@@ -1299,26 +1519,38 @@ class PlannificateurMaison {
                         <span><strong>Portions:</strong> ${meal.servings}</span>
                     </div>
                     <div class="info-item">
+                        <i class="fas fa-utensils"></i>
+                        <span><strong>Types:</strong> ${meal.slots?.length ? meal.slots.map(slot => this.menuSlotLabels[slot] || slot).join(', ') : 'Tous les repas'}</span>
+                    </div>
+                    <div class="info-item months-info">
                         <i class="fas fa-calendar"></i>
                         <span><strong>Mois:</strong> 
                         ${meal.months?.length > 0 ? meal.months.map(m => `<span class="month-tag">${m}</span>`).join('') : 'Tous'}
                         </span>
                     </div>
+                    ${meal.nutrition ? `
+                    <div class="info-item nutrition-info">
+                        <i class="fas fa-chart-line"></i>
+                        <span><strong>Nutrition:</strong> ${meal.nutrition.calories || 0} kcal · P ${meal.nutrition.protein || 0} g · G ${meal.nutrition.carbs || 0} g · L ${meal.nutrition.fat || 0} g · F ${meal.nutrition.fiber || 0} g</span>
+                    </div>` : ''}
                 </div>
-                <div class="meal-details">
-                    <div class="meal-section">
-                        <h4>Ingrédients (${meal.ingredients?.length || 0})</h4>
-                        <ul class="ingredients-list">
-                            ${meal.ingredients?.map(ing => `<li>${this.escapeHtml(ing)}</li>`).join('') || ''}
-                        </ul>
+                <details class="meal-details">
+                    <summary>Voir la recette</summary>
+                    <div class="meal-details-content">
+                        <div class="meal-section">
+                            <h4>Ingrédients (${meal.ingredients?.length || 0})</h4>
+                            <ul class="ingredients-list">
+                                ${meal.ingredients?.map(ing => `<li>${this.escapeHtml(ing)}</li>`).join('') || ''}
+                            </ul>
+                        </div>
+                        <div class="meal-section">
+                            <h4>Étapes (${meal.steps?.length || 0})</h4>
+                            <ol class="steps-list">
+                                ${meal.steps?.map((step, i) => `<li>${i + 1}. ${this.escapeHtml(step)}</li>`).join('') || ''}
+                            </ol>
+                        </div>
                     </div>
-                    <div class="meal-section">
-                        <h4>Étapes (${meal.steps?.length || 0})</h4>
-                        <ol class="steps-list">
-                            ${meal.steps?.map((step, i) => `<li>${i + 1}. ${this.escapeHtml(step)}</li>`).join('') || ''}
-                        </ol>
-                    </div>
-                </div>
+                </details>
             </div>
         `).join('');
     }
@@ -1327,131 +1559,1999 @@ class PlannificateurMaison {
         this.openMealForm(this.meals[index], index);
     }
     
-    // ===== Menus Section =====
+    importMarkdownMenuRecipes() {
+        const storageKey = 'markdownMenuRecipesImportedV1';
+        const recipes = this.getMarkdownMenuRecipes();
+        if (recipes.length === 0 || localStorage.getItem(storageKey)) return;
+        const existingMeals = new Map(this.meals.map(meal => [this.normalizeText(meal.title), meal]));
+        let added = 0;
+        recipes.forEach(recipe => {
+            const key = this.normalizeText(recipe.title);
+            if (existingMeals.has(key)) return;
+            const newMeal = { ...recipe };
+            this.meals.push(newMeal);
+            existingMeals.set(key, newMeal);
+            added++;
+        });
+        if (added > 0) this.saveData();
+        localStorage.setItem(storageKey, 'true');
+    }
+
+    addGeneratedMealsToLibrary() {
+        const generatedMeals = [
+            ...Object.entries(this.menuGeneratedMeals).map(([key, meal]) => ({ meal, slot: key.split(':')[0] })),
+            ...Object.entries(this.menuPersonalMeals).map(([key, meal]) => ({ meal, slot: key.split(':')[0] }))
+        ].filter(entry => entry.meal && entry.meal.generated && entry.meal.title);
+        if (generatedMeals.length === 0) {
+            this.setMenuAiStatus('Génère d\'abord des menus pour ajouter leurs recettes.', 'error');
+            return;
+        }
+        const existingMeals = new Map(this.meals.map(meal => [this.normalizeText(meal.title), meal]));
+        let added = 0;
+        generatedMeals.forEach(({ meal, slot }) => {
+            const key = this.normalizeText(meal.title);
+            const existing = existingMeals.get(key);
+            if (existing) {
+                if (Array.isArray(existing.slots) && !existing.slots.includes(slot)) existing.slots.push(slot);
+                return;
+            }
+            const newMeal = {
+                title: meal.title,
+                prepTime: '',
+                servings: meal.baseServings || 1,
+                ingredients: meal.ingredients || [],
+                steps: meal.steps || [],
+                months: meal.months || [],
+                slots: [slot],
+                nutrition: meal.nutrition || {}
+            };
+            this.meals.push(newMeal);
+            existingMeals.set(key, newMeal);
+            added++;
+        });
+        this.saveData();
+        this.renderMeals();
+        this.setMenuAiStatus(
+            added > 0
+                ? `✓ ${added} recette(s) ajoutée(s) dans Admin › Repas.`
+                : 'Toutes les recettes générées sont déjà dans Admin › Repas.',
+            added > 0 ? 'success' : ''
+        );
+    }
+
     getMealByTitle(title) {
         return this.meals.find(m => m.title === title) || null;
     }
-    
+
+    findMenuMealByTitle(title, key, personal = false) {
+        if (!title) return null;
+        const generated = personal ? this.menuPersonalMeals?.[key] : this.menuGeneratedMeals?.[key];
+        if (generated?.title === title) return generated;
+        const initial = personal ? this.menuPersonalInitialProposals?.[key] : this.menuInitialProposals?.[key];
+        if (initial?.title === title) return initial;
+        const libraryMeal = (this.meals || []).find(meal => meal.title === title);
+        if (libraryMeal) return libraryMeal;
+        const allMeals = [
+            ...Object.values(this.menuGeneratedMeals || {}),
+            ...Object.values(this.menuPersonalMeals || {}),
+            ...Object.values(this.menuInitialProposals || {}),
+            ...Object.values(this.menuPersonalInitialProposals || {})
+        ];
+        return allMeals.find(meal => meal?.title === title) || null;
+    }
+
+    captureManualMenuSelections() {
+        this.ensureManualMenuSelections();
+        this.daysOfWeek.forEach((_, dayIndex) => {
+            this.sharedMenuSlots.forEach(slot => {
+                const key = this.getGeneratedMealKey(dayIndex, slot);
+                const title = this.menuPlan[slot]?.[dayIndex] || '';
+                if (!title || this.menuGeneratedMeals[key]) {
+                    delete this.manualMenuSelections.shared[key];
+                    return;
+                }
+                const existing = this.manualMenuSelections.shared[key];
+                if (!existing || existing.title !== title) {
+                    this.manualMenuSelections.shared[key] = {
+                        title,
+                        meal: this.findMenuMealByTitle(title, key, false)
+                    };
+                }
+            });
+            this.personalMenuSlots.forEach(slot => {
+                this.members.forEach((__, memberIndex) => {
+                    const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+                    const title = this.getPersonalMealTitle(dayIndex, memberIndex, slot);
+                    if (!title || this.menuPersonalMeals[key]) {
+                        delete this.manualMenuSelections.personal[key];
+                        return;
+                    }
+                    const existing = this.manualMenuSelections.personal[key];
+                    if (!existing || existing.title !== title) {
+                        this.manualMenuSelections.personal[key] = {
+                            title,
+                            meal: this.findMenuMealByTitle(title, key, true)
+                        };
+                    }
+                });
+            });
+        });
+    }
+
+    applyManualMenuSelections(plan, generatedMeals, personalTitles, personalMeals) {
+        this.ensureManualMenuSelections();
+        Object.entries(this.manualMenuSelections.shared).forEach(([key, selection]) => {
+            const [slot, dayValue] = key.split(':');
+            const dayIndex = Number(dayValue);
+            if (!this.sharedMenuSlots.includes(slot) || !Number.isInteger(dayIndex) || !plan[slot] || !selection.title) return;
+            plan[slot][dayIndex] = selection.title;
+            if (!selection.meal) {
+                const generatedCandidate = generatedMeals[key];
+                const candidate = generatedCandidate?.title === selection.title
+                    ? generatedCandidate
+                    : this.findMenuMealByTitle(selection.title, key, false);
+                if (candidate?.title === selection.title) selection.meal = { ...candidate, generated: false };
+            } else {
+                selection.meal = { ...selection.meal, generated: false };
+            }
+            delete generatedMeals[key];
+        });
+        Object.entries(this.manualMenuSelections.personal).forEach(([key, selection]) => {
+            const [slot, dayValue, memberValue] = key.split(':');
+            const dayIndex = Number(dayValue);
+            const memberIndex = Number(memberValue);
+            if (!this.personalMenuSlots.includes(slot) || !Number.isInteger(dayIndex) ||
+                !Number.isInteger(memberIndex) || !this.members[memberIndex] || !selection.title) return;
+            personalTitles[key] = selection.title;
+            if (!selection.meal) {
+                const generatedCandidate = personalMeals[key];
+                const candidate = generatedCandidate?.title === selection.title
+                    ? generatedCandidate
+                    : this.findMenuMealByTitle(selection.title, key, true);
+                if (candidate?.title === selection.title) selection.meal = { ...candidate, generated: false };
+            } else {
+                selection.meal = { ...selection.meal, generated: false };
+            }
+            delete personalMeals[key];
+        });
+    }
+
     setMenuSlot(dayIndex, slot, title) {
-        this.menuPlan[slot][dayIndex] = title || '';
+        const key = this.getGeneratedMealKey(dayIndex, slot);
+        const cleanTitle = title || '';
+        const manualSelections = this.ensureManualMenuSelections();
+        const currentGenerated = this.menuGeneratedMeals[key];
+        if (currentGenerated && !this.menuInitialProposals[key]) this.menuInitialProposals[key] = currentGenerated;
+        delete this.menuGeneratedMeals[key];
+        delete this.menuRatings[key];
+        this.menuPlan[slot][dayIndex] = cleanTitle;
+        if (cleanTitle) {
+            const meal = this.findMenuMealByTitle(cleanTitle, key, false);
+            manualSelections.shared[key] = {
+                title: cleanTitle,
+                meal: meal ? { ...meal, generated: false } : null
+            };
+        } else {
+            delete manualSelections.shared[key];
+        }
         this.saveData();
+        this.renderMenuAgenda();
         this.renderShoppingList();
+    }
+
+    setPersonalMenuSlot(dayIndex, memberIndex, slot, title) {
+        const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+        const cleanTitle = title || '';
+        const manualSelections = this.ensureManualMenuSelections();
+        const currentGenerated = this.menuPersonalMeals[key];
+        if (currentGenerated && !this.menuPersonalInitialProposals[key]) this.menuPersonalInitialProposals[key] = currentGenerated;
+        if (cleanTitle) {
+            this.menuPersonalTitles[key] = cleanTitle;
+        } else {
+            delete this.menuPersonalTitles[key];
+        }
+        delete this.menuPersonalMeals[key];
+        delete this.menuRatings[key];
+        if (cleanTitle) {
+            const meal = this.findMenuMealByTitle(cleanTitle, key, true);
+            manualSelections.personal[key] = {
+                title: cleanTitle,
+                meal: meal ? { ...meal, generated: false } : null
+            };
+        } else {
+            delete manualSelections.personal[key];
+        }
+        this.saveData();
+        this.renderMenuAgenda();
+        this.renderShoppingList();
+    }
+
+    clearMenus() {
+        if (!confirm('Vider tous les menus de la semaine ? Les recettes, le stock et les objectifs seront conservés.')) return;
+        this.menuPlan = {
+            petitDejeuner: Array(7).fill(''),
+            dejeuner: Array(7).fill(''),
+            gouter: Array(7).fill(''),
+            diner: Array(7).fill('')
+        };
+        this.menuGeneratedMeals = {};
+        this.menuPersonalTitles = {};
+        this.menuPersonalMeals = {};
+        this.menuInitialProposals = {};
+        this.menuPersonalInitialProposals = {};
+        this.menuRatings = {};
+        this.importedShopping = null;
+        this.manualMenuSelections = { shared: {}, personal: {} };
+        this.saveData();
+        this.renderMenuAgenda();
+        this.renderShoppingList();
+        this.renderMenuAiParticipants();
+        this.renderMenuNutrition();
+        this.setMenuAiStatus('Menus vidés. Vous pouvez générer une nouvelle proposition locale.', 'success');
+    }
+
+    getPortionQuantityDetails(meal, personal = false) {
+        if (!Array.isArray(meal?.ingredients)) return [];
+        const ratio = Number(meal.portionRatio) || 1;
+        const baseServings = Math.max(1, parseInt(meal.baseServings, 10) || (personal ? 1 : 4));
+        return meal.ingredients.map(ingredient => ({
+            adjusted: this.scaleIngredientQuantity(ingredient, 1 / baseServings),
+            reference: this.scaleIngredientQuantity(ingredient, 1 / (ratio * baseServings))
+        }));
+    }
+
+    renderMenuPortionBadge(dayIndex, slot, memberIndex = null) {
+        const meal = memberIndex === null
+            ? this.getMenuMealForSlot(dayIndex, slot)
+            : this.getPersonalMealForSlot(dayIndex, memberIndex, slot);
+        if (!meal?.generated) return '';
+        const formatQuantityDetails = (portionMeal, personal) => {
+            const details = this.getPortionQuantityDetails(portionMeal, personal);
+            if (details.length === 0) return '';
+            const items = details.map(({ adjusted, reference }) => {
+                const referenceLabel = adjusted === reference
+                    ? ''
+                    : ` <span class="menu-portion-reference">(portion normale : ${this.escapeHtml(reference)})</span>`;
+                return `<li>${this.escapeHtml(adjusted)}${referenceLabel}</li>`;
+            }).join('');
+            return `<ul>${items}</ul>`;
+        };
+        const participants = memberIndex === null ? this.getMealParticipants(dayIndex, slot) : [];
+        const hasIndividualPortions = memberIndex === null && meal.portionRatios && participants.some(participant => {
+            const index = this.members.indexOf(participant);
+            return this.getRelativeMealPortionRatio(meal, index) !== 1;
+        });
+        if (hasIndividualPortions) {
+            const rows = participants.map(participant => {
+                const index = this.members.indexOf(participant);
+                const ratio = this.getAbsoluteMealPortionRatio(meal, index);
+                const portionMeal = this.getMealForMemberPortion(meal, index);
+                const quantities = formatQuantityDetails(portionMeal, false);
+                return `
+                    <div class="menu-shared-portion-row">
+                        <span class="menu-personal-name">${this.escapeHtml(participant.name)}</span>
+                        <span class="menu-portion-badge">Portion ${Math.round(ratio * 100)} %</span>
+                        ${quantities}
+                    </div>`;
+            }).join('');
+            return `<details class="menu-portion-details menu-shared-portion-details"><summary class="menu-portion-badge">Portions par personne · voir les quantités</summary><div class="menu-portion-quantities">${rows}</div></details>`;
+        }
+
+        const ratio = Number(meal?.portionRatio) || 1;
+        if (ratio === 1) return '';
+        const percentage = Math.round(ratio * 100);
+        const quantities = formatQuantityDetails(meal, memberIndex !== null);
+        if (!quantities) {
+            return `<span class="menu-portion-badge">Portion ${percentage} %</span>`;
+        }
+        return `<details class="menu-portion-details"><summary class="menu-portion-badge">Portion ${percentage} % · voir les quantités</summary><div class="menu-portion-quantities"><strong>Pour 1 personne :</strong>${quantities}</div></details>`;
+    }
+
+    renderInitialProposalButton(dayIndex, slot, memberIndex = null) {
+        const personal = this.isPersonalMenuSlot(slot);
+        if (personal && memberIndex === null) return '';
+        const key = personal
+            ? this.getPersonalMealKey(dayIndex, memberIndex, slot)
+            : this.getGeneratedMealKey(dayIndex, slot);
+        const initial = personal ? this.menuPersonalInitialProposals[key] : this.menuInitialProposals[key];
+        if (!initial) return '';
+        const currentTitle = personal
+            ? this.getPersonalMealTitle(dayIndex, memberIndex, slot)
+            : this.menuPlan[slot]?.[dayIndex];
+        if (currentTitle === initial.title) return '';
+        const memberArg = personal ? `, ${memberIndex}` : '';
+        return `<button type="button" class="btn-secondary menu-restore-proposal" onclick="app.restoreInitialProposal(${dayIndex}, '${slot}'${memberArg})"><i class="fas fa-rotate-left"></i> Rétablir la proposition initiale</button>`;
+    }
+
+    restoreInitialProposal(dayIndex, slot, memberIndex = null) {
+        const personal = this.isPersonalMenuSlot(slot);
+        const manualSelections = this.ensureManualMenuSelections();
+        if (personal) {
+            if (memberIndex === null) return;
+            const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+            const initial = this.menuPersonalInitialProposals[key];
+            if (!initial) return;
+            this.menuPersonalTitles[key] = initial.title;
+            this.menuPersonalMeals[key] = initial;
+            delete manualSelections.personal[key];
+            delete this.menuRatings[key];
+        } else {
+            const key = this.getGeneratedMealKey(dayIndex, slot);
+            const initial = this.menuInitialProposals[key];
+            if (!initial) return;
+            this.menuPlan[slot][dayIndex] = initial.title;
+            this.menuGeneratedMeals[key] = initial;
+            delete manualSelections.shared[key];
+            delete this.menuRatings[key];
+        }
+        this.saveData();
+        this.renderMenuAgenda();
+        this.renderShoppingList();
+    }
+
+    getMenuRatingKey(dayIndex, slot, memberIndex = null) {
+        return this.isPersonalMenuSlot(slot)
+            ? `${slot}:${dayIndex}:${memberIndex}`
+            : this.getGeneratedMealKey(dayIndex, slot);
+    }
+
+    renderMenuRatings(dayIndex, slot, memberIndex = null) {
+        const personal = this.isPersonalMenuSlot(slot);
+        if (personal && memberIndex === null) return '';
+        const title = personal
+            ? this.getPersonalMealTitle(dayIndex, memberIndex, slot)
+            : this.menuPlan[slot]?.[dayIndex];
+        if (!title || this.members.length === 0) return '';
+        const ratings = this.menuRatings[this.getMenuRatingKey(dayIndex, slot, memberIndex)] || {};
+        const entries = personal
+            ? [{ member: this.members[memberIndex], index: memberIndex }]
+            : this.members.map((member, index) => ({ member, index }));
+        if (entries.some(entry => !entry.member)) return '';
+        return `
+            <details class="menu-ratings no-print">
+                <summary>Notes</summary>
+                <div class="menu-ratings-content">
+                ${entries.map(({ member, index }) => {
+                    const value = Number(ratings[index]) || 0;
+                    return `
+                        <label class="menu-rating">
+                            <span>${this.escapeHtml(member.name)}</span>
+                            <select onchange="app.setMenuRating(${dayIndex}, '${slot}', ${index}, this.value)">
+                                <option value="">—</option>
+                                ${[1, 2, 3, 4, 5].map(note => `<option value="${note}" ${value === note ? 'selected' : ''}>${note}★</option>`).join('')}
+                            </select>
+                        </label>`;
+                }).join('')}
+                </div>
+            </details>`;
+    }
+
+    setMenuRating(dayIndex, slot, memberIndex, value) {
+        const key = this.getMenuRatingKey(dayIndex, slot, memberIndex);
+        const title = this.isPersonalMenuSlot(slot)
+            ? this.getPersonalMealTitle(dayIndex, memberIndex, slot)
+            : this.menuPlan[slot]?.[dayIndex];
+        const note = parseInt(value, 10);
+        if (!this.menuRatings[key]) this.menuRatings[key] = {};
+        if (note >= 1 && note <= 5) {
+            this.menuRatings[key][memberIndex] = note;
+        } else {
+            delete this.menuRatings[key][memberIndex];
+        }
+        if (Object.keys(this.menuRatings[key]).length === 0) delete this.menuRatings[key];
+
+        const historyKey = title ? `${this.normalizeText(title)}|${memberIndex}` : '';
+        if (historyKey) {
+            if (note >= 1 && note <= 5) {
+                this.menuRatingHistory[historyKey] = { title, memberIndex, note };
+            } else {
+                delete this.menuRatingHistory[historyKey];
+            }
+        }
+        this.saveData();
+    }
+
+    getMenuRatingHistoryForTitle(title) {
+        const normalizedTitle = this.normalizeText(title);
+        return Object.values(this.menuRatingHistory).filter(entry =>
+            entry && this.normalizeText(entry.title) === normalizedTitle
+        );
+    }
+
+    setMenuAiStatus(message = '', type = '') {
+        const element = document.getElementById('menuAiStatus');
+        if (!element) return;
+        element.textContent = message;
+        element.classList.toggle('error', type === 'error');
+        element.classList.toggle('success', type === 'success');
+    }
+
+    saveMenuAiRules() {
+        const lunchDiet = document.getElementById('menuAiDejeunerDiet');
+        const dinnerDiet = document.getElementById('menuAiDinerDiet');
+        this.menuAiRules = {
+            season: document.getElementById('menuAiSeason')?.value || 'auto',
+            diet: document.getElementById('menuAiDiet')?.value || '',
+            allergies: document.getElementById('menuAiAllergies')?.value || '',
+            prompt: document.getElementById('menuAiPrompt')?.value || '',
+            slotDiets: {
+                dejeuner: lunchDiet ? lunchDiet.value : (this.menuAiRules.slotDiets?.dejeuner || 'any'),
+                diner: dinnerDiet ? dinnerDiet.value : (this.menuAiRules.slotDiets?.diner || 'any')
+            }
+        };
+        this.saveData();
+    }
+
+    renderMenuAiPanel() {
+        const season = document.getElementById('menuAiSeason');
+        const diet = document.getElementById('menuAiDiet');
+        const allergies = document.getElementById('menuAiAllergies');
+        const prompt = document.getElementById('menuAiPrompt');
+        const lunchDiet = document.getElementById('menuAiDejeunerDiet');
+        const dinnerDiet = document.getElementById('menuAiDinerDiet');
+        if (!season || !diet || !allergies || !prompt) return;
+        season.value = this.menuAiRules.season || 'auto';
+        diet.value = this.menuAiRules.diet || '';
+        allergies.value = this.menuAiRules.allergies || '';
+        prompt.value = this.menuAiRules.prompt || '';
+        if (lunchDiet) lunchDiet.value = this.menuAiRules.slotDiets?.dejeuner || 'any';
+        if (dinnerDiet) dinnerDiet.value = this.menuAiRules.slotDiets?.diner || 'any';
+        this.renderMenuAiParticipants();
+        this.renderMenuNutrition();
+    }
+
+    getMealParticipants(dayIndex, slot) {
+        return this.members.filter(member => {
+            if (member.alwaysCountForMeals) return true;
+            if (slot !== 'dejeuner') return true;
+            const status = this.getDayStatusFor(member, dayIndex);
+            if (status === 'Sur site' || status === 'En sortie') return false;
+            if (this.isSchoolStatus(status) && this.statusHasPart(status, 'Cantine')) return false;
+            return true;
+        });
+    }
+
+    getMealParticipantCount(dayIndex, slot) {
+        return this.getMealParticipants(dayIndex, slot).length;
+    }
+
+    getMenuSharedRatio() {
+        return 0.65;
+    }
+
+    getMemberSharedGoalRatio(dayIndex, memberIndex) {
+        const attendedSlots = this.sharedMenuSlots.filter(slot =>
+            this.getMealParticipants(dayIndex, slot).some(participant => this.members.indexOf(participant) === memberIndex)
+        ).length;
+        return this.getMenuSharedRatio() * attendedSlots / this.sharedMenuSlots.length;
+    }
+
+    getMemberNutritionGoals(member) {
+        const goals = member?.nutritionGoals || {};
+        return {
+            calories: Number(goals.calories) || 0,
+            proteinMin: Number(goals.proteinMin) || 0,
+            carbsMin: Number(goals.carbsMin) || 0,
+            fatMin: Number(goals.fatMin) || 0,
+            fiberMin: Number(goals.fiberMin) || 0
+        };
+    }
+
+    getPersonalNutritionForMember(dayIndex, memberIndex, personalMeals) {
+        const totals = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
+        this.personalMenuSlots.forEach(slot => {
+            const generated = personalMeals[this.getPersonalMealKey(dayIndex, memberIndex, slot)];
+            const meal = generated || this.getPersonalMealForSlot(dayIndex, memberIndex, slot);
+            const nutrition = meal?.nutrition;
+            if (!nutrition) return;
+            Object.keys(totals).forEach(key => {
+                totals[key] += Number(nutrition[key]) || 0;
+            });
+        });
+        return totals;
+    }
+
+    getDailyNutrition(dayIndex, memberIndex) {
+        const totals = this.getPersonalNutritionForMember(dayIndex, memberIndex, this.menuPersonalMeals);
+        if (!this.members[memberIndex]) return totals;
+        this.sharedMenuSlots.forEach(slot => {
+            const participants = this.getMealParticipants(dayIndex, slot);
+            if (!participants.some(participant => this.members.indexOf(participant) === memberIndex)) return;
+            const meal = this.getMenuMealForSlot(dayIndex, slot);
+            const nutrition = this.getMealNutritionForMember(meal, memberIndex);
+            if (!nutrition) return;
+            Object.keys(totals).forEach(key => {
+                totals[key] += Number(nutrition[key]) || 0;
+            });
+        });
+        return totals;
+    }
+
+    getNutritionGoalDeficit(totals, goals, member = null) {
+        let deficit = 0;
+        if (goals.calories > 0) {
+            const difference = totals.calories - goals.calories;
+            const absoluteDifference = Math.abs(difference) / goals.calories;
+            const excess = Math.max(0, difference) / goals.calories;
+            deficit += absoluteDifference * 6 + excess * 8;
+        }
+        if (goals.proteinMin > 0) {
+            const age = Number(member?.age) || 0;
+            const proteinDifference = age > 0 && age < 18
+                ? Math.abs(totals.protein - goals.proteinMin)
+                : Math.max(0, goals.proteinMin - totals.protein);
+            deficit += proteinDifference / goals.proteinMin * 4;
+        }
+        if (goals.carbsMin > 0) deficit += Math.max(0, goals.carbsMin - totals.carbs) / goals.carbsMin;
+        if (goals.fatMin > 0) deficit += Math.max(0, goals.fatMin - totals.fat) / goals.fatMin;
+        if (goals.fiberMin > 0) deficit += Math.max(0, goals.fiberMin - totals.fiber) / goals.fiberMin * 2;
+        return deficit;
+    }
+
+    selectMenuCombo(options) {
+        if (options.length === 0) return null;
+        const bestDeficit = Math.min(...options.map(option => option.deficit));
+        const tolerance = Math.max(1, bestDeficit * 0.1);
+        return options
+            .filter(option => option.deficit <= bestDeficit + tolerance)
+            .sort((a, b) => b.score - a.score || a.deficit - b.deficit)[0];
+    }
+
+    mealMeetsNutritionGoals(totals, goals) {
+        if (goals.calories > 0) {
+            const tolerance = goals.calories * 0.05;
+            if (totals.calories < goals.calories - tolerance || totals.calories > goals.calories + tolerance) return false;
+        }
+        return totals.protein >= goals.proteinMin &&
+            totals.carbs >= goals.carbsMin &&
+            totals.fat >= goals.fatMin &&
+            totals.fiber >= goals.fiberMin;
+    }
+
+    renderMenuNutrition() {
+        const container = document.getElementById('menuAiNutrition');
+        if (!container) return;
+        const membersWithGoals = this.members.map((member, index) => ({
+            member,
+            index,
+            goals: this.getMemberNutritionGoals(member)
+        })).filter(entry => Object.values(entry.goals).some(value => value > 0));
+        if (membersWithGoals.length === 0) {
+            container.innerHTML = '<p class="menu-ai-empty">Renseigne les objectifs dans Admin › Membres pour voir le contrôle quotidien.</p>';
+            return;
+        }
+        container.innerHTML = this.daysOfWeek.map((day, dayIndex) => {
+            const rows = membersWithGoals.map(entry => {
+                const totals = this.getDailyNutrition(dayIndex, entry.index);
+                const goals = entry.goals;
+                const ok = this.mealMeetsNutritionGoals(totals, goals);
+                const parts = [`${Math.round(totals.calories)}/${goals.calories || '—'} kcal`];
+                if (goals.proteinMin > 0) parts.push(`P ${Math.round(totals.protein)}/${goals.proteinMin} g`);
+                if (goals.carbsMin > 0) parts.push(`G ${Math.round(totals.carbs)}/${goals.carbsMin} g`);
+                if (goals.fatMin > 0) parts.push(`L ${Math.round(totals.fat)}/${goals.fatMin} g`);
+                if (goals.fiberMin > 0) parts.push(`F ${Math.round(totals.fiber)}/${goals.fiberMin} g`);
+                return `
+                    <div class="menu-ai-nutrition-row">
+                        <span>${day} · ${this.escapeHtml(entry.member.name)}</span>
+                        <span class="${ok ? 'success' : 'error'}">${parts.join(' · ')}</span>
+                    </div>`;
+            }).join('');
+            return rows ? `<div class="menu-ai-nutrition-day">${rows}</div>` : '';
+        }).join('');
+    }
+
+    renderMenuAiParticipants() {
+        const container = document.getElementById('menuAiParticipants');
+        if (!container) return;
+        container.innerHTML = this.daysOfWeek.map((day, dayIndex) => {
+            const lunch = this.getMealParticipants(dayIndex, 'dejeuner');
+            const dinner = this.getMealParticipants(dayIndex, 'diner');
+            const lunchNames = lunch.map(member => member.name).join(', ');
+            const dinnerNames = dinner.map(member => member.name).join(', ');
+            return `
+                <div class="menu-ai-participant-row">
+                    <span class="menu-ai-participant-day">${day}</span>
+                    <span class="menu-ai-participant-count">Petit-déj. : par personne</span>
+                    <span class="menu-ai-participant-count">Goûter : par personne</span>
+                    <span class="menu-ai-participant-count" title="${this.escapeHtml(lunchNames)}">${lunch.length} au midi</span>
+                    <span class="menu-ai-participant-count" title="${this.escapeHtml(dinnerNames)}">${dinner.length} au soir</span>
+                </div>`;
+        }).join('');
+    }
+
+    getMenuAiSeasonMonths() {
+        const seasons = { printemps: [2, 3, 4], ete: [5, 6, 7], automne: [8, 9, 10], hiver: [11, 0, 1] };
+        const monthToSeason = (monthIndex) => {
+            const m = ((monthIndex % 12) + 12) % 12;
+            if (m >= 2 && m <= 4) return 'printemps';
+            if (m >= 5 && m <= 7) return 'ete';
+            if (m >= 8 && m <= 10) return 'automne';
+            return 'hiver';
+        };
+        const season = this.menuAiRules.season || 'auto';
+        const target = seasons[season] ? season : monthToSeason(new Date().getMonth());
+        return seasons[target].map(m => this.months[m]);
+    }
+
+    isMealInSeason(idea, seasonMonths) {
+        return Array.isArray(idea.months) && idea.months.length > 0 && idea.months.some(month => seasonMonths.includes(month));
+    }
+
+    mealMatchesAudience(idea, member) {
+        const audience = idea.audience || ['tous'];
+        if (audience.includes('tous')) return true;
+        const age = parseInt(member.age, 10) || 0;
+        if (age > 0 && age < 18) return audience.includes('enfant');
+        return audience.includes('adulte');
+    }
+
+    getMenuAiMeatTerms() {
+        return [
+            'viande', 'poulet', 'boeuf', 'boef', 'porc', 'veau', 'agneau', 'mouton', 'dinde', 'jambon',
+            'lardon', 'saucisse', 'steak', 'bacon', 'chorizo', 'merguez', 'kefta', 'escalope', 'cote',
+            'foie', 'lapin', 'canard', 'andouille', 'salami', 'pastrami'
+        ];
+    }
+
+    getMenuAiFishTerms() {
+        return [
+            'poisson', 'saumon', 'thon', 'cabillaud', 'truite', 'sardine', 'maquereau', 'crevette', 'moule',
+            'calamar', 'surimi', 'lotte', 'dorade', 'colin', 'anchois', 'fruits de mer', 'gambas', 'crabe',
+            'langouste', 'homard'
+        ];
+    }
+
+    getMenuAiVegetarianTerms() {
+        return [...new Set([...this.getMenuAiMeatTerms(), ...this.getMenuAiFishTerms(), 'hache'])];
+    }
+
+    getMenuSlotDiet(slot) {
+        return this.menuAiRules.slotDiets?.[slot] || 'any';
+    }
+
+    mealMatchesSlotDiet(meal, slot) {
+        const diet = this.getMenuSlotDiet(slot);
+        if (diet === 'meat') {
+            return this.getMenuAiMeatTerms().some(term => this.mealMatchesTerm(meal, term));
+        }
+        if (diet === 'vegetarian') {
+            return !this.getMenuAiVegetarianTerms().some(term => this.mealMatchesTerm(meal, term));
+        }
+        return true;
+    }
+
+    getMenuAiExcludedTerms() {
+        const terms = [];
+        const diet = this.normalizeText(this.menuAiRules.diet || '');
+        if (diet.includes('vegetar')) {
+            terms.push(...this.getMenuAiVegetarianTerms());
+        }
+        if (diet.includes('sans porc')) {
+            terms.push('porc', 'jambon', 'lardon', 'bacon', 'chorizo');
+        }
+        [this.menuAiRules.diet, this.menuAiRules.allergies].forEach(text => {
+            String(text || '').split(/[,;]/).forEach(term => {
+                const normalized = this.normalizeText(term).trim();
+                if (!normalized) return;
+                terms.push(normalized);
+                if (normalized === 'lactose' || normalized === 'produits laitiers') {
+                    terms.push('fromage', 'beurre', 'crème', 'yaourt', 'feta', 'mozzarella', 'gruyère', 'parmesan', 'lait de vache');
+                }
+                if (normalized === 'gluten') {
+                    terms.push('farine', 'pain', 'pâtes', 'semoule', 'boulgour', 'couscous');
+                }
+                if (normalized === 'crustacés' || normalized === 'crustaces') {
+                    terms.push('crevette', 'crabe', 'langouste', 'gambas');
+                }
+            });
+        });
+        return terms;
+    }
+
+    getMenuAiPromptRules() {
+        const excluded = [];
+        const stopWords = ['avec', 'sans', 'pour', 'plutot', 'mais', 'et', 'ou', 'de', 'du', 'des', 'le', 'la', 'les', 'un', 'une', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'nous', 'vous', 'pas', 'veux', 'veut', 'voulais', 'voudrais', 'repas', 'menu', 'menus', 'jour', 'semaine', 'petit', 'dejeuner', 'diner', 'faites', 'faire', 'aime', 'aimer', 'aimez', 'ne', 'je', 'tu', 'il', 'elle', 'on'];
+        let text = this.normalizeText(this.menuAiRules.prompt || '');
+        const negationRegex = /(?:sans|pas de|evite|exclu\w*)\s+([^,;.]+)/g;
+        let match;
+        while ((match = negationRegex.exec(text)) !== null) {
+            match[1].split(/\s+et\s+|,/).forEach(part => {
+                const term = part.replace(/^(de|du|des|le|la|les)\s+/, '').trim();
+                if (term) excluded.push(term);
+            });
+        }
+        text = text.replace(negationRegex, ' ');
+        const preferred = text.split(/[^a-z0-9]+/).filter(word =>
+            word.length >= 3 && !stopWords.includes(word)
+        );
+        return { excluded, preferred: [...new Set(preferred)] };
+    }
+
+    getMemberDislikeTerms(member) {
+        return String(member?.dislikes || '').split(/[,;]|\s+et\s+/).map(term =>
+            this.normalizeText(term).replace(/^(de|du|des|le|la|les)\s+/, '').trim()
+        ).filter(Boolean);
+    }
+
+    mealMatchesTerm(meal, term) {
+        const normalizedTerm = this.normalizeText(term).trim();
+        if (!normalizedTerm) return false;
+        const haystack = this.normalizeText([meal.title || '', ...(meal.ingredients || [])].join(' '));
+        const words = normalizedTerm.split(/\s+/).map(word => {
+            const base = word.replace(/[sx]$/, '');
+            const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return `${escaped}(s|x|es)?`;
+        });
+        return new RegExp(`(^|[^a-z])${words.join('\\s+')}([^a-z]|$)`).test(haystack);
+    }
+
+    getGeneratedMealKey(dayIndex, slot) {
+        return `${slot}:${dayIndex}`;
+    }
+
+    isPersonalMenuSlot(slot) {
+        return this.personalMenuSlots.includes(slot);
+    }
+
+    getPersonalMealKey(dayIndex, memberIndex, slot) {
+        return `${slot}:${dayIndex}:${memberIndex}`;
+    }
+
+    getPersonalMealTitle(dayIndex, memberIndex, slot) {
+        const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+        return this.menuPersonalTitles[key] || this.menuPlan[slot]?.[dayIndex] || '';
+    }
+
+    getPersonalMealForSlot(dayIndex, memberIndex, slot) {
+        const title = this.getPersonalMealTitle(dayIndex, memberIndex, slot);
+        if (!title) return null;
+        const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+        const manualMeal = this.manualMenuSelections?.personal?.[key];
+        if (manualMeal?.title === title && manualMeal.meal) return manualMeal.meal;
+        const generated = this.menuPersonalMeals[key];
+        if (generated && generated.title === title) return generated;
+        const sharedGenerated = this.menuGeneratedMeals[this.getGeneratedMealKey(dayIndex, slot)];
+        if (sharedGenerated && sharedGenerated.title === title) return sharedGenerated;
+        return this.getMealByTitle(title);
+    }
+
+    getMenuMealForSlot(dayIndex, slot) {
+        const title = this.menuPlan[slot]?.[dayIndex];
+        if (!title) return null;
+        const key = this.getGeneratedMealKey(dayIndex, slot);
+        const manualMeal = this.manualMenuSelections?.shared?.[key];
+        if (manualMeal?.title === title && manualMeal.meal) return manualMeal.meal;
+        const generated = this.menuGeneratedMeals[key];
+        if (generated && generated.title === title) return generated;
+        return this.getMealByTitle(title);
+    }
+
+    isGeneratedMealTitle(title) {
+        const manualMeals = [
+            ...Object.values(this.manualMenuSelections?.shared || {}),
+            ...Object.values(this.manualMenuSelections?.personal || {})
+        ].map(selection => selection?.meal).filter(Boolean);
+        return [...Object.values(this.menuGeneratedMeals), ...Object.values(this.menuPersonalMeals), ...manualMeals]
+            .some(meal => meal && meal.title === title);
+    }
+
+    roundMenuQuantity(quantity, suffix = '') {
+        const unit = String(suffix).trim().toLowerCase();
+        const isLargeUnit = /^(kg|l)\b/.test(unit);
+        const rounded = isLargeUnit
+            ? Math.round((quantity + Number.EPSILON) * 100) / 100
+            : Math.round(quantity);
+        if (quantity > 0 && rounded === 0) return isLargeUnit ? 0.01 : 1;
+        return rounded;
+    }
+
+    formatMenuQuantity(quantity, suffix = '') {
+        return String(this.roundMenuQuantity(quantity, suffix)).replace('.', ',');
+    }
+
+    scaleIngredientQuantity(ingredient, ratio) {
+        const match = String(ingredient).match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+        if (!match) return ingredient;
+        const value = parseFloat(match[1].replace(',', '.')) * ratio;
+        return `${this.formatMenuQuantity(value, match[2])} ${match[2]}`.trim();
+    }
+
+    scaleNutrition(nutrition, ratio) {
+        const scaled = {};
+        Object.keys(nutrition || {}).forEach(key => {
+            scaled[key] = Math.round((Number(nutrition[key]) || 0) * ratio * 100) / 100;
+        });
+        return scaled;
+    }
+
+    normalizePersonalMealPortions() {
+        const normalize = collection => {
+            if (!collection || typeof collection !== 'object') return;
+            Object.keys(collection).forEach(key => {
+                const meal = collection[key];
+                const ratio = Number(meal?.portionRatio) || 1;
+                if (!meal?.generated || (ratio >= MENU_PORTION_MIN_RATIO && ratio <= MENU_PORTION_MAX_RATIO)) return;
+                const inverseRatio = 1 / ratio;
+                collection[key] = {
+                    ...meal,
+                    ingredients: (meal.ingredients || []).map(ingredient => this.scaleIngredientQuantity(ingredient, inverseRatio)),
+                    nutrition: this.scaleNutrition(meal.nutrition || {}, inverseRatio),
+                    portionRatio: 1
+                };
+            });
+        };
+        normalize(this.menuPersonalMeals);
+        normalize(this.menuPersonalInitialProposals);
+    }
+
+    scaleGeneratedMealPortion(meal, ratio) {
+        if (!meal?.generated || !Number.isFinite(ratio) || ratio <= 0) return;
+        meal.ingredients = (meal.ingredients || []).map(ingredient => this.scaleIngredientQuantity(ingredient, ratio));
+        meal.nutrition = this.scaleNutrition(meal.nutrition || {}, ratio);
+        meal.portionRatio = Math.round((meal.portionRatio || 1) * ratio * 100) / 100;
+    }
+
+    getRelativeMealPortionRatio(meal, memberIndex) {
+        const ratio = Number(meal?.portionRatios?.[memberIndex]);
+        return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+    }
+
+    getAbsoluteMealPortionRatio(meal, memberIndex) {
+        return (Number(meal?.portionRatio) || 1) * this.getRelativeMealPortionRatio(meal, memberIndex);
+    }
+
+    getMealNutritionForMember(meal, memberIndex) {
+        if (!meal?.nutrition || !meal.generated) return meal?.nutrition || null;
+        const ratio = this.getRelativeMealPortionRatio(meal, memberIndex);
+        return ratio === 1 ? meal.nutrition : this.scaleNutrition(meal.nutrition, ratio);
+    }
+
+    getMealForMemberPortion(meal, memberIndex) {
+        const ratio = this.getRelativeMealPortionRatio(meal, memberIndex);
+        if (ratio === 1) return meal;
+        return {
+            ...meal,
+            ingredients: (meal.ingredients || []).map(ingredient => this.scaleIngredientQuantity(ingredient, ratio)),
+            portionRatio: this.getAbsoluteMealPortionRatio(meal, memberIndex)
+        };
+    }
+
+    getSharedNutritionForMember(dayIndex, memberIndex) {
+        const totals = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
+        this.sharedMenuSlots.forEach(slot => {
+            const participants = this.getMealParticipants(dayIndex, slot);
+            if (!participants.some(participant => this.members.indexOf(participant) === memberIndex)) return;
+            const meal = this.getMenuMealForSlot(dayIndex, slot);
+            const nutrition = this.getMealNutritionForMember(meal, memberIndex);
+            if (!nutrition) return;
+            Object.keys(totals).forEach(key => {
+                totals[key] += Number(nutrition[key]) || 0;
+            });
+        });
+        return totals;
+    }
+
+    getSharedCaloriesForMember(dayIndex, memberIndex) {
+        return this.getSharedNutritionForMember(dayIndex, memberIndex).calories;
+    }
+
+    clampMenuPortionRatio(ratio, maximumRatio = MENU_PORTION_MAX_RATIO) {
+        const safeRatio = Number.isFinite(ratio) ? ratio : 1;
+        const upperRatio = Math.max(MENU_PORTION_MIN_RATIO,
+            Math.min(MENU_PORTION_MAX_RATIO, Number.isFinite(maximumRatio) ? maximumRatio : MENU_PORTION_MAX_RATIO));
+        return Math.max(MENU_PORTION_MIN_RATIO, Math.min(upperRatio, safeRatio));
+    }
+
+    getPersonalPortionRatio(sharedTotals, personalNutrition, goals) {
+        const personalCalories = personalNutrition.reduce((total, nutrition) =>
+            total + (Number(nutrition?.calories) || 0), 0);
+        if (personalCalories <= 0 || goals.calories <= 0) return 1;
+        const sharedCalories = Number(sharedTotals?.calories) || 0;
+        const desiredRatio = (goals.calories - sharedCalories) / personalCalories;
+        let ratio = desiredRatio;
+        const macroGoals = { protein: 'proteinMin', carbs: 'carbsMin', fat: 'fatMin', fiber: 'fiberMin' };
+        Object.entries(macroGoals).forEach(([key, goalKey]) => {
+            const minimum = Number(goals[goalKey]) || 0;
+            const personalAmount = personalNutrition.reduce((total, nutrition) =>
+                total + (Number(nutrition?.[key]) || 0), 0);
+            if (minimum <= 0 || personalAmount <= 0) return;
+            const required = (minimum - (Number(sharedTotals?.[key]) || 0)) / personalAmount;
+            if (required > 0) ratio = Math.max(ratio, required * 1.001);
+        });
+        const maximumRatio = (goals.calories * 1.049 - sharedCalories) / personalCalories;
+        return this.clampMenuPortionRatio(ratio, maximumRatio);
+    }
+
+    getSharedComboPortionRatios(combo, membersWithGoals) {
+        const sharedRatio = this.getMenuSharedRatio();
+        const emptyNutrition = () => ({ calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+        const ratios = {};
+        membersWithGoals.forEach(entry => {
+            if (entry.goals.calories <= 0) {
+                ratios[entry.index] = 1;
+                return;
+            }
+            const fixedPersonal = entry.fixedPersonal || emptyNutrition();
+            const fixedPersonalMealCount = Number(entry.fixedPersonalMealCount) || 0;
+            const effectiveSharedRatio = fixedPersonalMealCount === this.personalMenuSlots.length
+                ? 1
+                : (entry.sharedRatio ?? sharedRatio);
+            const generated = emptyNutrition();
+            const fixedShared = emptyNutrition();
+            combo.forEach(candidate => {
+                if (!candidate.participantIndexes.includes(entry.index)) return;
+                const target = candidate.manual ? fixedShared : generated;
+                Object.keys(target).forEach(key => {
+                    target[key] += Number(candidate.idea?.nutrition?.[key]) || 0;
+                });
+            });
+            if (generated.calories <= 0) {
+                ratios[entry.index] = 1;
+                return;
+            }
+            const sharedCalorieGoal = Math.max(0,
+                (entry.goals.calories - fixedPersonal.calories) * effectiveSharedRatio
+            );
+            const targetSharedCalories = Math.max(0, sharedCalorieGoal - fixedShared.calories);
+            let ratio = Math.min(1, targetSharedCalories / generated.calories);
+            const age = Number(entry.age) || 0;
+            if (age > 0 && age < 18 && entry.goals.proteinMin > 0 && generated.protein > 0 && sharedCalorieGoal > 0) {
+                const sharedProteinGoal = Math.max(0,
+                    entry.goals.proteinMin - (Number(fixedPersonal.protein) || 0)
+                ) * effectiveSharedRatio;
+                const remainingProtein = Math.max(0, sharedProteinGoal - (Number(fixedShared.protein) || 0));
+                const proteinRatio = Math.max(0.05, remainingProtein / generated.protein);
+                ratio = Math.min(ratio, proteinRatio);
+            }
+            ratios[entry.index] = Math.max(0.05, ratio);
+        });
+        return ratios;
+    }
+
+    getSharedComboPortionRatio(combo, membersWithGoals) {
+        const ratios = Object.values(this.getSharedComboPortionRatios(combo, membersWithGoals));
+        return ratios.length > 0 ? Math.max(0.05, Math.min(...ratios)) : 1;
+    }
+
+    adjustMenuPortionsToCalories() {
+        const emptyNutrition = () => ({ calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+        const addNutrition = (target, nutrition, ratio = 1) => {
+            Object.keys(target).forEach(key => {
+                target[key] += (Number(nutrition?.[key]) || 0) * ratio;
+            });
+            return target;
+        };
+        this.daysOfWeek.forEach((_, dayIndex) => {
+            const adjustments = this.members.map((member, memberIndex) => {
+                const goals = this.getMemberNutritionGoals(member);
+                const fixed = emptyNutrition();
+                const generated = emptyNutrition();
+                const personalMeals = [];
+                const sharedSlots = [];
+                this.personalMenuSlots.forEach(slot => {
+                    const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+                    if (!this.getPersonalMealTitle(dayIndex, memberIndex, slot)) return;
+                    const generatedMeal = this.menuPersonalMeals[key];
+                    const meal = generatedMeal || this.getPersonalMealForSlot(dayIndex, memberIndex, slot);
+                    if (!meal) return;
+                    if (generatedMeal?.generated) {
+                        addNutrition(generated, meal.nutrition);
+                        personalMeals.push(generatedMeal);
+                    } else {
+                        addNutrition(fixed, meal.nutrition);
+                    }
+                });
+                this.sharedMenuSlots.forEach(slot => {
+                    const participants = this.getMealParticipants(dayIndex, slot);
+                    if (!participants.some(participant => this.members.indexOf(participant) === memberIndex)) return;
+                    const meal = this.getMenuMealForSlot(dayIndex, slot);
+                    if (!meal) return;
+                    if (meal.generated) {
+                        addNutrition(generated, meal.nutrition);
+                        sharedSlots.push(slot);
+                    } else {
+                        addNutrition(fixed, meal.nutrition);
+                    }
+                });
+                return { index: memberIndex, goals, fixed, generated, personalMeals, sharedSlots };
+            }).filter(entry => entry.goals.calories > 0 && entry.generated.calories > 0);
+            if (adjustments.length === 0) return;
+            adjustments.forEach(entry => {
+                entry.ratio = this.getPersonalPortionRatio(entry.fixed, [entry.generated], entry.goals);
+                entry.personalMeals.forEach(meal => this.scaleGeneratedMealPortion(meal, entry.ratio));
+            });
+            this.sharedMenuSlots.forEach(slot => {
+                const meal = this.menuGeneratedMeals[this.getGeneratedMealKey(dayIndex, slot)];
+                if (!meal?.generated) return;
+                const participants = this.getMealParticipants(dayIndex, slot);
+                const activeEntries = adjustments.filter(entry => entry.sharedSlots.includes(slot) &&
+                    participants.some(participant => this.members.indexOf(participant) === entry.index));
+                const globalRatio = activeEntries.length > 0
+                    ? this.clampMenuPortionRatio(Math.max(...activeEntries.map(entry => entry.ratio))) : 1;
+                this.scaleGeneratedMealPortion(meal, globalRatio);
+                const relativeRatios = {};
+                this.members.forEach((_, memberIndex) => {
+                    const entry = adjustments.find(candidate => candidate.index === memberIndex);
+                    relativeRatios[memberIndex] = entry && entry.sharedSlots.includes(slot)
+                        ? entry.ratio / globalRatio : 1 / globalRatio;
+                });
+                meal.portionRatios = { ...relativeRatios };
+            });
+        });
+    }
+
+    getShoppingIngredientParts(suffix) {
+        const units = [
+            'cuillère à soupe', 'cuillère à café', 'cuillères à soupe', 'cuillères à café',
+            'c. à soupe', 'c. à café', 'pièce(s)', 'boîte(s)', 'brique(s)', 'bouteille(s)',
+            'barquette(s)', 'paquet(s)', 'sachet(s)', 'pincée(s)', 'tranche(s)', 'tranches', 'tranche',
+            'filet(s)', 'filets', 'filet', 'botte(s)', 'bottes', 'botte', 'bouteilles', 'bouteille', 'boîtes', 'boîte',
+            'briques', 'brique', 'barquettes', 'barquette', 'paquets', 'paquet', 'sachets', 'sachet',
+            'pots', 'pot', 'tasses', 'tasse', 'pincées', 'pincée', 'pièces', 'pièce', 'unités', 'unité',
+            'kg', 'mg', 'cl', 'ml', 'g', 'l'
+        ];
+        const lower = suffix.toLowerCase();
+        const unit = [...units].sort((a, b) => b.length - a.length).find(candidate => {
+            const candidateLower = candidate.toLowerCase();
+            return lower.startsWith(candidateLower) &&
+                (lower.length === candidateLower.length || /\s/.test(lower[candidateLower.length]));
+        });
+        if (!unit) return { unit: '', label: suffix };
+        const label = suffix.slice(unit.length).trim()
+            .replace(/^(?:(?:de|des|du)\s+)?(?:d['’]|l['’]|le\s+|la\s+|les\s+)?/i, '')
+            .trim();
+        return { unit, label };
+    }
+
+    parseShoppingIngredient(ingredient) {
+        const match = String(ingredient).trim().match(/^(\d+(?:[.,]\d+)?)\s*(.+)$/);
+        if (!match) return null;
+        const suffix = match[2].trim();
+        if (!suffix || suffix.startsWith('/')) return null;
+        return {
+            quantity: parseFloat(match[1].replace(',', '.')),
+            suffix,
+            ...this.getShoppingIngredientParts(suffix),
+            key: this.normalizeText(suffix).replace(/\s+/g, ' ').trim()
+        };
+    }
+
+    formatShoppingQuantity(quantity) {
+        const rounded = Math.round((quantity + Number.EPSILON) * 100) / 100;
+        return String(rounded).replace('.', ',');
+    }
+
+    formatShoppingIngredient(quantity, suffix) {
+        quantity = this.roundMenuQuantity(quantity, suffix);
+        const formatted = this.formatMenuQuantity(quantity, suffix);
+        if (quantity <= 1 || !Number.isInteger(quantity)) return `${formatted} ${suffix}`;
+        if (/^[a-zA-ZÀ-ÿ]+\(s\)/.test(suffix)) return `${formatted} ${suffix}`;
+        const countableUnit = suffix.match(/^(tranches?|filets?|bott(e|es)|pots?|bouteilles?|boîtes?|paquets?|sachets?|tasses?|pincées?)\b/i);
+        if (countableUnit && !/(s|x)$/i.test(countableUnit[1])) {
+            return `${formatted} ${countableUnit[1]}s${suffix.slice(countableUnit[1].length)}`;
+        }
+        if (/^(kg|mg|g|cl|ml|l)\b/i.test(suffix) || /^(c\.|cuill)/i.test(suffix)) {
+            return `${formatted} ${suffix}`;
+        }
+        const match = suffix.match(/^([a-zA-ZÀ-ÿŒœÆæ]+)(.*)$/);
+        if (!match || /(s|x)$/i.test(match[1])) return `${formatted} ${suffix}`;
+        const word = match[1];
+        let plural = `${word}s`;
+        if (/ou$/i.test(word)) plural = `${word.slice(0, -2)}x`;
+        else if (/(eau|au|eu)$/i.test(word)) plural = `${word}x`;
+        return `${formatted} ${plural}${match[2]}`;
+    }
+
+    normalizeStockLabel(value) {
+        const normalized = this.normalizeText(String(value || '').replace(/\([^)]*\)/g, ' '))
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim();
+        const words = normalized.split(' ').filter(Boolean).map(word => {
+            if (word === 'pois' || word === 'gras') return word;
+            if (word.length > 3 && /[sx]$/.test(word)) return word.slice(0, -1);
+            return word;
+        });
+        return words.join(' ')
+            .replace(/^compote de .*$/, 'compote')
+            .replace(/^fruit de saison$/, 'fruit')
+            .replace(/^legume de saison$/, 'legume');
+    }
+
+    getStockUnitInfo(unit) {
+        const compact = this.normalizeText(unit || '').replace(/[^a-z0-9]/g, '');
+        const groups = [
+            { group: 'weight', factor: 1, units: ['g', 'gramme', 'grammes'] },
+            { group: 'weight', factor: 1000, units: ['kg', 'kilogramme', 'kilogrammes'] },
+            { group: 'weight', factor: 0.001, units: ['mg', 'milligramme', 'milligrammes'] },
+            { group: 'volume', factor: 1, units: ['ml', 'millilitre', 'millilitres'] },
+            { group: 'volume', factor: 10, units: ['cl', 'centilitre', 'centilitres'] },
+            { group: 'volume', factor: 1000, units: ['l', 'litre', 'litres'] },
+            { group: 'count:piece', factor: 1, units: ['', 'piece', 'pieces', 'unite', 'unites'] },
+            { group: 'count:boite', factor: 1, units: ['boite', 'boites'] },
+            { group: 'count:brique', factor: 1, units: ['brique', 'briques'] },
+            { group: 'count:bouteille', factor: 1, units: ['bouteille', 'bouteilles'] },
+            { group: 'count:barquette', factor: 1, units: ['barquette', 'barquettes'] },
+            { group: 'count:paquet', factor: 1, units: ['paquet', 'paquets'] },
+            { group: 'count:sachet', factor: 1, units: ['sachet', 'sachets'] },
+            { group: 'count:pot', factor: 1, units: ['pot', 'pots'] },
+            { group: 'count:tasse', factor: 1, units: ['tasse', 'tasses'] },
+            { group: 'count:pincee', factor: 1, units: ['pincee', 'pincees'] },
+            { group: 'count:tranche', factor: 1, units: ['tranche', 'tranches'] },
+            { group: 'count:filet', factor: 1, units: ['filet', 'filets'] },
+            { group: 'count:botte', factor: 1, units: ['botte', 'bottes'] },
+            { group: 'volume', factor: 15, units: ['casoupe', 'cuillereasoupe'] },
+            { group: 'volume', factor: 5, units: ['cacafe', 'cuillereacafe'] }
+        ];
+        const match = groups.find(entry => entry.units.includes(compact));
+        return match ? { group: match.group, factor: match.factor } : { group: `unit:${compact}`, factor: 1 };
+    }
+
+    convertStockQuantity(quantity, fromUnit, toUnit) {
+        const value = Number(quantity);
+        if (!Number.isFinite(value)) return null;
+        const from = this.getStockUnitInfo(fromUnit);
+        const to = this.getStockUnitInfo(toUnit);
+        if (from.group !== to.group) return null;
+        return value * from.factor / to.factor;
+    }
+
+    getUsableStockEntries() {
+        return (Array.isArray(this.foods) ? this.foods : [])
+            .filter(food => food && Number(food.quantity) > 0)
+            .map((food, index) => ({
+                food,
+                index,
+                remaining: Number(food.quantity),
+                expiry: this.getExpiryInfo(food)
+            }))
+            .filter(entry => entry.expiry.status !== 'expired');
+    }
+
+    getStockEntriesForParts(parts, stockEntries, ignoreUnit = false) {
+        const label = this.normalizeStockLabel(parts?.label || '');
+        if (!label) return [];
+        const unitGroup = this.getStockUnitInfo(parts?.unit || '').group;
+        return stockEntries.filter(entry =>
+            entry.remaining > 0 &&
+            this.normalizeStockLabel(entry.food.name) === label &&
+            (ignoreUnit || this.getStockUnitInfo(entry.food.unit).group === unitGroup)
+        ).sort((a, b) => {
+            const aDays = a.expiry.daysLeft === null ? Infinity : a.expiry.daysLeft;
+            const bDays = b.expiry.daysLeft === null ? Infinity : b.expiry.daysLeft;
+            return aDays - bDays;
+        });
+    }
+
+    getMenuStockScore(idea, dayIndex, stockEntries = this.getUsableStockEntries()) {
+        const ingredients = Array.isArray(idea?.ingredients) ? idea.ingredients : [];
+        if (ingredients.length === 0 || stockEntries.length === 0) return 0;
+        const dayFactor = Math.max(1, 7 - (Number(dayIndex) || 0));
+        let coverage = 0;
+        let urgency = 0;
+        ingredients.forEach(ingredient => {
+            const parsed = this.parseShoppingIngredient(ingredient);
+            const parts = parsed || this.getShoppingIngredientParts(String(ingredient));
+            const required = parsed?.quantity || 1;
+            const matches = this.getStockEntriesForParts(parts, stockEntries, !parsed);
+            if (matches.length === 0) return;
+            if (!parsed) {
+                coverage += 1;
+            } else {
+                const available = matches.reduce((total, entry) => {
+                    const converted = this.convertStockQuantity(entry.remaining, entry.food.unit, parts.unit);
+                    return total + (converted || 0);
+                }, 0);
+                coverage += Math.min(1, available / required);
+            }
+            matches.forEach(entry => {
+                const daysLeft = entry.expiry.daysLeft;
+                if (daysLeft !== null && daysLeft <= 7) {
+                    urgency += (8 - daysLeft) * dayFactor;
+                }
+            });
+        });
+        return (coverage / ingredients.length) * 6 + Math.min(6, urgency * 0.08);
+    }
+
+    getScaledIngredientsForSlot(dayIndex, slot, meal) {
+        const ingredients = Array.isArray(meal?.ingredients) ? meal.ingredients : [];
+        if (!meal?.generated) return ingredients;
+        const participants = this.getMealParticipants(dayIndex, slot);
+        if (participants.length === 0) return [];
+        const baseServings = parseInt(meal.baseServings, 10) || 4;
+        const relativeServings = participants.reduce((total, participant) => {
+            const memberIndex = this.members.indexOf(participant);
+            return total + this.getRelativeMealPortionRatio(meal, memberIndex);
+        }, 0);
+        return ingredients.map(ingredient => this.scaleIngredientQuantity(ingredient, relativeServings / baseServings));
+    }
+
+    getMarkdownMenuRecipes() {
+        return Array.isArray(globalThis.MARKDOWN_MENU_RECIPES) ? globalThis.MARKDOWN_MENU_RECIPES : [];
+    }
+
+    withMarkdownRecipes(ideas, slot) {
+        const titles = new Set(ideas.map(idea => this.normalizeText(idea.title)));
+        const imported = this.getMarkdownMenuRecipes().filter(recipe =>
+            this.mealMatchesSlot(recipe, slot) && !titles.has(this.normalizeText(recipe.title))
+        );
+        return [...ideas, ...imported];
+    }
+
+    getLocalMenuIdeas(slot = '') {
+        if (slot === 'petitDejeuner') return this.getLocalBreakfastIdeas();
+        if (slot === 'gouter') return this.getLocalSnackIdeas();
+        const nutritionByTitle = {
+            'Dinde, quinoa et carottes': { calories: 560, protein: 45, carbs: 55, fat: 16, fiber: 8 },
+            'Saumon, lentilles et épinards': { calories: 600, protein: 35, carbs: 45, fat: 25, fiber: 10 },
+            'Omelette, pommes de terre et épinards': { calories: 500, protein: 25, carbs: 55, fat: 20, fiber: 8 },
+            'Curry de lentilles corail et riz': { calories: 550, protein: 20, carbs: 80, fat: 15, fiber: 15 },
+            'Maquereau, pommes de terre et haricots verts': { calories: 600, protein: 35, carbs: 50, fat: 25, fiber: 8 },
+            'Poulet rôti, riz et carottes': { calories: 650, protein: 45, carbs: 70, fat: 18, fiber: 6 },
+            'Poulet, quinoa et brocoli': { calories: 550, protein: 45, carbs: 50, fat: 15, fiber: 7 },
+            'Salade de lentilles et skyr': { calories: 400, protein: 25, carbs: 45, fat: 10, fiber: 12 },
+            'Poisson blanc, riz et légumes': { calories: 500, protein: 40, carbs: 65, fat: 12, fiber: 6 },
+            'Bœuf mijoté, pommes de terre et carottes': { calories: 700, protein: 40, carbs: 65, fat: 30, fiber: 7 },
+            'Chili con carne et riz': { calories: 650, protein: 35, carbs: 75, fat: 20, fiber: 10 },
+            'Saumon au four, quinoa et brocoli': { calories: 600, protein: 35, carbs: 55, fat: 25, fiber: 7 },
+            'Curry de crevettes et riz': { calories: 550, protein: 30, carbs: 65, fat: 18, fiber: 4 },
+            'Gratin de pâtes au fromage': { calories: 650, protein: 25, carbs: 80, fat: 25, fiber: 4 },
+            'Salade de lentilles et feta': { calories: 450, protein: 20, carbs: 50, fat: 18, fiber: 12 },
+            'Omelette aux légumes et pain': { calories: 450, protein: 25, carbs: 35, fat: 25, fiber: 5 },
+            'Curry de pois chiches et riz': { calories: 550, protein: 18, carbs: 80, fat: 18, fiber: 12 },
+            'Chili sin carne et riz': { calories: 600, protein: 22, carbs: 85, fat: 15, fiber: 18 },
+            'Pâtes à la tomate et basilic': { calories: 500, protein: 15, carbs: 90, fat: 12, fiber: 6 },
+            'Riz cantonais aux légumes': { calories: 550, protein: 20, carbs: 75, fat: 18, fiber: 6 },
+            'Soupe de légumes et pain complet': { calories: 350, protein: 10, carbs: 55, fat: 8, fiber: 10 },
+            'Tortillas de pois chiches et crudités': { calories: 500, protein: 18, carbs: 65, fat: 18, fiber: 10 },
+            'Porc laqué et riz': { calories: 700, protein: 40, carbs: 70, fat: 30, fiber: 4 },
+            'Jambon, pommes de terre et haricots verts': { calories: 600, protein: 35, carbs: 60, fat: 25, fiber: 8 },
+            'Ratatouille et riz': { calories: 450, protein: 10, carbs: 70, fat: 12, fiber: 8 },
+            'Salade de tomates et mozzarella': { calories: 350, protein: 18, carbs: 20, fat: 22, fiber: 3 },
+            'Gratin de courge et quinoa': { calories: 550, protein: 20, carbs: 65, fat: 22, fiber: 9 },
+            'Chou farci et pommes de terre': { calories: 650, protein: 35, carbs: 60, fat: 28, fiber: 8 }
+        };
+        const seasonByTitle = {
+            'Dinde, quinoa et carottes': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Saumon, lentilles et épinards': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Omelette, pommes de terre et épinards': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Curry de lentilles corail et riz': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Maquereau, pommes de terre et haricots verts': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Poulet rôti, riz et carottes': ['Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février', 'Mars'],
+            'Poulet, quinoa et brocoli': ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Salade de lentilles et skyr': ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Poisson blanc, riz et légumes': ['Mars', 'Avril', 'Mai', 'Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Bœuf mijoté, pommes de terre et carottes': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Chili con carne et riz': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Saumon au four, quinoa et brocoli': ['Mars', 'Avril', 'Mai', 'Septembre', 'Octobre'],
+            'Curry de crevettes et riz': ['Juin', 'Juillet', 'Août'],
+            'Gratin de pâtes au fromage': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Salade de lentilles et feta': ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet'],
+            'Omelette aux légumes et pain': ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août'],
+            'Curry de pois chiches et riz': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Chili sin carne et riz': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Pâtes à la tomate et basilic': ['Juin', 'Juillet', 'Août', 'Septembre'],
+            'Riz cantonais aux légumes': ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août'],
+            'Soupe de légumes et pain complet': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Tortillas de pois chiches et crudités': ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août'],
+            'Porc laqué et riz': ['Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Jambon, pommes de terre et haricots verts': ['Juin', 'Juillet', 'Août', 'Septembre'],
+            'Ratatouille et riz': ['Juin', 'Juillet', 'Août', 'Septembre'],
+            'Salade de tomates et mozzarella': ['Mai', 'Juin', 'Juillet', 'Août', 'Septembre'],
+            'Gratin de courge et quinoa': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Chou farci et pommes de terre': ['Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février', 'Mars']
+        };
+        const idea = (title, ingredients, months = [], steps = []) => ({
+            title,
+            baseServings: 4,
+            months: months.length > 0 ? months : (seasonByTitle[title] || []),
+            ingredients,
+            steps,
+            nutrition: nutritionByTitle[title] || { calories: 500, protein: 20, carbs: 60, fat: 15, fiber: 5 }
+        });
+        return [
+            idea('Dinde, quinoa et carottes', ['500 g de dinde', '300 g de quinoa', '500 g de carottes']),
+            idea('Saumon, lentilles et épinards', ['300 g de saumon', '400 g de lentilles', '300 g d’épinards']),
+            idea('Omelette, pommes de terre et épinards', ['6 œufs', '600 g de pommes de terre', '300 g d’épinards', '2 tranches de pain complet']),
+            idea('Curry de lentilles corail et riz', ['400 g de lentilles corail', '300 g de riz', '400 ml de lait de coco', '300 g de carottes']),
+            idea('Maquereau, pommes de terre et haricots verts', ['4 filets de maquereau', '600 g de pommes de terre', '400 g de haricots verts']),
+            idea('Poulet rôti, riz et carottes', ['1 poulet (1,2 kg)', '300 g de riz', '500 g de carottes', '2 c. à soupe d\'huile'], [], ['Faire rôtir le poulet et cuire le riz et les carottes.']),
+            idea('Poulet, quinoa et brocoli', ['500 g de poulet', '300 g de quinoa', '500 g de brocoli'], [], ['Cuire le poulet au four et servir avec le quinoa et le brocoli.']),
+            idea('Salade de lentilles et skyr', ['400 g de lentilles vertes', '150 g de skyr', '1 concombre'], [], ['Mélanger les lentilles, le skyr et le concombre.']),
+            idea('Poisson blanc, riz et légumes', ['4 filets de poisson blanc', '300 g de riz', '500 g de légumes de saison'], [], ['Cuire le poisson et servir avec le riz et les légumes.']),
+            idea('Bœuf mijoté, pommes de terre et carottes', ['600 g de bœuf', '800 g de pommes de terre', '400 g de carottes'], [], ['Mijoter la viande avec les légumes jusqu\'à tendreté.']),
+            idea('Chili con carne et riz', ['500 g de bœuf haché', '400 g de haricots rouges', '300 g de riz', '400 g de tomates concassées'], [], ['Faire revenir la viande, ajouter les haricots et les tomates, puis servir avec le riz.']),
+            idea('Saumon au four, quinoa et brocoli', ['4 filets de saumon', '300 g de quinoa', '500 g de brocoli'], [], ['Cuire le saumon au four et servir avec le quinoa et le brocoli.']),
+            idea('Curry de crevettes et riz', ['400 g de crevettes', '400 ml de lait de coco', '300 g de riz'], [], ['Faire chauffer le lait de coco avec les crevettes et servir avec le riz.']),
+            idea('Gratin de pâtes au fromage', ['400 g de pâtes', '200 g de gruyère', '20 cl de crème'], [], ['Mélanger les pâtes, le fromage et la crème, puis gratiner au four.']),
+            idea('Salade de lentilles et feta', ['400 g de lentilles vertes', '200 g de feta', '1 concombre'], [], ['Mélanger les lentilles, le concombre et la feta.']),
+            idea('Omelette aux légumes et pain', ['8 œufs', '2 courgettes', '4 tranches de pain'], [], ['Cuire les courgettes, ajouter les œufs battus et servir avec le pain.']),
+            idea('Curry de pois chiches et riz', ['400 g de pois chiches', '400 ml de lait de coco', '300 g de riz'], [], ['Mijoter les pois chiches dans le lait de coco et servir avec le riz.']),
+            idea('Chili sin carne et riz', ['400 g de haricots rouges', '400 g de haricots noirs', '300 g de riz', '400 g de tomates concassées'], [], ['Mijoter les haricots avec les tomates et servir avec le riz.']),
+            idea('Pâtes à la tomate et basilic', ['400 g de pâtes', '800 g de tomates', '1 botte de basilic'], [], ['Cuire les pâtes et préparer une sauce avec les tomates et le basilic.']),
+            idea('Riz cantonais aux légumes', ['300 g de riz', '4 œufs', '300 g de petits pois', '2 carottes'], [], ['Faire sauter les légumes avec les œufs et le riz cuit.']),
+            idea('Soupe de légumes et pain complet', ['4 carottes', '2 poireaux', '2 pommes de terre', '4 tranches de pain complet'], [], ['Cuire les légumes dans l\'eau, mixer et servir avec le pain complet.']),
+            idea('Tortillas de pois chiches et crudités', ['400 g de pois chiches', '4 tortillas', '2 tomates', '1 laitue'], [], ['Garnir les tortillas de pois chiches et de crudités.']),
+            idea('Porc laqué et riz', ['600 g de porc', '300 g de riz', '2 c. à soupe de miel'], [], ['Cuire le porc avec le miel et servir avec le riz.']),
+            idea('Jambon, pommes de terre et haricots verts', ['400 g de jambon', '800 g de pommes de terre', '500 g de haricots verts'], [], ['Cuire les pommes de terre et les haricots verts, puis servir avec le jambon.']),
+            idea('Ratatouille et riz', ['2 courgettes', '2 aubergines', '4 tomates', '300 g de riz'], ['Juin', 'Juillet', 'Août', 'Septembre'], ['Cuire les légumes en ratatouille et servir avec le riz.']),
+            idea('Salade de tomates et mozzarella', ['4 tomates', '250 g de mozzarella', '1 botte de basilic'], ['Mai', 'Juin', 'Juillet', 'Août', 'Septembre'], ['Couper les tomates et la mozzarella, ajouter le basilic.']),
+            idea('Gratin de courge et quinoa', ['1 courge butternut', '300 g de quinoa', '200 g de gruyère'], ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'], ['Cuire la courge et le quinoa, mélanger avec le gruyère et gratiner.']),
+            idea('Chou farci et pommes de terre', ['1 chou vert', '400 g de bœuf haché', '800 g de pommes de terre'], ['Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février', 'Mars'], ['Farcis et cuire le chou, servir avec les pommes de terre.'])
+        ];
+    }
+
+    getLocalBreakfastIdeas() {
+        const seasonByTitle = {
+            'Porridge au lait d’amande, skyr et fruit de saison': ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre'],
+            'Œufs sur le plat, fruit, skyr et graines de chia': ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre'],
+            'Yaourt grec, banane et flocons d’avoine': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Tartines de pain complet, fromage et fruit': ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet'],
+            'Smoothie au lait d’amande, skyr et fruits rouges': ['Juin', 'Juillet', 'Août', 'Septembre'],
+            'Œufs brouillés, pain complet et fruit': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Porridge au lait, banane et beurre de cacahuète': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Fromage blanc, miel et fruits de saison': ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet']
+        };
+        const idea = (title, ingredients, nutrition, steps = []) => ({
+            title,
+            baseServings: 1,
+            months: seasonByTitle[title] || [],
+            ingredients,
+            steps,
+            nutrition
+        });
+        return [
+            idea('Porridge au lait d’amande, skyr et fruit de saison', ['80 g de flocons d’avoine', '300 ml de lait d’amande', '100 g de skyr', '1 fruit de saison'], { calories: 450, protein: 18, carbs: 60, fat: 12, fiber: 8 }, ['Faire chauffer les flocons avec le lait d’amande, ajouter le skyr et le fruit.']),
+            idea('Œufs sur le plat, fruit, skyr et graines de chia', ['2 œufs', '1 fruit de saison', '100 g de skyr', '10 g de graines de chia'], { calories: 400, protein: 25, carbs: 35, fat: 20, fiber: 6 }, ['Cuire les œufs sur le plat et servir avec le fruit, le skyr et les graines de chia.']),
+            idea('Yaourt grec, banane et flocons d’avoine', ['200 g de yaourt grec', '1 banane', '40 g de flocons d’avoine'], { calories: 400, protein: 20, carbs: 65, fat: 10, fiber: 7 }),
+            idea('Tartines de pain complet, fromage et fruit', ['2 tranches de pain complet', '40 g de fromage', '1 fruit de saison'], { calories: 450, protein: 20, carbs: 50, fat: 20, fiber: 6 }),
+            idea('Smoothie au lait d’amande, skyr et fruits rouges', ['300 ml de lait d’amande', '150 g de skyr', '150 g de fruits rouges'], { calories: 350, protein: 18, carbs: 45, fat: 10, fiber: 6 }),
+            idea('Œufs brouillés, pain complet et fruit', ['3 œufs', '2 tranches de pain complet', '1 fruit de saison'], { calories: 450, protein: 25, carbs: 45, fat: 22, fiber: 5 }),
+            idea('Porridge au lait, banane et beurre de cacahuète', ['80 g de flocons d’avoine', '300 ml de lait', '1 banane', '15 g de beurre de cacahuète'], { calories: 550, protein: 20, carbs: 75, fat: 20, fiber: 8 }),
+            idea('Fromage blanc, miel et fruits de saison', ['200 g de fromage blanc', '1 c. à soupe de miel', '1 fruit de saison'], { calories: 300, protein: 15, carbs: 40, fat: 5, fiber: 4 })
+        ];
+    }
+
+    getLocalSnackIdeas() {
+        const idea = (title, ingredients, nutrition, audience, months, steps = []) => ({
+            title,
+            baseServings: 1,
+            months,
+            ingredients,
+            steps,
+            nutrition,
+            audience
+        });
+        return [
+            idea('Compote de fruits de saison', ['1 compote de fruits de saison'], { calories: 120, protein: 2, carbs: 28, fat: 1, fiber: 3 }, ['enfant', 'tous'], ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre']),
+            idea('Yaourt et banane', ['1 yaourt nature', '1 banane'], { calories: 180, protein: 8, carbs: 30, fat: 4, fiber: 3 }, ['enfant', 'tous'], ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février']),
+            idea('Pomme et fromage blanc', ['1 pomme', '100 g de fromage blanc'], { calories: 160, protein: 8, carbs: 25, fat: 4, fiber: 4 }, ['enfant', 'tous'], ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février']),
+            idea('Fruits rouges et yaourt', ['150 g de fruits rouges', '1 yaourt nature'], { calories: 150, protein: 7, carbs: 25, fat: 3, fiber: 3 }, ['enfant', 'tous'], ['Juin', 'Juillet', 'Août']),
+            idea('Biscuits et compote', ['2 biscuits', '1 compote de fruits de saison'], { calories: 200, protein: 3, carbs: 35, fat: 6, fiber: 2 }, ['enfant', 'tous'], ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février']),
+            idea('Skyr et fruits rouges', ['150 g de skyr', '100 g de fruits rouges'], { calories: 180, protein: 18, carbs: 20, fat: 3, fiber: 4 }, ['adulte', 'tous'], ['Juin', 'Juillet', 'Août']),
+            idea('Pomme et beurre de cacahuète', ['1 pomme', '15 g de beurre de cacahuète'], { calories: 250, protein: 8, carbs: 30, fat: 12, fiber: 5 }, ['adulte', 'tous'], ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février']),
+            idea('Houmous et crudités', ['50 g de houmous', '1 carotte', '1 concombre'], { calories: 200, protein: 8, carbs: 20, fat: 10, fiber: 6 }, ['adulte', 'tous'], ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet']),
+            idea('Fromage blanc, miel et fruits de saison', ['150 g de fromage blanc', '1 c. à soupe de miel', '1 fruit de saison'], { calories: 220, protein: 12, carbs: 30, fat: 5, fiber: 4 }, ['adulte', 'tous'], ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet']),
+            idea('Fruit de saison', ['1 fruit de saison'], { calories: 80, protein: 1, carbs: 20, fat: 0, fiber: 3 }, ['enfant', 'adulte', 'tous'], ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre']),
+            idea('Yaourt nature et fruit', ['1 yaourt nature', '1 fruit de saison'], { calories: 150, protein: 8, carbs: 25, fat: 4, fiber: 3 }, ['enfant', 'adulte', 'tous'], ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'])
+        ];
+    }
+
+    generateMenusLocally() {
+        this.captureManualMenuSelections();
+        this.saveMenuAiRules();
+        const seasonMonths = this.getMenuAiSeasonMonths();
+        const promptRules = this.getMenuAiPromptRules();
+        const globalExcludedTerms = [...this.getMenuAiExcludedTerms(), ...promptRules.excluded];
+        const stockEntries = this.getUsableStockEntries();
+        const plan = { petitDejeuner: Array(7).fill(''), dejeuner: Array(7).fill(''), gouter: Array(7).fill(''), diner: Array(7).fill('') };
+        const generatedMeals = {};
+        const personalTitles = {};
+        const personalMeals = {};
+        const usedTitles = new Set();
+        const menuSlots = this.menuSlots || [...this.sharedMenuSlots, ...this.personalMenuSlots];
+        const usedTitlesBySlot = Object.fromEntries(menuSlots.map(slot => [slot, new Map()]));
+        const getSlotUses = (slot, title) => usedTitlesBySlot[slot]?.get(title) || 0;
+        const markTitleUsed = (slot, title) => {
+            usedTitles.add(title);
+            if (!usedTitlesBySlot[slot]) usedTitlesBySlot[slot] = new Map();
+            usedTitlesBySlot[slot].set(title, getSlotUses(slot, title) + 1);
+        };
+        const emptyNutrition = () => ({ calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+        const sharedRatio = this.getMenuSharedRatio();
+        const addNutrition = (target, nutrition) => {
+            Object.keys(target).forEach(key => {
+                target[key] += Number(nutrition?.[key]) || 0;
+            });
+            return target;
+        };
+        const getManualMeal = (selection, key, personal) => selection?.meal || this.findMenuMealByTitle(selection.title, key, personal);
+        const createManualCandidate = (selection, key, personal, participants = []) => {
+            const meal = getManualMeal(selection, key, personal);
+            return {
+                idea: {
+                    title: selection.title,
+                    ingredients: meal?.ingredients || [],
+                    steps: meal?.steps || [],
+                    months: meal?.months || [],
+                    baseServings: meal?.baseServings || (personal ? 1 : 4),
+                    nutrition: meal?.nutrition || {}
+                },
+                score: 0,
+                tie: 0,
+                participants,
+                participantIndexes: participants.map(member => this.members.indexOf(member)),
+                manual: true
+            };
+        };
+        const getFixedPersonalNutrition = (dayIndex, memberIndex) => {
+            const totals = emptyNutrition();
+            this.personalMenuSlots.forEach(slot => {
+                const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+                const selection = this.manualMenuSelections.personal[key];
+                if (!selection?.title) return;
+                addNutrition(totals, getManualMeal(selection, key, true)?.nutrition);
+            });
+            return totals;
+        };
+
+        for (let dayIndex = 0; dayIndex < this.daysOfWeek.length; dayIndex++) {
+            const slotCandidates = {};
+            for (const slot of this.sharedMenuSlots) {
+                const manualKey = this.getGeneratedMealKey(dayIndex, slot);
+                const manualSelection = this.manualMenuSelections.shared[manualKey];
+                if (manualSelection?.title) {
+                    const participants = this.getMealParticipants(dayIndex, slot);
+                    slotCandidates[slot] = [createManualCandidate(manualSelection, manualKey, false, participants)];
+                    continue;
+                }
+                const ideas = this.withMarkdownRecipes(this.getLocalMenuIdeas(slot), slot);
+                const participants = this.getMealParticipants(dayIndex, slot);
+                const participantIndexes = participants.map(member => this.members.indexOf(member));
+                const slotExcludedTerms = [
+                    ...globalExcludedTerms,
+                    ...participants.flatMap(member => this.getMemberDislikeTerms(member))
+                ];
+                const candidates = ideas.filter(idea => {
+                    if (!this.isMealInSeason(idea, seasonMonths)) return false;
+                    if (!this.mealMatchesSlotDiet(idea, slot)) return false;
+                    if (slotExcludedTerms.some(term => this.mealMatchesTerm(idea, term))) return false;
+                    const ratingHistory = this.getMenuRatingHistoryForTitle(idea.title)
+                        .filter(entry => participantIndexes.includes(Number(entry.memberIndex)));
+                    return !ratingHistory.some(entry => entry.note <= 2);
+                });
+                if (candidates.length === 0) {
+                    this.setMenuAiStatus(`Aucune proposition pour ${this.daysOfWeek[dayIndex]} (${slot}) avec ces règles, dégoûts ou notes.`, 'error');
+                    return;
+                }
+                const scored = candidates.map(idea => {
+                    const promptScore = promptRules.preferred.filter(term => this.mealMatchesTerm(idea, term)).length;
+                    const positiveRatings = this.getMenuRatingHistoryForTitle(idea.title)
+                        .filter(entry => participantIndexes.includes(Number(entry.memberIndex)) && entry.note >= 4).length;
+                    const usedPenalty = getSlotUses(slot, idea.title) * 2 + (usedTitles.has(idea.title) ? 0.25 : 0);
+                    const stockScore = this.getMenuStockScore(idea, dayIndex, stockEntries);
+                    return { idea, score: promptScore + positiveRatings * 3 - usedPenalty + stockScore, tie: Math.random(), participants, participantIndexes };
+                });
+                scored.sort((a, b) => b.score - a.score || a.tie - b.tie);
+                slotCandidates[slot] = scored;
+            }
+
+            const membersWithGoals = this.members.map((member, index) => {
+                const fixedPersonalMealCount = this.personalMenuSlots.filter(slot => {
+                    const key = this.getPersonalMealKey(dayIndex, index, slot);
+                    return Boolean(this.manualMenuSelections.personal[key]?.title);
+                }).length;
+                return {
+                    index,
+                    age: Number(member.age) || 0,
+                    goals: this.getMemberNutritionGoals(member),
+                    sharedRatio: this.getMemberSharedGoalRatio(dayIndex, index),
+                    fixedPersonal: getFixedPersonalNutrition(dayIndex, index),
+                    fixedPersonalMealCount
+                };
+            }).filter(entry => Object.values(entry.goals).some(value => value > 0));
+            const membersWithSharedGoals = membersWithGoals.filter(entry => entry.sharedRatio > 0);
+            const sharedComboOptions = [];
+
+            slotCandidates.dejeuner.forEach(lunch => {
+                slotCandidates.diner.forEach(dinner => {
+                    const combo = [lunch, dinner];
+                    const portionRatios = this.getSharedComboPortionRatios(combo, membersWithGoals);
+                    let deficit = 0;
+                    let score = 0;
+                    membersWithSharedGoals.forEach(entry => {
+                        const portionRatio = portionRatios[entry.index] ?? 1;
+                        const totals = emptyNutrition();
+                        combo.forEach(candidate => {
+                            if (!candidate.participantIndexes.includes(entry.index)) return;
+                            const nutrition = this.scaleNutrition(candidate.idea.nutrition || {}, candidate.manual ? 1 : portionRatio);
+                            Object.keys(totals).forEach(key => {
+                                totals[key] += Number(nutrition[key]) || 0;
+                            });
+                        });
+                        const fixedPersonal = entry.fixedPersonal || emptyNutrition();
+                        const fixedPersonalMealCount = Number(entry.fixedPersonalMealCount) || 0;
+                        const effectiveSharedRatio = fixedPersonalMealCount === this.personalMenuSlots.length
+                            ? 1
+                            : entry.sharedRatio;
+                        const sharedGoals = {
+                            calories: Math.max(0, entry.goals.calories - fixedPersonal.calories) * effectiveSharedRatio,
+                            proteinMin: Math.max(0, entry.goals.proteinMin - fixedPersonal.protein) * effectiveSharedRatio,
+                            carbsMin: Math.max(0, entry.goals.carbsMin - fixedPersonal.carbs) * effectiveSharedRatio,
+                            fatMin: Math.max(0, entry.goals.fatMin - fixedPersonal.fat) * effectiveSharedRatio,
+                            fiberMin: Math.max(0, entry.goals.fiberMin - fixedPersonal.fiber) * effectiveSharedRatio
+                        };
+                        deficit += this.getNutritionGoalDeficit(totals, sharedGoals);
+                        if (this.mealMeetsNutritionGoals(totals, sharedGoals)) score += 10;
+                    });
+                    combo.forEach((candidate, slotIndex) => {
+                        const slot = this.sharedMenuSlots[slotIndex];
+                        score += candidate.score - getSlotUses(slot, candidate.idea.title) * 3;
+                    });
+                    sharedComboOptions.push({ combo, deficit, score });
+                });
+            });
+            const bestSharedOption = this.selectMenuCombo(sharedComboOptions);
+            if (!bestSharedOption) {
+                this.setMenuAiStatus(`Impossible de composer ${this.daysOfWeek[dayIndex]} avec ces contraintes.`, 'error');
+                return;
+            }
+            const bestSharedCombo = bestSharedOption.combo;
+
+            const sharedPortionRatios = this.getSharedComboPortionRatios(bestSharedCombo, membersWithGoals);
+            const sharedTotals = this.members.map((_, memberIndex) => {
+                const portionRatio = sharedPortionRatios[memberIndex] ?? 1;
+                const totals = emptyNutrition();
+                bestSharedCombo.forEach(candidate => {
+                    if (!candidate.participantIndexes.includes(memberIndex)) return;
+                    const nutrition = this.scaleNutrition(candidate.idea.nutrition || {}, candidate.manual ? 1 : portionRatio);
+                    Object.keys(totals).forEach(key => {
+                        totals[key] += Number(nutrition[key]) || 0;
+                    });
+                });
+                return totals;
+            });
+            bestSharedCombo.forEach((candidate, slotIndex) => {
+                if (candidate.manual) return;
+                const slot = this.sharedMenuSlots[slotIndex];
+                const idea = candidate.idea;
+                plan[slot][dayIndex] = idea.title;
+                generatedMeals[this.getGeneratedMealKey(dayIndex, slot)] = {
+                    title: idea.title,
+                    ingredients: idea.ingredients,
+                    steps: idea.steps,
+                    months: idea.months,
+                    baseServings: idea.baseServings,
+                    nutrition: idea.nutrition,
+                    servings: candidate.participants.length,
+                    generated: true
+                };
+                markTitleUsed(slot, idea.title);
+            });
+
+            let personalError = false;
+            this.members.forEach((member, memberIndex) => {
+                const personalCandidates = {};
+                this.personalMenuSlots.forEach(slot => {
+                    const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+                    const manualSelection = this.manualMenuSelections.personal[key];
+                    if (manualSelection?.title) {
+                        personalCandidates[slot] = [createManualCandidate(manualSelection, key, true)];
+                        return;
+                    }
+                    const ideas = this.withMarkdownRecipes(slot === 'petitDejeuner' ? this.getLocalBreakfastIdeas() : this.getLocalSnackIdeas(), slot);
+                    const candidates = ideas.filter(idea => {
+                        if (!this.isMealInSeason(idea, seasonMonths)) return false;
+                        if (slot === 'gouter' && !this.mealMatchesAudience(idea, member)) return false;
+                        if (globalExcludedTerms.some(term => this.mealMatchesTerm(idea, term))) return false;
+                        if (this.getMemberDislikeTerms(member).some(term => this.mealMatchesTerm(idea, term))) return false;
+                        const ratingHistory = this.getMenuRatingHistoryForTitle(idea.title)
+                            .filter(entry => Number(entry.memberIndex) === memberIndex);
+                        return !ratingHistory.some(entry => entry.note <= 2);
+                    });
+                    if (candidates.length === 0) {
+                        personalError = true;
+                        this.setMenuAiStatus(`Aucune proposition pour ${member.name} (${slot}) le ${this.daysOfWeek[dayIndex]}.`, 'error');
+                        return;
+                    }
+                    const scored = candidates.map(idea => {
+                        const promptScore = promptRules.preferred.filter(term => this.mealMatchesTerm(idea, term)).length;
+                        const positiveRatings = this.getMenuRatingHistoryForTitle(idea.title)
+                            .filter(entry => Number(entry.memberIndex) === memberIndex && entry.note >= 4).length;
+                        const usedPenalty = getSlotUses(slot, idea.title) * 2 + (usedTitles.has(idea.title) ? 0.25 : 0);
+                        const stockScore = this.getMenuStockScore(idea, dayIndex, stockEntries);
+                        return { idea, score: promptScore + positiveRatings * 3 - usedPenalty + stockScore, tie: Math.random() };
+                    });
+                    scored.sort((a, b) => b.score - a.score || a.tie - b.tie);
+                    personalCandidates[slot] = scored;
+                });
+                if (personalError) return;
+
+                const goals = this.getMemberNutritionGoals(member);
+                const personalComboOptions = [];
+                personalCandidates.petitDejeuner.forEach(breakfast => {
+                    personalCandidates.gouter.forEach(snack => {
+                        const totals = { ...sharedTotals[memberIndex] };
+                        const personalCandidatesInCombo = [breakfast, snack];
+                        const generatedPersonalNutrition = personalCandidatesInCombo
+                            .filter(candidate => !candidate.manual)
+                            .map(candidate => candidate.idea.nutrition || {});
+                        personalCandidatesInCombo
+                            .filter(candidate => candidate.manual)
+                            .forEach(candidate => {
+                                Object.keys(totals).forEach(key => {
+                                    totals[key] += Number(candidate.idea.nutrition?.[key]) || 0;
+                                });
+                            });
+                        const personalRatio = this.getPersonalPortionRatio(totals, generatedPersonalNutrition, goals);
+                        personalCandidatesInCombo.forEach(candidate => {
+                            const nutrition = this.scaleNutrition(candidate.idea.nutrition || {}, candidate.manual ? 1 : personalRatio);
+                            Object.keys(totals).forEach(key => {
+                                totals[key] += Number(nutrition[key]) || 0;
+                            });
+                        });
+                        const deficit = this.getNutritionGoalDeficit(totals, goals, member);
+                        const combo = [breakfast, snack];
+                        const score = combo.reduce((total, candidate, index) =>
+                            total + candidate.score - getSlotUses(this.personalMenuSlots[index], candidate.idea.title) * 3, 0) +
+                            (this.mealMeetsNutritionGoals(totals, goals) ? 10 : 0) + Math.random() * 0.01;
+                        personalComboOptions.push({ combo, deficit, score, totals: { ...totals } });
+                    });
+                });
+                let bestPersonalOption = null;
+                const age = Number(member.age) || 0;
+                if (age > 0 && age < 18 && goals.calories > 0 && goals.proteinMin > 0) {
+                    const calorieOptions = personalComboOptions.filter(option =>
+                        Math.abs(option.totals.calories - goals.calories) <= goals.calories * 0.05
+                    );
+                    calorieOptions.sort((a, b) =>
+                        Math.abs(a.totals.protein - goals.proteinMin) - Math.abs(b.totals.protein - goals.proteinMin)
+                        || a.deficit - b.deficit
+                        || b.score - a.score
+                    );
+                    bestPersonalOption = calorieOptions[0] || null;
+                }
+                if (!bestPersonalOption) bestPersonalOption = this.selectMenuCombo(personalComboOptions);
+                if (!bestPersonalOption) {
+                    personalError = true;
+                    this.setMenuAiStatus(`Impossible de composer les repas individuels de ${member.name} le ${this.daysOfWeek[dayIndex]}.`, 'error');
+                    return;
+                }
+                const bestPersonalCombo = bestPersonalOption.combo;
+                bestPersonalCombo.forEach((candidate, slotIndex) => {
+                    if (candidate.manual) return;
+                    const slot = this.personalMenuSlots[slotIndex];
+                    const idea = candidate.idea;
+                    const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+                    personalTitles[key] = idea.title;
+                    personalMeals[key] = {
+                        title: idea.title,
+                        ingredients: idea.ingredients,
+                        steps: idea.steps,
+                        months: idea.months,
+                        baseServings: 1,
+                        nutrition: idea.nutrition,
+                        servings: 1,
+                        generated: true
+                    };
+                    markTitleUsed(slot, idea.title);
+                });
+            });
+            if (personalError) return;
+        }
+
+        const previousInitialProposals = this.menuInitialProposals || {};
+        const previousPersonalInitialProposals = this.menuPersonalInitialProposals || {};
+        this.applyManualMenuSelections(plan, generatedMeals, personalTitles, personalMeals);
+        this.menuPlan = plan;
+        this.menuGeneratedMeals = generatedMeals;
+        this.menuPersonalTitles = personalTitles;
+        this.menuPersonalMeals = personalMeals;
+        this.adjustMenuPortionsToCalories();
+        this.menuInitialProposals = { ...generatedMeals };
+        Object.keys(this.manualMenuSelections.shared).forEach(key => {
+            if (previousInitialProposals[key]) this.menuInitialProposals[key] = previousInitialProposals[key];
+        });
+        this.menuPersonalInitialProposals = { ...personalMeals };
+        Object.keys(this.manualMenuSelections.personal).forEach(key => {
+            if (previousPersonalInitialProposals[key]) this.menuPersonalInitialProposals[key] = previousPersonalInitialProposals[key];
+        });
+        this.menuRatings = {};
+        this.importedShopping = null;
+        this.saveData();
+        this.renderMenuAgenda();
+        this.renderShoppingList();
+        this.renderMenuAiParticipants();
+
+        let goalCount = 0;
+        let unmetGoals = 0;
+        this.daysOfWeek.forEach((_, dayIndex) => {
+            this.members.forEach((member, memberIndex) => {
+                const goals = this.getMemberNutritionGoals(member);
+                if (!Object.values(goals).some(value => value > 0)) return;
+                goalCount++;
+                const totals = this.getDailyNutrition(dayIndex, memberIndex);
+                if (!this.mealMeetsNutritionGoals(totals, goals)) unmetGoals++;
+            });
+        });
+        const nutritionMessage = goalCount === 0
+            ? 'Aucun objectif nutritionnel renseigné.'
+            : unmetGoals === 0
+                ? 'Objectifs nutritionnels atteints sur les estimations.'
+                : `${unmetGoals} objectif(s) journalier(s) non atteint(s) — voir le contrôle.`;
+        const totalProposals = Object.keys(personalMeals).length + Object.keys(generatedMeals).length;
+        const expiringStockCount = stockEntries.filter(entry => entry.expiry.status === 'soon').length;
+        const stockMessage = stockEntries.length > 0
+            ? ` Stock priorisé : ${stockEntries.length} aliment(s) disponible(s), dont ${expiringStockCount} à consommer vite.`
+            : ' Aucun aliment non périmé exploitable dans le stock.';
+        this.setMenuAiStatus(
+            `✓ ${totalProposals} propositions locales créées (saison : ${seasonMonths.join(', ')}). ${nutritionMessage}${stockMessage} Prompt, dégoûts et notes pris en compte ; courses générées déduites du stock non périmé.`,
+            unmetGoals > 0 ? 'error' : 'success'
+        );
     }
     
     renderFreeTextSlot(title) {
-        if (!title || this.getMealByTitle(title)) return '';
+        if (!title || this.getMealByTitle(title) || this.isGeneratedMealTitle(title)) return '';
         return `<div class="slot-free-text">\ud83d\udccb ${this.escapeHtml(title)}</div>`;
     }
     
     renderMenuAgenda() {
         const container = document.getElementById('menuAgenda');
         if (!container) return;
-        
-        if (this.meals.length === 0) {
+
+        const hasAnyMenu = this.menuSlots.some(slot => (this.menuPlan[slot] || []).some(Boolean)) || Object.keys(this.menuPersonalTitles).length > 0;
+        if (this.meals.length === 0 && !hasAnyMenu) {
             container.innerHTML = `
                 <div class="empty-state">
                     <i class="fas fa-utensils"></i>
-                    <p>Aucun repas dans votre biblioth\u00e8que pour l'instant</p>
+                    <p>Aucun repas dans votre bibliothèque pour l'instant</p>
                     <button class="btn-primary" onclick="app.showSection('admin')">
-                        <i class="fas fa-plus"></i> Ajouter des repas dans Admin \u203a Repas
+                        <i class="fas fa-plus"></i> Ajouter des repas dans Admin › Repas
                     </button>
                 </div>
             `;
             return;
         }
-        
-        const mealOptions = ['<option value="">\u2014 Choisir un repas \u2014</option>']
-            .concat(this.meals.map(meal => `<option value="${this.escapeHtml(meal.title)}">${this.escapeHtml(meal.title)}</option>`))
+
+        const agendaSlots = this.menuAgendaSlots || ['petitDejeuner', 'dejeuner', 'diner', 'gouter'];
+        const activeSlot = agendaSlots.includes(this.currentMenuMealSlot) ? this.currentMenuMealSlot : agendaSlots[0];
+        this.currentMenuMealSlot = activeSlot;
+        const activeSlotLabel = this.menuSlotLabels[activeSlot];
+        const personalSlot = this.isPersonalMenuSlot(activeSlot);
+
+        const getMealOptions = slot => ['<option value="">— Choisir un repas —</option>']
+            .concat(this.meals
+                .filter(meal => this.mealMatchesSlot(meal, slot))
+                .map(meal => `<option value="${this.escapeHtml(meal.title)}">${this.escapeHtml(meal.title)}</option>`))
             .join('');
-        
-        container.innerHTML = `
-            <p class="menu-hint no-print">Choisissez vos repas pour chaque moment de la journ\u00e9e, puis imprimez l'agenda ou la liste de courses.</p>
-            <div class="menu-week">
-                ${this.daysOfWeek.map((day, dayIndex) => `
-                    <div class="menu-day-card" style="--day-color: var(--menu-day-${dayIndex + 1})">
-                        <div class="menu-day-header">
+        const getSlotOptions = (dayIndex, slot) => {
+            const options = getMealOptions(slot);
+            const currentTitle = this.menuPlan[slot][dayIndex];
+            if (!currentTitle) return options;
+            const currentMeal = this.getMealByTitle(currentTitle);
+            if (currentMeal && this.mealMatchesSlot(currentMeal, slot)) return options;
+            const label = this.isGeneratedMealTitle(currentTitle) ? 'proposition locale' : 'texte libre';
+            return options + `<option value="${this.escapeHtml(currentTitle)}">${this.escapeHtml(currentTitle)} — ${label}</option>`;
+        };
+        const getPersonalOptions = (dayIndex, memberIndex, slot) => {
+            const options = getMealOptions(slot);
+            const currentTitle = this.getPersonalMealTitle(dayIndex, memberIndex, slot);
+            if (!currentTitle) return options;
+            const currentMeal = this.getMealByTitle(currentTitle);
+            if (currentMeal && this.mealMatchesSlot(currentMeal, slot)) return options;
+            const label = this.isGeneratedMealTitle(currentTitle) ? 'proposition locale' : 'texte libre';
+            return options + `<option value="${this.escapeHtml(currentTitle)}">${this.escapeHtml(currentTitle)} — ${label}</option>`;
+        };
+
+        const renderDay = (day, dayIndex) => {
+            const dayStyle = `--day-color: var(--menu-day-${dayIndex + 1})`;
+            if (personalSlot) {
+                return `
+                    <article class="menu-meal-day menu-meal-day-personal" data-day="${dayIndex}" data-slot="${activeSlot}" style="${dayStyle}">
+                        <div class="menu-meal-day-label">
                             <span class="menu-day-icon">${this.menuDayIcons[dayIndex]}</span>
-                            <h3>${day}</h3>
+                            <h4>${day}</h4>
+                            <span class="menu-slot-participants">${this.members.length} pers.</span>
                         </div>
-                        <div class="menu-slot" data-day="${dayIndex}" data-slot="dejeuner">
-                            <div class="menu-slot-label"><span class="slot-emoji">\ud83c\udf1e</span> D\u00e9jeuner</div>
-                            <select class="menu-slot-select no-print" onchange="app.setMenuSlot(${dayIndex}, 'dejeuner', this.value)">
-                                ${mealOptions}
-                            </select>
-                            ${this.renderFreeTextSlot(this.menuPlan.dejeuner[dayIndex])}
+                        <div class="menu-meal-day-content">
+                            ${this.members.length > 0 ? `
+                                <div class="menu-meal-personal-grid">
+                                    ${this.members.map((member, memberIndex) => `
+                                        <div class="menu-personal-meal" data-day="${dayIndex}" data-member="${memberIndex}" data-slot="${activeSlot}">
+                                            <span class="menu-personal-name">${this.escapeHtml(member.name)}</span>
+                                            <select class="menu-slot-select no-print" aria-label="${this.escapeHtml(member.name)} — ${day} — ${activeSlotLabel}" onchange="app.setPersonalMenuSlot(${dayIndex}, ${memberIndex}, '${activeSlot}', this.value)">
+                                                ${getPersonalOptions(dayIndex, memberIndex, activeSlot)}
+                                            </select>
+                                            <div class="menu-personal-meta">
+                                                ${this.renderMenuPortionBadge(dayIndex, activeSlot, memberIndex)}
+                                                ${this.renderInitialProposalButton(dayIndex, activeSlot, memberIndex)}
+                                                ${this.renderMenuRatings(dayIndex, activeSlot, memberIndex)}
+                                            </div>
+                                        </div>`).join('')}
+                                </div>` : '<p class="menu-no-members">Ajoute des membres dans Admin › Membres pour composer ce repas.</p>'}
                         </div>
-                        <div class="menu-slot" data-day="${dayIndex}" data-slot="diner">
-                            <div class="menu-slot-label"><span class="slot-emoji">\ud83c\udf19</span> D\u00eener</div>
-                            <select class="menu-slot-select no-print" onchange="app.setMenuSlot(${dayIndex}, 'diner', this.value)">
-                                ${mealOptions}
+                    </article>`;
+            }
+
+            return `
+                <article class="menu-meal-day menu-meal-day-shared" data-day="${dayIndex}" data-slot="${activeSlot}" style="${dayStyle}">
+                    <div class="menu-meal-day-label">
+                        <span class="menu-day-icon">${this.menuDayIcons[dayIndex]}</span>
+                        <h4>${day}</h4>
+                        <span class="menu-slot-participants">${this.getMealParticipantCount(dayIndex, activeSlot)} pers.</span>
+                    </div>
+                    <div class="menu-meal-day-content">
+                        <div class="menu-slot" data-day="${dayIndex}" data-slot="${activeSlot}">
+                            <select class="menu-slot-select no-print" aria-label="${day} — ${activeSlotLabel}" onchange="app.setMenuSlot(${dayIndex}, '${activeSlot}', this.value)">
+                                ${getSlotOptions(dayIndex, activeSlot)}
                             </select>
-                            ${this.renderFreeTextSlot(this.menuPlan.diner[dayIndex])}
+                            <div class="menu-meal-meta">
+                                ${this.renderMenuPortionBadge(dayIndex, activeSlot)}
+                                ${this.renderInitialProposalButton(dayIndex, activeSlot)}
+                                ${this.renderFreeTextSlot(this.menuPlan[activeSlot][dayIndex])}
+                                ${this.renderMenuRatings(dayIndex, activeSlot)}
+                            </div>
                         </div>
                     </div>
-                `).join('')}
+                </article>`;
+        };
+
+        container.innerHTML = `
+            <p class="menu-hint no-print">Choisis un type de repas pour modifier les sept jours. Les portions et les notes restent accessibles sans agrandir la page.</p>
+            <div class="menu-meal-tabs no-print" role="tablist" aria-label="Type de repas">
+                ${agendaSlots.map(slot => `
+                    <button type="button" class="menu-meal-tab ${slot === activeSlot ? 'active' : ''}" data-slot="${slot}" role="tab" aria-selected="${slot === activeSlot}" aria-controls="menuMealPanel" onclick="app.switchMenuMealSlot('${slot}')">
+                        <span class="slot-emoji">${this.menuSlotIcons[slot]}</span>
+                        <span>${this.menuSlotLabels[slot]}</span>
+                    </button>`).join('')}
             </div>
+            <section class="menu-meal-panel" id="menuMealPanel" role="tabpanel" aria-label="${activeSlotLabel}">
+                <div class="menu-meal-panel-header">
+                    <div class="menu-meal-panel-title">
+                        <span class="slot-emoji">${this.menuSlotIcons[activeSlot]}</span>
+                        <h3>${activeSlotLabel}</h3>
+                    </div>
+                    <span class="menu-meal-panel-hint">${personalSlot ? 'Un choix par personne' : 'Un repas commun aux participants'}</span>
+                </div>
+                <div class="menu-meal-days">
+                    ${this.daysOfWeek.map(renderDay).join('')}
+                </div>
+            </section>
         `;
-        
-        ['dejeuner', 'diner'].forEach(slot => {
-            this.daysOfWeek.forEach((day, dayIndex) => {
-                const select = container.querySelector(`.menu-slot[data-day="${dayIndex}"][data-slot="${slot}"] select`);
-                if (select) select.value = this.menuPlan[slot][dayIndex] || '';
+
+        if (personalSlot) {
+            this.daysOfWeek.forEach((_, dayIndex) => {
+                this.members.forEach((__, memberIndex) => {
+                    const select = container.querySelector(`.menu-personal-meal[data-day="${dayIndex}"][data-member="${memberIndex}"][data-slot="${activeSlot}"] select`);
+                    if (select) select.value = this.getPersonalMealTitle(dayIndex, memberIndex, activeSlot);
+                });
             });
-        });
+        } else {
+            this.daysOfWeek.forEach((_, dayIndex) => {
+                const select = container.querySelector(`.menu-slot[data-day="${dayIndex}"][data-slot="${activeSlot}"] select`);
+                if (select) select.value = this.menuPlan[activeSlot][dayIndex] || '';
+            });
+        }
+        this.renderMenuNutrition();
     }
     
     buildShoppingList() {
         const itemsByCategory = {};
         let hasMeals = false;
-        
+        const addMeal = (ingredients) => {
+            const cleaned = ingredients.map(rawIngredient => String(rawIngredient).trim()).filter(Boolean);
+            if (cleaned.length === 0) return;
+            hasMeals = true;
+            cleaned.forEach(ingredient => {
+                const category = this.categorizeIngredient(ingredient);
+                if (!itemsByCategory[category]) itemsByCategory[category] = new Map();
+                const parsed = this.parseShoppingIngredient(ingredient);
+                const key = parsed ? `quantity:${parsed.key}` : `text:${this.normalizeText(ingredient)}`;
+                const existing = itemsByCategory[category].get(key);
+                if (existing) {
+                    existing.count++;
+                    if (parsed && existing.quantity !== null) {
+                        existing.quantity += parsed.quantity;
+                        existing.name = this.formatShoppingIngredient(existing.quantity, existing.suffix);
+                    }
+                } else {
+                    itemsByCategory[category].set(key, {
+                        name: parsed ? this.formatShoppingIngredient(parsed.quantity, parsed.suffix) : ingredient,
+                        quantity: parsed ? parsed.quantity : null,
+                        suffix: parsed?.suffix || '',
+                        unit: parsed ? parsed.unit : '',
+                        label: parsed ? parsed.label : ingredient,
+                        count: 1
+                    });
+                }
+            });
+        };
+
         this.daysOfWeek.forEach((day, dayIndex) => {
-            ['dejeuner', 'diner'].forEach(slot => {
+            this.sharedMenuSlots.forEach(slot => {
                 const title = this.menuPlan[slot][dayIndex];
                 if (!title) return;
-                const meal = this.getMealByTitle(title);
+                const meal = this.getMenuMealForSlot(dayIndex, slot);
                 if (!meal) return;
-                hasMeals = true;
-                
-                (meal.ingredients || []).forEach(rawIngredient => {
-                    const ingredient = String(rawIngredient).trim();
-                    if (!ingredient) return;
-                    const category = this.categorizeIngredient(ingredient);
-                    if (!itemsByCategory[category]) itemsByCategory[category] = new Map();
-                    const key = ingredient.toLowerCase();
-                    const existing = itemsByCategory[category].get(key);
-                    if (existing) {
-                        existing.count++;
-                    } else {
-                        itemsByCategory[category].set(key, { name: ingredient, count: 1 });
-                    }
+                addMeal(this.getScaledIngredientsForSlot(dayIndex, slot, meal));
+            });
+            this.personalMenuSlots.forEach(slot => {
+                this.members.forEach((member, memberIndex) => {
+                    const meal = this.getPersonalMealForSlot(dayIndex, memberIndex, slot);
+                    if (!meal) return;
+                    addMeal(meal.ingredients || []);
                 });
             });
         });
-        
+
+        this.subtractStockFromShoppingList(itemsByCategory);
         return hasMeals ? itemsByCategory : null;
+    }
+
+    subtractStockFromShoppingList(itemsByCategory) {
+        const stockEntries = this.getUsableStockEntries();
+        if (stockEntries.length === 0) return;
+        Object.values(itemsByCategory).forEach(items => {
+            Array.from(items.entries()).forEach(([key, item]) => {
+                const matches = this.getStockEntriesForParts(item, stockEntries, item.quantity === null);
+                if (matches.length === 0) return;
+                if (item.quantity === null) {
+                    items.delete(key);
+                    return;
+                }
+                let remaining = item.quantity;
+                matches.forEach(entry => {
+                    if (remaining <= 0) return;
+                    const needed = this.convertStockQuantity(remaining, item.unit, entry.food.unit);
+                    if (needed === null) return;
+                    const used = Math.min(entry.remaining, needed);
+                    if (used <= 0) return;
+                    const usedInItemUnit = this.convertStockQuantity(used, entry.food.unit, item.unit);
+                    if (usedInItemUnit === null) return;
+                    entry.remaining = Math.max(0, Math.round((entry.remaining - used) * 1000000) / 1000000);
+                    remaining = Math.max(0, Math.round((remaining - usedInItemUnit) * 1000000) / 1000000);
+                });
+                if (remaining <= 0.000001) {
+                    items.delete(key);
+                } else {
+                    item.quantity = remaining;
+                    item.name = this.formatShoppingIngredient(remaining, item.suffix);
+                }
+            });
+        });
     }
     
     categorizeIngredient(ingredient) {
-        const normalized = ingredient.toLowerCase()
+        const normalizeForCategory = value => String(value)
+            .toLowerCase()
+            .replace(/[’']/g, ' ')
+            .replace(/œ/g, 'oe')
+            .replace(/æ/g, 'ae')
             .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '');
-        
-        const matchesKeyword = (keyword) => {
-            const normalizedKeyword = keyword.toLowerCase()
-                .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '');
-            if (normalizedKeyword.includes(' ')) {
-                return normalized.includes(normalizedKeyword);
-            }
-            return new RegExp(`(^|[^a-z])${normalizedKeyword}(s|x)?([^a-z]|$)`).test(normalized);
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        const normalized = normalizeForCategory(ingredient);
+        const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const matchesKeyword = keyword => {
+            const normalizedKeyword = normalizeForCategory(keyword);
+            if (!normalizedKeyword) return false;
+            const pattern = normalizedKeyword.split(' ').map(word => {
+                const base = word.length > 4 && /[sx]$/.test(word) && !/(ss|is|us)$/.test(word)
+                    ? word.slice(0, -1)
+                    : word;
+                return `${escapeRegExp(base)}(s|x|es)?`;
+            }).join('\\s+');
+            return new RegExp(`(^|[^a-z])${pattern}([^a-z]|$)`).test(normalized);
         };
-        
+
         for (const category of this.shoppingCategories) {
-            if (category.keywords.some(keyword => keyword.includes(' ') && matchesKeyword(keyword))) {
+            if (category.keywords.some(keyword => normalizeForCategory(keyword).includes(' ') && matchesKeyword(keyword))) {
                 return category.name;
             }
         }
-        
+
         for (const category of this.shoppingCategories) {
             if (category.keywords.some(matchesKeyword)) {
                 return category.name;
@@ -1478,7 +3578,7 @@ class PlannificateurMaison {
         const itemsByCategory = this.buildShoppingList();
         if (!itemsByCategory) return null;
         return this.shoppingCategoryOrder
-            .filter(cat => itemsByCategory[cat])
+            .filter(cat => itemsByCategory[cat]?.size > 0)
             .map(cat => {
                 const config = this.shoppingCategories.find(c => c.name === cat);
                 return {
@@ -1487,7 +3587,7 @@ class PlannificateurMaison {
                     color: config.color,
                     items: Array.from(itemsByCategory[cat].values()).map(item => ({
                         name: item.name,
-                        badge: item.count > 1 ? `\u00d7${item.count}` : ''
+                        badge: item.quantity === null && item.count > 1 ? `\u00d7${item.count}` : ''
                     }))
                 };
             });
@@ -1504,11 +3604,14 @@ class PlannificateurMaison {
         const groups = this.getShoppingDisplayGroups();
         const importedGroups = this.getImportedShoppingGroups();
         
-        if (!groups) {
+        if (!groups || groups.length === 0) {
+            const message = groups
+                ? 'Tous les ingrédients nécessaires sont déjà dans votre stock non périmé.'
+                : 'Planifiez d\'abord vos repas dans l\'onglet « Agenda des menus » ou importez un fichier Markdown avec une liste de courses';
             container.innerHTML = `
                 <div class="empty-state">
                     <i class="fas fa-basket-shopping"></i>
-                    <p>Planifiez d'abord vos repas dans l'onglet \u00ab Agenda des menus \u00bb ou importez un fichier Markdown avec une liste de courses</p>
+                    <p>${message}</p>
                 </div>
             `;
             return;
@@ -1560,6 +3663,9 @@ class PlannificateurMaison {
     
     normalizeText(text) {
         return String(text).toLowerCase()
+            .replace(/[’']/g, '')
+            .replace(/œ/g, 'oe')
+            .replace(/æ/g, 'ae')
             .normalize('NFD')
             .replace(/[\u0300-\u036f]/g, '');
     }
@@ -1593,7 +3699,9 @@ class PlannificateurMaison {
         const plain = this.stripMarkdownFormatting(line);
         const normalized = this.normalizeText(plain);
         let slot = null;
-        if (normalized.includes('dejeuner')) slot = 'dejeuner';
+        if (normalized.includes('petit') && normalized.includes('dejeuner')) slot = 'petitDejeuner';
+        else if (normalized.includes('dejeuner')) slot = 'dejeuner';
+        else if (normalized.includes('gouter')) slot = 'gouter';
         else if (/(^|[^a-z])diner([^a-z]|$)/.test(normalized)) slot = 'diner';
         if (!slot) return null;
         
@@ -1601,6 +3709,10 @@ class PlannificateurMaison {
         const colonIndex = plain.indexOf(':');
         if (colonIndex !== -1) {
             value = plain.slice(colonIndex + 1);
+        } else if (slot === 'petitDejeuner') {
+            value = plain.replace(/petit[-\s]d[éeê]jeuner|petit dejeuner/gi, '');
+        } else if (slot === 'gouter') {
+            value = plain.replace(/g[oô]uter|gouter/gi, '');
         } else {
             value = slot === 'dejeuner'
                 ? plain.replace(/d[éeê]jeuner|dejeuner/gi, '')
@@ -1616,7 +3728,7 @@ class PlannificateurMaison {
     }
     
     parseMenusMarkdown(text) {
-        const plan = { dejeuner: Array(7).fill(''), diner: Array(7).fill('') };
+        const plan = { petitDejeuner: Array(7).fill(''), dejeuner: Array(7).fill(''), gouter: Array(7).fill(''), diner: Array(7).fill('') };
         const shoppingGroups = {};
         let count = 0;
         let currentDay = -1;
@@ -1659,8 +3771,20 @@ class PlannificateurMaison {
                 }
                 
                 if (isHashHeading) {
+                    if (/petit/.test(normalized) && normalized.includes('dejeuner')) {
+                        mealRegion = 'petitDejeuner';
+                        currentDay = -1;
+                        inShopping = false;
+                        return;
+                    }
                     if (!/petit/.test(normalized) && normalized.includes('dejeuner')) {
                         mealRegion = 'dejeuner';
+                        currentDay = -1;
+                        inShopping = false;
+                        return;
+                    }
+                    if (normalized.includes('gouter')) {
+                        mealRegion = 'gouter';
                         currentDay = -1;
                         inShopping = false;
                         return;
@@ -1743,7 +3867,7 @@ class PlannificateurMaison {
                 return { name, icon: config.icon, color: config.color, items };
             });
         
-        const unknown = [...plan.dejeuner, ...plan.diner]
+        const unknown = [...plan.petitDejeuner, ...plan.dejeuner, ...plan.gouter, ...plan.diner]
             .filter(title => title && !this.getMealByTitle(title))
             .filter((title, index, list) => list.indexOf(title) === index);
         
@@ -1788,12 +3912,21 @@ class PlannificateurMaison {
             return;
         }
         
-        const hasCurrentPlan = [...this.menuPlan.dejeuner, ...this.menuPlan.diner].some(Boolean);
+        const hasCurrentPlan = this.menuSlots.flatMap(slot => this.menuPlan[slot] || []).some(Boolean);
         if (count > 0 && hasCurrentPlan && !confirm('Remplacer le planning actuel par le contenu du fichier ?')) {
             return;
         }
         
-        if (count > 0) this.menuPlan = plan;
+        if (count > 0) {
+            this.menuPlan = plan;
+            this.menuGeneratedMeals = {};
+            this.menuPersonalTitles = {};
+            this.menuPersonalMeals = {};
+            this.menuInitialProposals = {};
+            this.menuPersonalInitialProposals = {};
+            this.menuRatings = {};
+            this.manualMenuSelections = { shared: {}, personal: {} };
+        }
         this.importedShopping = shoppingGroups.length > 0 ? { fileName, groups: shoppingGroups } : null;
         this.saveData();
         this.switchMenuTab(count > 0 ? 'menuAgenda' : 'menuCourses');
@@ -1815,8 +3948,8 @@ class PlannificateurMaison {
         
         if (this.currentMenuTab === 'menuCourses') {
             const groups = this.getShoppingDisplayGroups();
-            if (!groups) {
-                alert('Aucun repas planifi\u00e9 cette semaine. Remplissez d\u2019abord l\u2019agenda des menus ou importez un fichier avec une liste de courses.');
+            if (!groups || groups.length === 0) {
+                alert(groups ? 'Tous les ingrédients nécessaires sont déjà dans votre stock non périmé.' : 'Aucun repas planifié cette semaine. Remplissez d’abord l’agenda des menus ou importez un fichier avec une liste de courses.');
                 return;
             }
             
@@ -1844,18 +3977,25 @@ class PlannificateurMaison {
                 <div class="print-grid">${groupsHtml}</div>
             `;
         } else {
-            const hasAny = [...this.menuPlan.dejeuner, ...this.menuPlan.diner].some(Boolean);
+            const hasAny = this.menuSlots.flatMap(slot => this.menuPlan[slot] || []).some(Boolean);
             if (!hasAny) {
                 alert('Aucun repas planifi\u00e9 cette semaine. Remplissez d\u2019abord l\u2019agenda des menus.');
                 return;
             }
             
             const dayCards = this.daysOfWeek.map((day, dayIndex) => {
-                const dejeuner = this.menuPlan.dejeuner[dayIndex] || '\u2014';
-                const diner = this.menuPlan.diner[dayIndex] || '\u2014';
+                const dejeuner = this.menuPlan.dejeuner[dayIndex] || '—';
+                const diner = this.menuPlan.diner[dayIndex] || '—';
+                const personalLines = this.personalMenuSlots.map(slot => {
+                    const values = this.members.map((member, memberIndex) =>
+                        `${member.name} : ${this.getPersonalMealTitle(dayIndex, memberIndex, slot) || '—'}`
+                    ).join(' ; ');
+                    return `<p class="print-meal"><span class="print-emoji">${this.menuSlotIcons[slot]}</span> <strong>${this.menuSlotLabels[slot]} :</strong> ${this.escapeHtml(values)}</p>`;
+                }).join('');
                 return `
                     <div class="print-day">
                         <h3>${this.menuDayIcons[dayIndex]} ${day}</h3>
+                        ${personalLines}
                         <p class="print-meal"><span class="print-emoji">\ud83c\udf1e</span> <strong>D\u00e9jeuner :</strong> ${this.escapeHtml(dejeuner)}</p>
                         <p class="print-meal"><span class="print-emoji">\ud83c\udf19</span> <strong>D\u00eener :</strong> ${this.escapeHtml(diner)}</p>
                     </div>
@@ -4794,6 +6934,7 @@ class PlannificateurMaison {
         this.saveData();
         this.closeAllForms();
         this.renderStock();
+        this.renderShoppingList();
     }
     
     editFood(index) {
@@ -4805,6 +6946,7 @@ class PlannificateurMaison {
             this.foods.splice(index, 1);
             this.saveData();
             this.renderStock();
+            this.renderShoppingList();
         }
     }
     
@@ -4920,6 +7062,7 @@ class PlannificateurMaison {
                 this.foods.splice(index, 1);
                 this.saveData();
                 this.renderStock();
+                this.renderShoppingList();
             }
             return;
         }
@@ -4927,6 +7070,7 @@ class PlannificateurMaison {
         food.quantity = newQty;
         this.saveData();
         this.renderStock();
+        this.renderShoppingList();
     }
     
     renderFoodCard(food, index) {
@@ -6777,11 +8921,21 @@ class PlannificateurMaison {
 
     // ===== Data Management =====
     saveData() {
+        this.ensureManualMenuSelections();
         localStorage.setItem('members', JSON.stringify(this.members));
         localStorage.setItem('stores', JSON.stringify(this.stores));
         localStorage.setItem('meals', JSON.stringify(this.meals));
         localStorage.setItem('menuPlan', JSON.stringify(this.menuPlan));
+        localStorage.setItem('menuGeneratedMeals', JSON.stringify(this.menuGeneratedMeals));
+        localStorage.setItem('menuPersonalTitles', JSON.stringify(this.menuPersonalTitles));
+        localStorage.setItem('menuPersonalMeals', JSON.stringify(this.menuPersonalMeals));
+        localStorage.setItem('menuInitialProposals', JSON.stringify(this.menuInitialProposals));
+        localStorage.setItem('menuPersonalInitialProposals', JSON.stringify(this.menuPersonalInitialProposals));
+        localStorage.setItem('menuRatings', JSON.stringify(this.menuRatings));
+        localStorage.setItem('menuRatingHistory', JSON.stringify(this.menuRatingHistory));
         localStorage.setItem('importedShopping', JSON.stringify(this.importedShopping));
+        localStorage.setItem('menuAiRules', JSON.stringify(this.menuAiRules));
+        localStorage.setItem('manualMenuSelections', JSON.stringify(this.manualMenuSelections));
         localStorage.setItem('appointments', JSON.stringify(this.appointments));
         localStorage.setItem('medicationOrders', JSON.stringify(this.medicationOrders));
         localStorage.setItem('houseTasks', JSON.stringify(this.houseTasks));

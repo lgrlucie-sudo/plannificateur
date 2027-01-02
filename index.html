@@ -363,8 +363,76 @@
                     <button class="btn-secondary" id="importMenusBtn">
                         <i class="fas fa-file-import"></i> Importer un Markdown
                     </button>
+                    <button class="btn-primary" id="generateMenusBtn">
+                        <i class="fas fa-wand-magic-sparkles"></i> Proposer des menus (proto local)
+                    </button>
+                    <button class="btn-danger" id="clearMenusBtn">
+                        <i class="fas fa-trash"></i> Vider les menus
+                    </button>
                     <input type="file" id="importMenusFile" accept=".md,.markdown,.txt" hidden>
                 </div>
+
+                <details class="menu-ai-panel no-print" id="menuAiPanel">
+                    <summary class="menu-ai-panel-header">
+                        <h3><i class="fas fa-sliders"></i> Réglages, objectifs et recettes</h3>
+                        <span class="menu-ai-badge">Prototype local — simule l'IA, aucun appel réseau</span>
+                    </summary>
+                    <div class="menu-ai-grid">
+                        <div class="form-group">
+                            <label for="menuAiSeason">Saison</label>
+                            <select id="menuAiSeason">
+                                <option value="auto">Automatique (mois en cours)</option>
+                                <option value="printemps">Printemps</option>
+                                <option value="ete">Été</option>
+                                <option value="automne">Automne</option>
+                                <option value="hiver">Hiver</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="menuAiDiet">Régime</label>
+                            <input type="text" id="menuAiDiet" placeholder="Ex : végétarien, sans porc">
+                        </div>
+                        <div class="form-group">
+                            <label for="menuAiAllergies">Allergies / exclusions</label>
+                            <input type="text" id="menuAiAllergies" placeholder="Ex : arachide, lactose">
+                        </div>
+                        <div class="form-group">
+                            <label for="menuAiDejeunerDiet">Type au déjeuner</label>
+                            <select id="menuAiDejeunerDiet">
+                                <option value="any">Sans préférence</option>
+                                <option value="meat">Avec viande</option>
+                                <option value="vegetarian">Végétarien</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="menuAiDinerDiet">Type au dîner</label>
+                            <select id="menuAiDinerDiet">
+                                <option value="any">Sans préférence</option>
+                                <option value="meat">Avec viande</option>
+                                <option value="vegetarian">Végétarien</option>
+                            </select>
+                        </div>
+                    </div>
+                    <small class="form-hint">« Avec viande » impose un plat carné. « Végétarien » exclut la viande, le poisson et les fruits de mer ; le régime global et les allergies restent appliqués.</small>
+                    <div class="form-group">
+                        <label for="menuAiPrompt">Prompt / préférences (filtres simples)</label>
+                        <textarea id="menuAiPrompt" rows="2" placeholder="Ex : avec lentilles et riz, sans poisson"></textarea>
+                        <small class="form-hint">Les mots après « sans », « pas de » ou « évite » sont exclus ; les autres mots-clés sont privilégiés. Ce n’est pas une IA.</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Participants calculés depuis l’agenda</label>
+                        <div id="menuAiParticipants" class="menu-ai-participants"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Contrôle nutritionnel du jour</label>
+                        <div id="menuAiNutrition" class="menu-ai-nutrition"></div>
+                    </div>
+                    <p class="menu-ai-note">Les propositions sont créées localement, petit-déjeuner inclus, sans piocher dans ta bibliothèque Admin › Repas. Au midi, « Sur site », « En sortie » et la cantine sont exclus sauf option « toujours compter » ; les autres repas comptent tous les membres. Le prompt utilise des filtres simples ; dégoûts et notes influencent les générations. Les objectifs nutritionnels sont contrôlés avec des estimations locales, pas avec une garantie diététique. Le stock non périmé est priorisé dans les propositions et déduit de la liste de courses générée ; les aliments déjà périmés sont ignorés. Les calories sont prioritaires avec une marge de 5 % ; les portions sont adaptées pour approcher la cible et les protéines ou fibres au-dessus des minima restent vertes.</p>
+                    <button class="btn-secondary" id="addGeneratedMealsBtn">
+                        <i class="fas fa-plus"></i> Ajouter les recettes générées à Admin › Repas
+                    </button>
+                    <p id="menuAiStatus" class="menu-ai-status" aria-live="polite"></p>
+                </details>
 
                 <div class="menu-tabs no-print">
                     <button class="menu-tab-btn active" data-tab="menuAgenda">
@@ -842,6 +910,42 @@
                     <small class="form-hint">Appliqué selon le statut du jour : congés 100 %, télétravail 50 %, sur site / école 25 %.</small>
                 </div>
                 <div class="form-group">
+                    <label for="memberDislikes">Aliments détestés / à éviter</label>
+                    <input type="text" id="memberDislikes" placeholder="Ex : brocoli, poisson, fromage">
+                </div>
+                <div class="form-group">
+                    <label>Objectifs nutritionnels journaliers (optionnel)</label>
+                    <div class="nutrition-goals-grid">
+                        <div>
+                            <label for="memberCalories">Kcal/jour</label>
+                            <input type="number" id="memberCalories" min="0" step="50" placeholder="Ex : 1450">
+                        </div>
+                        <div>
+                            <label for="memberProteinMin">Protéines min (g)</label>
+                            <input type="number" id="memberProteinMin" min="0" step="1" placeholder="Ex : 90">
+                        </div>
+                        <div>
+                            <label for="memberCarbsMin">Glucides min (g)</label>
+                            <input type="number" id="memberCarbsMin" min="0" step="1" placeholder="Optionnel">
+                        </div>
+                        <div>
+                            <label for="memberFatMin">Lipides min (g)</label>
+                            <input type="number" id="memberFatMin" min="0" step="1" placeholder="Optionnel">
+                        </div>
+                        <div>
+                            <label for="memberFiberMin">Fibres min (g)</label>
+                            <input type="number" id="memberFiberMin" min="0" step="1" placeholder="Ex : 20">
+                        </div>
+                    </div>
+                    <small class="form-hint">Les kcal sont prioritaires avec une marge de 5 %. Les portions sont adaptées automatiquement pour approcher la cible ; les quantités au-dessus des minima sont acceptées.</small>
+                </div>
+                <div class="form-group">
+                    <label for="memberAlwaysMeals" class="member-always-meals">
+                        <input type="checkbox" id="memberAlwaysMeals"> Toujours compter pour les repas (midi et soir)
+                    </label>
+                    <small class="form-hint">À cocher pour ton fils : il sera inclus même si son statut du jour exclut normalement le déjeuner.</small>
+                </div>
+                <div class="form-group">
                     <label>Emploi du temps hebdomadaire</label>
                     <div id="memberSchedule" class="schedule-inputs"></div>
                 </div>
@@ -896,6 +1000,40 @@
                 <div class="form-group">
                     <label for="mealServings">Nombre de personnes *</label>
                     <input type="number" id="mealServings" placeholder="Nombre de portions" min="1" value="1">
+                </div>
+                <div class="form-group">
+                    <label>Types de repas</label>
+                    <div id="mealSlots" class="meal-slots">
+                        <label><input type="checkbox" value="petitDejeuner" checked> Petit-déjeuner</label>
+                        <label><input type="checkbox" value="dejeuner" checked> Déjeuner</label>
+                        <label><input type="checkbox" value="diner" checked> Dîner</label>
+                        <label><input type="checkbox" value="gouter" checked> Goûter</label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Valeurs nutritionnelles par portion (optionnel)</label>
+                    <div class="nutrition-goals-grid">
+                        <div>
+                            <label for="mealCalories">Kcal</label>
+                            <input type="number" id="mealCalories" min="0" step="any">
+                        </div>
+                        <div>
+                            <label for="mealProtein">Protéines (g)</label>
+                            <input type="number" id="mealProtein" min="0" step="any">
+                        </div>
+                        <div>
+                            <label for="mealCarbs">Glucides (g)</label>
+                            <input type="number" id="mealCarbs" min="0" step="any">
+                        </div>
+                        <div>
+                            <label for="mealFat">Lipides (g)</label>
+                            <input type="number" id="mealFat" min="0" step="any">
+                        </div>
+                        <div>
+                            <label for="mealFiber">Fibres (g)</label>
+                            <input type="number" id="mealFiber" min="0" step="any">
+                        </div>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label>Mois disponibles</label>
@@ -1131,6 +1269,12 @@
                             <option value="cL">
                             <option value="L">
                             <option value="pièce(s)">
+                            <option value="unité">
+                            <option value="botte(s)">
+                            <option value="tranche(s)">
+                            <option value="filet(s)">
+                            <option value="c. à soupe">
+                            <option value="c. à café">
                             <option value="boîte(s)">
                             <option value="paquet(s)">
                             <option value="brique(s)">
@@ -1384,6 +1528,7 @@
     <!-- Print-only planning view -->
     <div id="printArea" class="print-area"></div>
 
+    <script src="markdown-meals.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

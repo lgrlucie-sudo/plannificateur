@@ -4,6 +4,37 @@ Application d'organisation familiale.
 
 ## Journal des modifications
 
+01/01 (46)
+- Menus : nouvelle vue « par repas » avec quatre onglets (petit-déjeuner, déjeuner, dîner, goûter) et les sept jours affichés dans chaque onglet, pour un agenda plus compact
+- Menus : les repas manuels sont conservés comme portions fixes dans le calcul des objectifs nutritionnels ; ils ne sont ni régénérés ni redimensionnés, et les repas générés compensent le reste à couvrir
+- Liste de courses : classement des ingrédients corrigé pour les apostrophes, les pluriels et les alias (skyr, œufs, Chocapic, amandes, chia), afin de limiter la catégorie « Autres »
+- Liste de courses : potimarron et roquette sont rangés dans « Légumes », et biscuit dans « Épiceries sucrées »
+- Menus : les portions partagées sont calculées individuellement selon les objectifs de chaque membre ; pour les enfants, les protéines sont réparties entre les repas partagés et individuels, avec des quantités de courses adaptées
+- Menus : les portions générées sont ajustées sur tous les repas avec une marge maximale de 50 % (50 à 150 % de la portion normale), sans modifier les repas manuels ; les anciennes propositions individuelles hors de cette marge sont réinitialisées
+- Menus : prototype local de propositions de repas (simule l'IA, sans aucun appel réseau) — nouveau panneau « Règles de génération » dans l'onglet Menus (saison automatique ou forcée, régime, allergies/exclusions) et bouton « Proposer des menus (proto local) »
+- Menus : réglages distincts pour le déjeuner et le dîner — « Avec viande » impose un plat carné, « Végétarien » exclut aussi le poisson et les fruits de mer
+- Liste de courses : addition automatique des quantités des ingrédients partageant le même libellé et la même unité ; les ingrédients sans quantité conservent leur multiplicateur d’occurrences
+- Menus et courses : le stock non périmé est priorisé dans les propositions, les aliments à consommer vite sont favorisés en début de semaine et les quantités disponibles sont déduites de la liste de courses générée (conversions g/kg et ml/cl/L)
+- Ergonomie des menus : panneau de réglages replié, jours repliés par défaut et notes accessibles via « Notes » pour alléger l’affichage
+- Correction des volets quotidiens : les cartes fermées ne s’étirent plus et les jours ouverts restent ouverts après modification d’un menu
+- Les propositions sont créées à partir de catalogues locaux de recettes avec ingrédients, étapes et estimations nutritionnelles, sans piocher dans la bibliothèque Admin › Repas ; le petit-déjeuner et le goûter sont générés individuellement pour chaque membre, le déjeuner et le dîner restent partagés
+- Nouveau bouton « Ajouter les recettes générées à Admin › Repas » pour les transférer dans la bibliothèque sans doublon
+- 37 recettes issues des plannings Markdown sont importées une seule fois dans Admin › Repas et ajoutées au catalogue local de génération, avec déduplication des variantes et macros estimées modifiables
+- Filtrage strict par saison pour tous les repas, avec des goûters adaptés aux enfants et aux adultes
+- Participants au déjeuner calculés depuis les statuts : « Sur site », « En sortie » et la cantine sont exclus sauf option « toujours compter » ; le dîner compte tous les membres
+- Nouvelle case « Toujours compter pour les repas (midi et soir) » sur la fiche membre pour inclusion obligatoire, notamment pour ton fils ; les quantités des propositions et la liste de courses sont adaptées au nombre de participants
+- Prompt libre avec filtres simples : les mots-clés sont privilégiés et les termes après « sans », « pas de » ou « évite » sont exclus
+- Dégoûts alimentaires par membre dans la fiche membre, pris en compte pour les participants de chaque repas, avec reconnaissance des formes singulières et plurielles (concombre/concombres)
+- Notes 1–5 par membre et par repas dans l’agenda des menus : les notes ≤ 2 excluent le plat pour ce participant et les notes ≥ 4 sont favorisées lors des générations suivantes ; l’historique reste local
+- Objectifs nutritionnels journaliers par membre dans la fiche membre : kcal prioritaires avec une marge de 5 %, portions adaptées automatiquement pour approcher la cible, et minima de protéines, glucides, lipides et fibres facultatifs ; les quantités au-dessus des minima restent vertes et les objectifs partagés sont répartis selon les repas suivis
+- Saisons : options estivales poulet-quinoa-brocoli et lentilles-skyr pour atteindre les objectifs protéiques sans dépasser les calories, et cinq recettes d’hiver supplémentaires pour varier les plats
+- Variété hebdomadaire : les recettes déjà utilisées sont pénalisées séparément pour le déjeuner, le dîner, les petits-déjeuners et les goûters, avec une préférence pour les combinaisons nutritionnellement proches et non encore utilisées
+- Contrôle quotidien des totaux dans le panneau Menus, petits-déjeuners et goûters individuels inclus, et sélection des combinaisons qui respectent au mieux ces objectifs, basé sur des estimations locales et non sur une garantie diététique
+- Admin › Repas : choix des types de repas (petit-déjeuner, déjeuner, dîner, goûter) et des valeurs nutritionnelles par portion (kcal, protéines, glucides, lipides, fibres), avec filtrage des repas proposés dans les menus
+- Les propositions initiales sont conservées après un choix manuel et restaurables via « Rétablir la proposition initiale »
+- Les repas choisis manuellement, avec leurs recettes et leurs valeurs nutritionnelles, ne sont pas écrasés lors d’une nouvelle génération ; le bouton « Vider les menus » permet de repartir d’un planning vide sans supprimer les recettes, le stock ni les objectifs
+- Portions : le badge de pourcentage permet d’afficher les quantités ajustées pour une personne et la portion normale ; les grammes, millilitres et unités comptées sont arrondis aux entiers lors de la génération des menus et de l’affichage de la liste de courses générée
+
 28/12 (45)
 - Rendez-vous → Calendrier : nouveau bouton « Exporter le mois en PDF » pour le mois affiché
 - PDF local avec tableau Date / Heure / Événement / Type et couleurs pour les rendez-vous, les rendez-vous à planifier, les commandes de médicaments et les rappels

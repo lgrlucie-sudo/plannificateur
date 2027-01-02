@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1060" viewBox="0 0 1440 1060" role="img" aria-labelledby="title desc">
+  <title id="title">Maquette des menus avec un onglet par jour</title>
+  <desc id="desc">Une semaine en onglets, le lundi affiché avec les repas organisé en cartes compactes.</desc>
+  <defs>
+    <style>
+      .text { font-family: Arial, Helvetica, sans-serif; fill: #253047; }
+      .muted { fill: #6f7a90; }
+      .small { font-size: 13px; }
+      .label { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; fill: #7a8498; }
+      .card { fill: #ffffff; stroke: #e5e9f2; stroke-width: 1.5; }
+      .select { fill: #f8f9fc; stroke: #dce2ee; stroke-width: 1.2; }
+      .pill { fill: #eef0ff; }
+      .pill-text { fill: #5548d8; font-size: 12px; font-weight: 700; }
+    </style>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="10" flood-color="#27364f" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1440" height="1060" fill="#f4f6fb"/>
+  <rect x="34" y="28" width="1372" height="1004" rx="24" fill="#ffffff" filter="url(#shadow)"/>
+
+  <text x="76" y="82" class="text" font-size="32" font-weight="700">Menus</text>
+  <text x="76" y="110" class="text muted" font-size="15">Une journée à la fois, pour lire et modifier plus facilement.</text>
+
+  <rect x="1050" y="62" width="142" height="42" rx="10" fill="#ffffff" stroke="#dce2ee"/>
+  <text x="1121" y="89" text-anchor="middle" class="text small">Imprimer</text>
+  <rect x="1204" y="62" width="154" height="42" rx="10" fill="#6c63ff"/>
+  <text x="1281" y="89" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700">Proposer des menus</text>
+
+  <text x="76" y="157" class="label">SEMAINE</text>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" text-anchor="middle">
+    <rect x="76" y="174" width="174" height="54" rx="12" fill="#6c63ff"/>
+    <text x="163" y="207" fill="#ffffff">Lundi</text>
+    <rect x="258" y="174" width="174" height="54" rx="12" fill="#f8f9fc" stroke="#e1e6ef"/>
+    <text x="345" y="207" class="text muted">Mardi</text>
+    <rect x="440" y="174" width="174" height="54" rx="12" fill="#f8f9fc" stroke="#e1e6ef"/>
+    <text x="527" y="207" class="text muted">Mercredi</text>
+    <rect x="622" y="174" width="174" height="54" rx="12" fill="#f8f9fc" stroke="#e1e6ef"/>
+    <text x="709" y="207" class="text muted">Jeudi</text>
+    <rect x="804" y="174" width="174" height="54" rx="12" fill="#f8f9fc" stroke="#e1e6ef"/>
+    <text x="891" y="207" class="text muted">Vendredi</text>
+    <rect x="986" y="174" width="174" height="54" rx="12" fill="#f8f9fc" stroke="#e1e6ef"/>
+    <text x="1073" y="207" class="text muted">Samedi</text>
+    <rect x="1168" y="174" width="174" height="54" rx="12" fill="#f8f9fc" stroke="#e1e6ef"/>
+    <text x="1255" y="207" class="text muted">Dimanche</text>
+  </g>
+  <text x="1358" y="207" text-anchor="end" class="text muted small">7 jours</text>
+
+  <!-- Petit-déjeuner -->
+  <rect x="76" y="264" width="620" height="394" rx="18" class="card" filter="url(#shadow)"/>
+  <rect x="76" y="264" width="620" height="6" rx="3" fill="#f2b84b"/>
+  <circle cx="112" cy="310" r="18" fill="#fff4d6"/>
+  <text x="112" y="316" text-anchor="middle" font-size="18">☀</text>
+  <text x="144" y="307" class="text" font-size="19" font-weight="700">Petit-déjeuner</text>
+  <text x="144" y="329" class="text muted small">Choix individuel</text>
+  <rect x="576" y="294" width="88" height="28" rx="14" class="pill"/>
+  <text x="620" y="313" text-anchor="middle" class="pill-text">3 personnes</text>
+
+  <g font-family="Arial, Helvetica, sans-serif">
+    <circle cx="108" cy="379" r="17" fill="#e9e7ff"/>
+    <text x="108" y="384" text-anchor="middle" class="text" font-size="13" font-weight="700">L</text>
+    <text x="140" y="374" class="text" font-size="14" font-weight="700">Lucie</text>
+    <rect x="140" y="386" width="330" height="38" rx="9" class="select"/>
+    <text x="154" y="410" class="text muted" font-size="13">Œufs brouillés, pain complet</text>
+    <rect x="486" y="386" width="78" height="38" rx="9" fill="#f0f2f7"/>
+    <text x="525" y="410" text-anchor="middle" class="text muted" font-size="12">84 %</text>
+    <text x="608" y="410" class="text muted" font-size="12">Notes</text>
+
+    <circle cx="108" cy="485" r="17" fill="#e9e7ff"/>
+    <text x="108" y="490" text-anchor="middle" class="text" font-size="13" font-weight="700">B</text>
+    <text x="140" y="480" class="text" font-size="14" font-weight="700">Baptiste</text>
+    <rect x="140" y="492" width="330" height="38" rx="9" class="select"/>
+    <text x="154" y="516" class="text muted" font-size="13">Yaourt grec, banane, flocons</text>
+    <rect x="486" y="492" width="78" height="38" rx="9" fill="#f0f2f7"/>
+    <text x="525" y="516" text-anchor="middle" class="text muted" font-size="12">220 %</text>
+    <text x="608" y="516" class="text muted" font-size="12">Notes</text>
+
+    <circle cx="108" cy="591" r="17" fill="#e9e7ff"/>
+    <text x="108" y="596" text-anchor="middle" class="text" font-size="13" font-weight="700">S</text>
+    <text x="140" y="586" class="text" font-size="14" font-weight="700">Sacha</text>
+    <rect x="140" y="598" width="330" height="38" rx="9" class="select"/>
+    <text x="154" y="622" class="text muted" font-size="13">Porridge skyr, lait d’amande</text>
+    <rect x="486" y="598" width="78" height="38" rx="9" fill="#f0f2f7"/>
+    <text x="525" y="622" text-anchor="middle" class="text muted" font-size="12">226 %</text>
+    <text x="608" y="622" class="text muted" font-size="12">Notes</text>
+  </g>
+  <text x="100" y="638" class="text muted small">Les quantités détaillées restent accessibles dans « voir les quantités ».</text>
+
+  <!-- Déjeuner -->
+  <rect x="724" y="264" width="634" height="394" rx="18" class="card" filter="url(#shadow)"/>
+  <rect x="724" y="264" width="634" height="6" rx="3" fill="#6c63ff"/>
+  <circle cx="760" cy="310" r="18" fill="#e9e7ff"/>
+  <text x="760" y="316" text-anchor="middle" font-size="18">🍽</text>
+  <text x="792" y="307" class="text" font-size="19" font-weight="700">Déjeuner</text>
+  <text x="792" y="329" class="text muted small">Repas commun</text>
+  <rect x="1242" y="294" width="88" height="28" rx="14" class="pill"/>
+  <text x="1286" y="313" text-anchor="middle" class="pill-text">2 pers.</text>
+
+  <text x="756" y="382" class="label">Repas sélectionné</text>
+  <rect x="756" y="396" width="570" height="46" rx="10" class="select"/>
+  <text x="772" y="424" class="text" font-size="15">Dinde, quinoa et carottes</text>
+  <rect x="756" y="460" width="116" height="30" rx="15" fill="#eaf8f1"/>
+  <text x="814" y="480" text-anchor="middle" fill="#23845a" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="700">Portion 84 %</text>
+  <text x="890" y="480" class="text muted small">voir les quantités</text>
+  <text x="1308" y="480" text-anchor="end" class="text muted small">Notes</text>
+  <line x1="756" y1="526" x2="1326" y2="526" stroke="#edf0f5"/>
+  <text x="756" y="562" class="text" font-size="14" font-weight="700">Objectif du jour</text>
+  <text x="756" y="590" class="text muted small">Les portions s’adaptent aux personnes présentes.</text>
+  <rect x="756" y="612" width="182" height="24" rx="12" fill="#f0f2f7"/>
+  <text x="847" y="629" text-anchor="middle" class="text muted" font-size="12">Détail replié par défaut</text>
+
+  <!-- Dîner -->
+  <rect x="76" y="688" width="620" height="250" rx="18" class="card" filter="url(#shadow)"/>
+  <rect x="76" y="688" width="620" height="6" rx="3" fill="#ff6b6b"/>
+  <circle cx="112" cy="734" r="18" fill="#ffeded"/>
+  <text x="112" y="740" text-anchor="middle" font-size="18">🌙</text>
+  <text x="144" y="731" class="text" font-size="19" font-weight="700">Dîner</text>
+  <text x="144" y="753" class="text muted small">Repas commun</text>
+  <rect x="576" y="718" width="88" height="28" rx="14" class="pill"/>
+  <text x="620" y="737" text-anchor="middle" class="pill-text">3 pers.</text>
+  <rect x="100" y="778" width="572" height="44" rx="10" class="select"/>
+  <text x="116" y="805" class="text" font-size="15">Curry de lentilles corail et riz</text>
+  <rect x="100" y="838" width="116" height="28" rx="14" fill="#eaf8f1"/>
+  <text x="158" y="857" text-anchor="middle" fill="#23845a" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="700">Portion 92 %</text>
+  <text x="232" y="857" class="text muted small">voir les quantités</text>
+  <text x="672" y="857" text-anchor="end" class="text muted small">Notes</text>
+
+  <!-- Goûter -->
+  <rect x="724" y="688" width="634" height="250" rx="18" class="card" filter="url(#shadow)"/>
+  <rect x="724" y="688" width="634" height="6" rx="3" fill="#4ecdc4"/>
+  <circle cx="760" cy="734" r="18" fill="#e6f8f6"/>
+  <text x="760" y="740" text-anchor="middle" font-size="18">🍎</text>
+  <text x="792" y="731" class="text" font-size="19" font-weight="700">Goûter</text>
+  <text x="792" y="753" class="text muted small">Choix individuel</text>
+  <rect x="1242" y="718" width="88" height="28" rx="14" class="pill"/>
+  <text x="1286" y="737" text-anchor="middle" class="pill-text">3 pers.</text>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="13">
+    <text x="756" y="800" class="text" font-weight="700">Lucie</text>
+    <rect x="830" y="780" width="300" height="34" rx="8" class="select"/>
+    <text x="844" y="802" class="text muted">Pomme et skyr</text>
+    <text x="1150" y="802" class="text muted">90 %</text>
+    <text x="1308" y="802" text-anchor="end" class="text muted">Notes</text>
+    <text x="756" y="850" class="text" font-weight="700">Baptiste</text>
+    <rect x="830" y="830" width="300" height="34" rx="8" class="select"/>
+    <text x="844" y="852" class="text muted">Yaourt et fruit</text>
+    <text x="1150" y="852" class="text muted">110 %</text>
+    <text x="1308" y="852" text-anchor="end" class="text muted">Notes</text>
+    <text x="756" y="900" class="text" font-weight="700">Sacha</text>
+    <rect x="830" y="880" width="300" height="34" rx="8" class="select"/>
+    <text x="844" y="902" class="text muted">Compotée et skyr</text>
+    <text x="1150" y="902" class="text muted">105 %</text>
+    <text x="1308" y="902" text-anchor="end" class="text muted">Notes</text>
+  </g>
+
+  <text x="76" y="982" class="text muted small">Maquette 1 — les onglets limitent la longueur ; les cartes gardent les choix, portions et notes visibles.</text>
+</svg>
