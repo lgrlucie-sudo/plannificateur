@@ -2415,7 +2415,8 @@ class PlannificateurMaison {
     }
 
     formatShoppingIngredient(quantity, suffix) {
-        const formatted = this.formatShoppingQuantity(quantity);
+        quantity = this.roundMenuQuantity(quantity, suffix);
+        const formatted = this.formatMenuQuantity(quantity, suffix);
         if (quantity <= 1 || !Number.isInteger(quantity)) return `${formatted} ${suffix}`;
         if (/^[a-zA-ZÀ-ÿ]+\(s\)/.test(suffix)) return `${formatted} ${suffix}`;
         const countableUnit = suffix.match(/^(tranches?|filets?|bott(e|es)|pots?|bouteilles?|boîtes?|paquets?|sachets?|tasses?|pincées?)\b/i);
@@ -3112,7 +3113,7 @@ class PlannificateurMaison {
                     }
                 } else {
                     itemsByCategory[category].set(key, {
-                        name: ingredient,
+                        name: parsed ? this.formatShoppingIngredient(parsed.quantity, parsed.suffix) : ingredient,
                         quantity: parsed ? parsed.quantity : null,
                         suffix: parsed?.suffix || '',
                         unit: parsed ? parsed.unit : '',
