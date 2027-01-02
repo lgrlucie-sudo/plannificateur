@@ -2710,6 +2710,186 @@ details.menu-ratings {
     font-size: 0.75rem;
 }
 
+.menu-meal-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.menu-meal-tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-primary);
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-weight: 600;
+    transition: var(--transition);
+}
+
+.menu-meal-tab:hover {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.menu-meal-tab.active {
+    border-color: var(--primary-color);
+    background: var(--primary-color);
+    color: var(--text-white);
+    box-shadow: 0 3px 10px rgba(108, 99, 255, 0.2);
+}
+
+.menu-meal-panel {
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    background: var(--bg-primary);
+    box-shadow: var(--shadow-md);
+}
+
+.menu-meal-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-tertiary);
+}
+
+.menu-meal-panel-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.menu-meal-panel-title h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.menu-meal-panel-hint {
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+}
+
+.menu-meal-days {
+    display: flex;
+    flex-direction: column;
+}
+
+.menu-meal-day {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    border-top: 1px solid var(--border-color);
+}
+
+.menu-meal-day:first-child {
+    border-top: 0;
+}
+
+.menu-meal-day-label {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 5px;
+    padding: 14px 16px;
+    border-right: 1px solid var(--border-color);
+    background: color-mix(in srgb, var(--day-color) 7%, var(--bg-primary));
+}
+
+.menu-meal-day-label h4 {
+    margin: 0;
+    color: var(--day-color);
+    font-size: 0.95rem;
+}
+
+.menu-meal-day-label .menu-day-icon {
+    font-size: 1.1rem;
+}
+
+.menu-meal-day-label .menu-slot-participants {
+    margin-left: 0;
+}
+
+.menu-meal-day-content {
+    min-width: 0;
+    padding: 12px 16px;
+}
+
+.menu-meal-day-shared .menu-slot {
+    padding: 0;
+    border-bottom: 0;
+}
+
+.menu-meal-personal-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 10px;
+}
+
+.menu-meal-personal-grid .menu-personal-meal {
+    display: grid;
+    grid-template-columns: minmax(70px, 0.35fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 10px;
+    margin-top: 0;
+    padding: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+}
+
+.menu-meal-personal-grid .menu-personal-name {
+    min-width: 0;
+    padding-top: 8px;
+}
+
+.menu-meal-personal-grid .menu-slot-select {
+    grid-column: 2;
+}
+
+.menu-personal-meta,
+.menu-meal-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-top: 8px;
+}
+
+.menu-meal-personal-grid .menu-personal-meta {
+    grid-column: 2;
+    margin-top: 0;
+}
+
+.menu-meal-meta .menu-portion-badge,
+.menu-meal-meta .menu-portion-details,
+.menu-meal-personal-grid .menu-portion-badge,
+.menu-meal-personal-grid .menu-portion-details,
+.menu-meal-meta .menu-ratings,
+.menu-meal-personal-grid .menu-ratings {
+    margin-top: 0;
+}
+
+.menu-meal-meta .slot-free-text {
+    flex-basis: 100%;
+    margin-top: 0;
+}
+
+.menu-no-members {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
 .menu-ai-panel {
     background-color: var(--bg-primary);
     border: 1px dashed var(--primary-color);
@@ -4121,6 +4301,53 @@ details.menu-ratings {
     .menu-week,
     .distribution-grid {
         grid-template-columns: 1fr;
+    }
+
+    .menu-meal-tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .menu-meal-panel-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .menu-meal-day {
+        grid-template-columns: 1fr;
+    }
+
+    .menu-meal-day-label {
+        flex-direction: row;
+        align-items: center;
+        padding: 10px 12px;
+        border-right: 0;
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .menu-meal-day-label h4 {
+        margin-right: auto;
+    }
+
+    .menu-meal-day-content {
+        padding: 12px;
+    }
+
+    .menu-meal-personal-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .menu-meal-personal-grid .menu-personal-meal {
+        grid-template-columns: 1fr;
+    }
+
+    .menu-meal-personal-grid .menu-personal-name,
+    .menu-meal-personal-grid .menu-slot-select,
+    .menu-meal-personal-grid .menu-personal-meta {
+        grid-column: 1;
+    }
+
+    .menu-meal-personal-grid .menu-personal-name {
+        padding-top: 0;
     }
 
     .task-actions,

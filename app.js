@@ -46,6 +46,7 @@ class PlannificateurMaison {
             diner: storedMenuPlan.diner
         } : { petitDejeuner: Array(7).fill(''), dejeuner: Array(7).fill(''), gouter: Array(7).fill(''), diner: Array(7).fill('') };
         this.menuSlots = ['petitDejeuner', 'dejeuner', 'gouter', 'diner'];
+        this.menuAgendaSlots = ['petitDejeuner', 'dejeuner', 'diner', 'gouter'];
         this.sharedMenuSlots = ['dejeuner', 'diner'];
         this.personalMenuSlots = ['petitDejeuner', 'gouter'];
         this.menuSlotLabels = { petitDejeuner: 'Petit-déjeuner', dejeuner: 'Déjeuner', gouter: 'Goûter', diner: 'Dîner' };
@@ -84,6 +85,7 @@ class PlannificateurMaison {
             personal: this.normalizeManualMenuSelections(storedManualMenuSelections?.personal)
         };
         this.currentMenuTab = 'menuAgenda';
+        this.currentMenuMealSlot = 'petitDejeuner';
         this.agendaSeed = parseInt(this.loadStoredData('agendaSeed', 0), 10) || 0;
         const storedImportedShopping = this.loadStoredData('importedShopping', null);
         this.importedShopping = (storedImportedShopping && Array.isArray(storedImportedShopping.groups))
@@ -690,6 +692,13 @@ class PlannificateurMaison {
         
         this.renderMenuAgenda();
         this.renderShoppingList();
+    }
+
+    switchMenuMealSlot(slot) {
+        const agendaSlots = this.menuAgendaSlots || ['petitDejeuner', 'dejeuner', 'diner', 'gouter'];
+        if (!agendaSlots.includes(slot)) return;
+        this.currentMenuMealSlot = slot;
+        this.renderMenuAgenda();
     }
     
     switchAdminTab(tab) {
@@ -3037,38 +3046,31 @@ class PlannificateurMaison {
         return `<div class="slot-free-text">\ud83d\udccb ${this.escapeHtml(title)}</div>`;
     }
     
-    getOpenMenuDays(container) {
-        return new Set(Array.from(container.querySelectorAll('details.menu-day-card[open]'))
-            .map(detail => Number(detail.dataset.day))
-            .filter(Number.isInteger));
-    }
-
-    restoreOpenMenuDays(container, openDays) {
-        container.querySelectorAll('details.menu-day-card').forEach(detail => {
-            detail.open = openDays.has(Number(detail.dataset.day));
-        });
-    }
-
     renderMenuAgenda() {
         const container = document.getElementById('menuAgenda');
         if (!container) return;
-        const openDays = this.getOpenMenuDays(container);
 
         const hasAnyMenu = this.menuSlots.some(slot => (this.menuPlan[slot] || []).some(Boolean)) || Object.keys(this.menuPersonalTitles).length > 0;
         if (this.meals.length === 0 && !hasAnyMenu) {
             container.innerHTML = `
                 <div class="empty-state">
                     <i class="fas fa-utensils"></i>
-                    <p>Aucun repas dans votre biblioth\u00e8que pour l'instant</p>
+                    <p>Aucun repas dans votre bibliothèque pour l'instant</p>
                     <button class="btn-primary" onclick="app.showSection('admin')">
-                        <i class="fas fa-plus"></i> Ajouter des repas dans Admin \u203a Repas
+                        <i class="fas fa-plus"></i> Ajouter des repas dans Admin › Repas
                     </button>
                 </div>
             `;
             return;
         }
 
-        const getMealOptions = slot => ['<option value="">\u2014 Choisir un repas \u2014</option>']
+        const agendaSlots = this.menuAgendaSlots || ['petitDejeuner', 'dejeuner', 'diner', 'gouter'];
+        const activeSlot = agendaSlots.includes(this.currentMenuMealSlot) ? this.currentMenuMealSlot : agendaSlots[0];
+        this.currentMenuMealSlot = activeSlot;
+        const activeSlotLabel = this.menuSlotLabels[activeSlot];
+        const personalSlot = this.isPersonalMenuSlot(activeSlot);
+
+        const getMealOptions = slot => ['<option value="">— Choisir un repas —</option>']
             .concat(this.meals
                 .filter(meal => this.mealMatchesSlot(meal, slot))
                 .map(meal => `<option value="${this.escapeHtml(meal.title)}">${this.escapeHtml(meal.title)}</option>`))
@@ -3092,66 +3094,95 @@ class PlannificateurMaison {
             return options + `<option value="${this.escapeHtml(currentTitle)}">${this.escapeHtml(currentTitle)} — ${label}</option>`;
         };
 
-        container.innerHTML = `
-            <p class="menu-hint no-print">Clique sur un jour pour modifier ses repas, ou génère des propositions locales, puis imprimez l'agenda ou la liste de courses.</p>
-            <div class="menu-week">
-                ${this.daysOfWeek.map((day, dayIndex) => `
-                    <details class="menu-day-card" data-day="${dayIndex}" style="--day-color: var(--menu-day-${dayIndex + 1})">
-                        <summary class="menu-day-header">
+        const renderDay = (day, dayIndex) => {
+            const dayStyle = `--day-color: var(--menu-day-${dayIndex + 1})`;
+            if (personalSlot) {
+                return `
+                    <article class="menu-meal-day menu-meal-day-personal" data-day="${dayIndex}" data-slot="${activeSlot}" style="${dayStyle}">
+                        <div class="menu-meal-day-label">
                             <span class="menu-day-icon">${this.menuDayIcons[dayIndex]}</span>
-                            <h3>${day}</h3>
-                        </summary>
-                        <div class="menu-day-content">
-                        ${this.menuSlots.map(slot => {
-                            if (this.isPersonalMenuSlot(slot)) {
-                                return `
-                                    <div class="menu-slot menu-personal-slot" data-day="${dayIndex}" data-slot="${slot}">
-                                        <div class="menu-slot-label"><span class="slot-emoji">${this.menuSlotIcons[slot]}</span> ${this.menuSlotLabels[slot]}</div>
-                                        ${this.members.map((member, memberIndex) => `
-                                            <div class="menu-personal-meal" data-day="${dayIndex}" data-member="${memberIndex}" data-slot="${slot}">
-                                                <span class="menu-personal-name">${this.escapeHtml(member.name)}</span>
-                                                <select class="menu-slot-select no-print" onchange="app.setPersonalMenuSlot(${dayIndex}, ${memberIndex}, '${slot}', this.value)">
-                                                    ${getPersonalOptions(dayIndex, memberIndex, slot)}
-                                                </select>
-                                                ${this.renderMenuPortionBadge(dayIndex, slot, memberIndex)}
-                                                ${this.renderInitialProposalButton(dayIndex, slot, memberIndex)}
-                                                ${this.renderMenuRatings(dayIndex, slot, memberIndex)}
-                                            </div>`).join('')}
-                                    </div>`;
-                            }
-                            return `
-                                <div class="menu-slot" data-day="${dayIndex}" data-slot="${slot}">
-                                    <div class="menu-slot-label"><span class="slot-emoji">${this.menuSlotIcons[slot]}</span> ${this.menuSlotLabels[slot]} <span class="menu-slot-participants">${this.getMealParticipantCount(dayIndex, slot)} pers.</span></div>
-                                    <select class="menu-slot-select no-print" onchange="app.setMenuSlot(${dayIndex}, '${slot}', this.value)">
-                                        ${getSlotOptions(dayIndex, slot)}
-                                    </select>
-                                    ${this.renderMenuPortionBadge(dayIndex, slot)}
-                                    ${this.renderInitialProposalButton(dayIndex, slot)}
-                                    ${this.renderFreeTextSlot(this.menuPlan[slot][dayIndex])}
-                                    ${this.renderMenuRatings(dayIndex, slot)}
-                                </div>`;
-                        }).join('')}
+                            <h4>${day}</h4>
+                            <span class="menu-slot-participants">${this.members.length} pers.</span>
                         </div>
-                    </details>
-                `).join('')}
+                        <div class="menu-meal-day-content">
+                            ${this.members.length > 0 ? `
+                                <div class="menu-meal-personal-grid">
+                                    ${this.members.map((member, memberIndex) => `
+                                        <div class="menu-personal-meal" data-day="${dayIndex}" data-member="${memberIndex}" data-slot="${activeSlot}">
+                                            <span class="menu-personal-name">${this.escapeHtml(member.name)}</span>
+                                            <select class="menu-slot-select no-print" aria-label="${this.escapeHtml(member.name)} — ${day} — ${activeSlotLabel}" onchange="app.setPersonalMenuSlot(${dayIndex}, ${memberIndex}, '${activeSlot}', this.value)">
+                                                ${getPersonalOptions(dayIndex, memberIndex, activeSlot)}
+                                            </select>
+                                            <div class="menu-personal-meta">
+                                                ${this.renderMenuPortionBadge(dayIndex, activeSlot, memberIndex)}
+                                                ${this.renderInitialProposalButton(dayIndex, activeSlot, memberIndex)}
+                                                ${this.renderMenuRatings(dayIndex, activeSlot, memberIndex)}
+                                            </div>
+                                        </div>`).join('')}
+                                </div>` : '<p class="menu-no-members">Ajoute des membres dans Admin › Membres pour composer ce repas.</p>'}
+                        </div>
+                    </article>`;
+            }
+
+            return `
+                <article class="menu-meal-day menu-meal-day-shared" data-day="${dayIndex}" data-slot="${activeSlot}" style="${dayStyle}">
+                    <div class="menu-meal-day-label">
+                        <span class="menu-day-icon">${this.menuDayIcons[dayIndex]}</span>
+                        <h4>${day}</h4>
+                        <span class="menu-slot-participants">${this.getMealParticipantCount(dayIndex, activeSlot)} pers.</span>
+                    </div>
+                    <div class="menu-meal-day-content">
+                        <div class="menu-slot" data-day="${dayIndex}" data-slot="${activeSlot}">
+                            <select class="menu-slot-select no-print" aria-label="${day} — ${activeSlotLabel}" onchange="app.setMenuSlot(${dayIndex}, '${activeSlot}', this.value)">
+                                ${getSlotOptions(dayIndex, activeSlot)}
+                            </select>
+                            <div class="menu-meal-meta">
+                                ${this.renderMenuPortionBadge(dayIndex, activeSlot)}
+                                ${this.renderInitialProposalButton(dayIndex, activeSlot)}
+                                ${this.renderFreeTextSlot(this.menuPlan[activeSlot][dayIndex])}
+                                ${this.renderMenuRatings(dayIndex, activeSlot)}
+                            </div>
+                        </div>
+                    </div>
+                </article>`;
+        };
+
+        container.innerHTML = `
+            <p class="menu-hint no-print">Choisis un type de repas pour modifier les sept jours. Les portions et les notes restent accessibles sans agrandir la page.</p>
+            <div class="menu-meal-tabs no-print" role="tablist" aria-label="Type de repas">
+                ${agendaSlots.map(slot => `
+                    <button type="button" class="menu-meal-tab ${slot === activeSlot ? 'active' : ''}" data-slot="${slot}" role="tab" aria-selected="${slot === activeSlot}" aria-controls="menuMealPanel" onclick="app.switchMenuMealSlot('${slot}')">
+                        <span class="slot-emoji">${this.menuSlotIcons[slot]}</span>
+                        <span>${this.menuSlotLabels[slot]}</span>
+                    </button>`).join('')}
             </div>
+            <section class="menu-meal-panel" id="menuMealPanel" role="tabpanel" aria-label="${activeSlotLabel}">
+                <div class="menu-meal-panel-header">
+                    <div class="menu-meal-panel-title">
+                        <span class="slot-emoji">${this.menuSlotIcons[activeSlot]}</span>
+                        <h3>${activeSlotLabel}</h3>
+                    </div>
+                    <span class="menu-meal-panel-hint">${personalSlot ? 'Un choix par personne' : 'Un repas commun aux participants'}</span>
+                </div>
+                <div class="menu-meal-days">
+                    ${this.daysOfWeek.map(renderDay).join('')}
+                </div>
+            </section>
         `;
 
-        this.sharedMenuSlots.forEach(slot => {
-            this.daysOfWeek.forEach((day, dayIndex) => {
-                const select = container.querySelector(`.menu-slot[data-day="${dayIndex}"][data-slot="${slot}"] select`);
-                if (select) select.value = this.menuPlan[slot][dayIndex] || '';
-            });
-        });
-        this.daysOfWeek.forEach((_, dayIndex) => {
-            this.members.forEach((__, memberIndex) => {
-                this.personalMenuSlots.forEach(slot => {
-                    const select = container.querySelector(`.menu-personal-meal[data-day="${dayIndex}"][data-member="${memberIndex}"][data-slot="${slot}"] select`);
-                    if (select) select.value = this.getPersonalMealTitle(dayIndex, memberIndex, slot);
+        if (personalSlot) {
+            this.daysOfWeek.forEach((_, dayIndex) => {
+                this.members.forEach((__, memberIndex) => {
+                    const select = container.querySelector(`.menu-personal-meal[data-day="${dayIndex}"][data-member="${memberIndex}"][data-slot="${activeSlot}"] select`);
+                    if (select) select.value = this.getPersonalMealTitle(dayIndex, memberIndex, activeSlot);
                 });
             });
-        });
-        this.restoreOpenMenuDays(container, openDays);
+        } else {
+            this.daysOfWeek.forEach((_, dayIndex) => {
+                const select = container.querySelector(`.menu-slot[data-day="${dayIndex}"][data-slot="${activeSlot}"] select`);
+                if (select) select.value = this.menuPlan[activeSlot][dayIndex] || '';
+            });
+        }
         this.renderMenuNutrition();
     }
     
