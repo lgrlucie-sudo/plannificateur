@@ -2890,6 +2890,28 @@ details.menu-ratings {
     font-size: 0.85rem;
 }
 
+.menu-shared-portion-row {
+    display: grid;
+    grid-template-columns: minmax(70px, 0.4fr) auto minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 10px;
+}
+
+.menu-shared-portion-row + .menu-shared-portion-row {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+}
+
+.menu-shared-portion-row ul {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.menu-shared-portion-row .menu-portion-badge {
+    margin-top: 0;
+}
+
 .menu-ai-panel {
     background-color: var(--bg-primary);
     border: 1px dashed var(--primary-color);
@@ -4348,6 +4370,10 @@ details.menu-ratings {
 
     .menu-meal-personal-grid .menu-personal-name {
         padding-top: 0;
+    }
+
+    .menu-shared-portion-row {
+        grid-template-columns: 1fr;
     }
 
     .task-actions,
