@@ -153,12 +153,12 @@ class PlannificateurMaison {
             { name: 'L\u00e9gumes', icon: '\ud83e\udd55', color: '#27ae60', keywords: ['l\u00e9gume', 'tomate', 'carotte', 'poireau', 'oignon', '\u00e9chalote', 'ail', 'salade', 'laitue', 'endive', '\u00e9pinard', 'courgette', 'aubergine', 'poivron', 'concombre', 'cornichon', 'c\u00e9leri', 'chou', 'champignon', 'brocoli', 'haricot vert', 'petit pois', 'betterave', 'radis', 'navet', 'asperge', 'artichaut', 'fenouil', 'potiron', 'courge', 'butternut', 'persil', 'basilic', 'ciboulette', 'coriandre', 'menthe', 'herbe', 'salade verte'] },
             { name: 'Viandes', icon: '\ud83e\udd69', color: '#c0392b', keywords: ['viande', 'poulet', 'boeuf', 'b\u0153uf', 'veau', 'porc', 'agneau', 'mouton', 'dinde', 'jambon', 'lardon', 'saucisse', 'merguez', 'steak', 'hach\u00e9', 'escalope', 'c\u00f4telette', 'chorizo', 'bacon', 'kefta', 'rago\u00fbt', 'c\u00f4te de'] },
             { name: 'Poissons', icon: '\ud83d\udc1f', color: '#2980b9', keywords: ['poisson', 'saumon', 'thon', 'cabillaud', 'truite', 'sardine', 'maquereau', 'crevette', 'moule', 'calamar', 'surimi', 'lotte', 'dorade', 'colin', 'anchois', 'fruits de mer', 'gambas', 'tilapia', 'lieu'] },
-            { name: 'Produits laitiers', icon: '\ud83e\udd5b', color: '#f39c12', keywords: ['lait', 'beurre', 'yaourt', 'yogourt', 'fromage', 'gruy\u00e8re', 'emmental', 'mozzarella', 'ch\u00e8vre', 'cr\u00e8me', 'mascarpone', 'ricotta', 'feta', 'comt\u00e9', 'cantal', 'roquefort', 'parmesan', 'morbier', 'reblochon', 'gorgonzola', 'cr\u00e8me fra\u00eeche', 'fromage blanc', 'petit-suisse'] },
+            { name: 'Produits laitiers', icon: '\ud83e\udd5b', color: '#f39c12', keywords: ['lait', 'beurre', 'yaourt', 'yogourt', 'fromage', 'gruy\u00e8re', 'emmental', 'mozzarella', 'ch\u00e8vre', 'cr\u00e8me', 'mascarpone', 'ricotta', 'feta', 'comt\u00e9', 'cantal', 'roquefort', 'parmesan', 'morbier', 'reblochon', 'gorgonzola', 'cr\u00e8me fra\u00eeche', 'fromage blanc', 'petit-suisse', 'skyr', 'oeuf'] },
             { name: 'F\u00e9culents', icon: '\ud83c\udf5d', color: '#8e44ad', keywords: ['p\u00e2tes', 'p\u00e2te', 'pate', 'riz', 'semoule', 'couscous', 'boulgour', 'quinoa', 'farine', 'pain', 'baguette', 'brioche', 'pomme de terre', 'pommes de terre', 'patate', 'gnocchi', 'polenta', 'nouille', 'ramen', 'lasagne', 'lasagnes', 'tortilla', 'ma\u00efs', 'avoine', 'flocons', 'c\u00e9r\u00e9ale', 'muesli', 'galette', 'frites'] },
             { name: 'L\u00e9gumes secs', icon: '\ud83e\uded2', color: '#6d4c41', keywords: ['lentille', 'pois chiche', 'haricot blanc', 'haricot rouge', 'haricot noir', 'pois cass\u00e9', 'flageolet', 'f\u00e8ve', 'soja', 'dahl'] },
             { name: 'Mati\u00e8res grasses', icon: '\ud83e\udfc8', color: '#f1c40f', keywords: ['huile', 'margarine', 'graisse', 'mayonnaise', 'saindoux', 'vinaigrette'] },
-            { name: '\u00c9piceries sucr\u00e9es', icon: '\ud83c\udf6b', color: '#d35400', keywords: ['sucre', 'miel', 'confiture', 'chocolat', 'vanille', 'sirop', 'cassonade', 'sirop d\u00e9rable', 'p\u00e2te \u00e0 tartiner'] },
-            { name: '\u00c9piceries sal\u00e9es', icon: '\ud83e\uddc2', color: '#16a085', keywords: ['sel', 'poivre', 'vinaigre', '\u00e9pice', 'thym', 'laurier', 'origan', 'curcuma', 'paprika', 'cumin', 'cannelle', 'muscade', 'moutarde', 'ketchup', 'bouillon', 'cube', 'sauce', 'levure', 'olive', 'c\u00e2pre', 'soja'] },
+            { name: '\u00c9piceries sucr\u00e9es', icon: '\ud83c\udf6b', color: '#d35400', keywords: ['sucre', 'miel', 'confiture', 'chocolat', 'vanille', 'sirop', 'cassonade', 'sirop d\u00e9rable', 'p\u00e2te \u00e0 tartiner', 'chocapic'] },
+            { name: '\u00c9piceries sal\u00e9es', icon: '\ud83e\uddc2', color: '#16a085', keywords: ['sel', 'poivre', 'vinaigre', '\u00e9pice', 'thym', 'laurier', 'origan', 'curcuma', 'paprika', 'cumin', 'cannelle', 'muscade', 'moutarde', 'ketchup', 'bouillon', 'cube', 'sauce', 'levure', 'olive', 'c\u00e2pre', 'soja', 'amande', 'chia', 'noix', 'noisette', 'graine de lin', 'graine de courge'] },
             { name: 'Autres', icon: '\ud83d\uded2', color: '#7f8c8d', keywords: [] }
         ];
         this.shoppingCategoryOrder = ['Fruits', 'L\u00e9gumes', 'Viandes', 'Poissons', 'Produits laitiers', 'F\u00e9culents', 'L\u00e9gumes secs', 'Mati\u00e8res grasses', '\u00c9piceries sucr\u00e9es', '\u00c9piceries sal\u00e9es', 'Autres'];
@@ -3417,22 +3417,36 @@ class PlannificateurMaison {
     }
     
     categorizeIngredient(ingredient) {
-        const normalized = this.normalizeText(ingredient);
-        
-        const matchesKeyword = (keyword) => {
-            const normalizedKeyword = this.normalizeText(keyword);
-            if (normalizedKeyword.includes(' ')) {
-                return normalized.includes(normalizedKeyword);
-            }
-            return new RegExp(`(^|[^a-z])${normalizedKeyword}(s|x)?([^a-z]|$)`).test(normalized);
+        const normalizeForCategory = value => String(value)
+            .toLowerCase()
+            .replace(/[’']/g, ' ')
+            .replace(/œ/g, 'oe')
+            .replace(/æ/g, 'ae')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        const normalized = normalizeForCategory(ingredient);
+        const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const matchesKeyword = keyword => {
+            const normalizedKeyword = normalizeForCategory(keyword);
+            if (!normalizedKeyword) return false;
+            const pattern = normalizedKeyword.split(' ').map(word => {
+                const base = word.length > 4 && /[sx]$/.test(word) && !/(ss|is|us)$/.test(word)
+                    ? word.slice(0, -1)
+                    : word;
+                return `${escapeRegExp(base)}(s|x|es)?`;
+            }).join('\\s+');
+            return new RegExp(`(^|[^a-z])${pattern}([^a-z]|$)`).test(normalized);
         };
-        
+
         for (const category of this.shoppingCategories) {
-            if (category.keywords.some(keyword => keyword.includes(' ') && matchesKeyword(keyword))) {
+            if (category.keywords.some(keyword => normalizeForCategory(keyword).includes(' ') && matchesKeyword(keyword))) {
                 return category.name;
             }
         }
-        
+
         for (const category of this.shoppingCategories) {
             if (category.keywords.some(matchesKeyword)) {
                 return category.name;
