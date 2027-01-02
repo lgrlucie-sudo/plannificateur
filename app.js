@@ -270,6 +270,7 @@ class PlannificateurMaison {
     }
 
     init() {
+        this.importMarkdownMenuRecipes();
         this.setupEventListeners();
         this.showSection(this.currentSection);
         this.renderAllAdminData();
@@ -1545,6 +1546,24 @@ class PlannificateurMaison {
         this.openMealForm(this.meals[index], index);
     }
     
+    importMarkdownMenuRecipes() {
+        const storageKey = 'markdownMenuRecipesImportedV1';
+        const recipes = this.getMarkdownMenuRecipes();
+        if (recipes.length === 0 || localStorage.getItem(storageKey)) return;
+        const existingMeals = new Map(this.meals.map(meal => [this.normalizeText(meal.title), meal]));
+        let added = 0;
+        recipes.forEach(recipe => {
+            const key = this.normalizeText(recipe.title);
+            if (existingMeals.has(key)) return;
+            const newMeal = { ...recipe };
+            this.meals.push(newMeal);
+            existingMeals.set(key, newMeal);
+            added++;
+        });
+        if (added > 0) this.saveData();
+        localStorage.setItem(storageKey, 'true');
+    }
+
     addGeneratedMealsToLibrary() {
         const generatedMeals = [
             ...Object.entries(this.menuGeneratedMeals).map(([key, meal]) => ({ meal, slot: key.split(':')[0] })),
@@ -2578,6 +2597,18 @@ class PlannificateurMaison {
         return ingredients.map(ingredient => this.scaleIngredientQuantity(ingredient, servings / baseServings));
     }
 
+    getMarkdownMenuRecipes() {
+        return Array.isArray(globalThis.MARKDOWN_MENU_RECIPES) ? globalThis.MARKDOWN_MENU_RECIPES : [];
+    }
+
+    withMarkdownRecipes(ideas, slot) {
+        const titles = new Set(ideas.map(idea => this.normalizeText(idea.title)));
+        const imported = this.getMarkdownMenuRecipes().filter(recipe =>
+            this.mealMatchesSlot(recipe, slot) && !titles.has(this.normalizeText(recipe.title))
+        );
+        return [...ideas, ...imported];
+    }
+
     getLocalMenuIdeas(slot = '') {
         if (slot === 'petitDejeuner') return this.getLocalBreakfastIdeas();
         if (slot === 'gouter') return this.getLocalSnackIdeas();
@@ -2763,7 +2794,7 @@ class PlannificateurMaison {
         for (let dayIndex = 0; dayIndex < this.daysOfWeek.length; dayIndex++) {
             const slotCandidates = {};
             for (const slot of this.sharedMenuSlots) {
-                const ideas = this.getLocalMenuIdeas(slot);
+                const ideas = this.withMarkdownRecipes(this.getLocalMenuIdeas(slot), slot);
                 const participants = this.getMealParticipants(dayIndex, slot);
                 const participantIndexes = participants.map(member => this.members.indexOf(member));
                 const slotExcludedTerms = [
@@ -2874,7 +2905,7 @@ class PlannificateurMaison {
             this.members.forEach((member, memberIndex) => {
                 const personalCandidates = {};
                 this.personalMenuSlots.forEach(slot => {
-                    const ideas = slot === 'petitDejeuner' ? this.getLocalBreakfastIdeas() : this.getLocalSnackIdeas();
+                    const ideas = this.withMarkdownRecipes(slot === 'petitDejeuner' ? this.getLocalBreakfastIdeas() : this.getLocalSnackIdeas(), slot);
                     const candidates = ideas.filter(idea => {
                         if (!this.isMealInSeason(idea, seasonMonths)) return false;
                         if (slot === 'gouter' && !this.mealMatchesAudience(idea, member)) return false;

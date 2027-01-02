@@ -13,6 +13,7 @@ Application d'organisation familiale.
 - Correction des volets quotidiens : les cartes fermées ne s’étirent plus et les jours ouverts restent ouverts après modification d’un menu
 - Les propositions sont créées à partir de catalogues locaux de recettes avec ingrédients, étapes et estimations nutritionnelles, sans piocher dans la bibliothèque Admin › Repas ; le petit-déjeuner et le goûter sont générés individuellement pour chaque membre, le déjeuner et le dîner restent partagés
 - Nouveau bouton « Ajouter les recettes générées à Admin › Repas » pour les transférer dans la bibliothèque sans doublon
+- 37 recettes issues des plannings Markdown sont importées une seule fois dans Admin › Repas et ajoutées au catalogue local de génération, avec déduplication des variantes et macros estimées modifiables
 - Filtrage strict par saison pour tous les repas, avec des goûters adaptés aux enfants et aux adultes
 - Participants au déjeuner calculés depuis les statuts : « Sur site », « En sortie » et la cantine sont exclus sauf option « toujours compter » ; le dîner compte tous les membres
 - Nouvelle case « Toujours compter pour les repas (midi et soir) » sur la fiche membre pour inclusion obligatoire, notamment pour ton fils ; les quantités des propositions et la liste de courses sont adaptées au nombre de participants
