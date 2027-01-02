@@ -1960,6 +1960,13 @@ class PlannificateurMaison {
         return 0.65;
     }
 
+    getMemberSharedGoalRatio(dayIndex, memberIndex) {
+        const attendedSlots = this.sharedMenuSlots.filter(slot =>
+            this.getMealParticipants(dayIndex, slot).some(participant => this.members.indexOf(participant) === memberIndex)
+        ).length;
+        return this.getMenuSharedRatio() * attendedSlots / this.sharedMenuSlots.length;
+    }
+
     getMemberNutritionGoals(member) {
         const goals = member?.nutritionGoals || {};
         return {
@@ -2014,6 +2021,15 @@ class PlannificateurMaison {
         if (goals.fatMin > 0) deficit += Math.max(0, goals.fatMin - totals.fat) / goals.fatMin;
         if (goals.fiberMin > 0) deficit += Math.max(0, goals.fiberMin - totals.fiber) / goals.fiberMin * 2;
         return deficit;
+    }
+
+    selectMenuCombo(options) {
+        if (options.length === 0) return null;
+        const bestDeficit = Math.min(...options.map(option => option.deficit));
+        const tolerance = Math.max(1, bestDeficit * 0.1);
+        return options
+            .filter(option => option.deficit <= bestDeficit + tolerance)
+            .sort((a, b) => b.score - a.score || a.deficit - b.deficit)[0];
     }
 
     mealMeetsNutritionGoals(totals, goals) {
@@ -2338,7 +2354,7 @@ class PlannificateurMaison {
                 return total + (Number(candidate.idea?.nutrition?.calories) || 0);
             }, 0);
             if (calories <= 0) return 1;
-            return Math.min(1, entry.goals.calories * sharedRatio / calories);
+            return Math.min(1, entry.goals.calories * (entry.sharedRatio ?? sharedRatio) / calories);
         });
         return ratios.length > 0 ? Math.max(0.05, Math.min(...ratios)) : 1;
     }
@@ -2347,7 +2363,11 @@ class PlannificateurMaison {
         const sharedRatio = this.getMenuSharedRatio();
         this.daysOfWeek.forEach((_, dayIndex) => {
             const membersWithGoals = this.members
-                .map((member, index) => ({ index, goals: this.getMemberNutritionGoals(member) }))
+                .map((member, index) => ({
+                    index,
+                    goals: this.getMemberNutritionGoals(member),
+                    sharedRatio: this.getMemberSharedGoalRatio(dayIndex, index)
+                }))
                 .filter(entry => entry.goals.calories > 0);
             if (membersWithGoals.length === 0) return;
             const sharedMeals = this.sharedMenuSlots
@@ -2356,7 +2376,7 @@ class PlannificateurMaison {
             const ratios = membersWithGoals.map(entry => {
                 const calories = this.getSharedCaloriesForMember(dayIndex, entry.index);
                 if (calories <= 0) return 1;
-                return Math.min(1, entry.goals.calories * sharedRatio / calories);
+                return Math.min(1, entry.goals.calories * (entry.sharedRatio ?? sharedRatio) / calories);
             });
             const sharedPortionRatio = Math.max(0.05, Math.min(...ratios));
             sharedMeals.forEach(meal => this.scaleGeneratedMealPortion(meal, sharedPortionRatio));
@@ -2562,6 +2582,11 @@ class PlannificateurMaison {
         if (slot === 'petitDejeuner') return this.getLocalBreakfastIdeas();
         if (slot === 'gouter') return this.getLocalSnackIdeas();
         const nutritionByTitle = {
+            'Dinde, quinoa et carottes': { calories: 560, protein: 45, carbs: 55, fat: 16, fiber: 8 },
+            'Saumon, lentilles et épinards': { calories: 600, protein: 35, carbs: 45, fat: 25, fiber: 10 },
+            'Omelette, pommes de terre et épinards': { calories: 500, protein: 25, carbs: 55, fat: 20, fiber: 8 },
+            'Curry de lentilles corail et riz': { calories: 550, protein: 20, carbs: 80, fat: 15, fiber: 15 },
+            'Maquereau, pommes de terre et haricots verts': { calories: 600, protein: 35, carbs: 50, fat: 25, fiber: 8 },
             'Poulet rôti, riz et carottes': { calories: 650, protein: 45, carbs: 70, fat: 18, fiber: 6 },
             'Poulet, quinoa et brocoli': { calories: 550, protein: 45, carbs: 50, fat: 15, fiber: 7 },
             'Salade de lentilles et skyr': { calories: 400, protein: 25, carbs: 45, fat: 10, fiber: 12 },
@@ -2587,6 +2612,11 @@ class PlannificateurMaison {
             'Chou farci et pommes de terre': { calories: 650, protein: 35, carbs: 60, fat: 28, fiber: 8 }
         };
         const seasonByTitle = {
+            'Dinde, quinoa et carottes': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Saumon, lentilles et épinards': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Omelette, pommes de terre et épinards': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Curry de lentilles corail et riz': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
+            'Maquereau, pommes de terre et haricots verts': ['Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
             'Poulet rôti, riz et carottes': ['Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février', 'Mars'],
             'Poulet, quinoa et brocoli': ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
             'Salade de lentilles et skyr': ['Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre', 'Janvier', 'Février'],
@@ -2620,6 +2650,11 @@ class PlannificateurMaison {
             nutrition: nutritionByTitle[title] || { calories: 500, protein: 20, carbs: 60, fat: 15, fiber: 5 }
         });
         return [
+            idea('Dinde, quinoa et carottes', ['500 g de dinde', '300 g de quinoa', '500 g de carottes']),
+            idea('Saumon, lentilles et épinards', ['300 g de saumon', '400 g de lentilles', '300 g d’épinards']),
+            idea('Omelette, pommes de terre et épinards', ['6 œufs', '600 g de pommes de terre', '300 g d’épinards', '2 tranches de pain complet']),
+            idea('Curry de lentilles corail et riz', ['400 g de lentilles corail', '300 g de riz', '400 ml de lait de coco', '300 g de carottes']),
+            idea('Maquereau, pommes de terre et haricots verts', ['4 filets de maquereau', '600 g de pommes de terre', '400 g de haricots verts']),
             idea('Poulet rôti, riz et carottes', ['1 poulet (1,2 kg)', '300 g de riz', '500 g de carottes', '2 c. à soupe d\'huile'], [], ['Faire rôtir le poulet et cuire le riz et les carottes.']),
             idea('Poulet, quinoa et brocoli', ['500 g de poulet', '300 g de quinoa', '500 g de brocoli'], [], ['Cuire le poulet au four et servir avec le quinoa et le brocoli.']),
             idea('Salade de lentilles et skyr', ['400 g de lentilles vertes', '150 g de skyr', '1 concombre'], [], ['Mélanger les lentilles, le skyr et le concombre.']),
@@ -2761,11 +2796,11 @@ class PlannificateurMaison {
 
             const membersWithGoals = this.members.map((member, index) => ({
                 index,
-                goals: this.getMemberNutritionGoals(member)
+                goals: this.getMemberNutritionGoals(member),
+                sharedRatio: this.getMemberSharedGoalRatio(dayIndex, index)
             })).filter(entry => Object.values(entry.goals).some(value => value > 0));
-            let bestSharedCombo = null;
-            let bestSharedDeficit = Infinity;
-            let bestSharedScore = -Infinity;
+            const membersWithSharedGoals = membersWithGoals.filter(entry => entry.sharedRatio > 0);
+            const sharedComboOptions = [];
 
             slotCandidates.dejeuner.forEach(lunch => {
                 slotCandidates.diner.forEach(dinner => {
@@ -2773,7 +2808,7 @@ class PlannificateurMaison {
                     const portionRatio = this.getSharedComboPortionRatio(combo, membersWithGoals);
                     let deficit = 0;
                     let score = 0;
-                    membersWithGoals.forEach(entry => {
+                    membersWithSharedGoals.forEach(entry => {
                         const totals = emptyNutrition();
                         combo.forEach(candidate => {
                             if (!candidate.participantIndexes.includes(entry.index)) return;
@@ -2783,30 +2818,28 @@ class PlannificateurMaison {
                             });
                         });
                         const sharedGoals = {
-                            calories: entry.goals.calories * sharedRatio,
-                            proteinMin: entry.goals.proteinMin * sharedRatio,
-                            carbsMin: entry.goals.carbsMin * sharedRatio,
-                            fatMin: entry.goals.fatMin * sharedRatio,
-                            fiberMin: entry.goals.fiberMin * sharedRatio
+                            calories: entry.goals.calories * entry.sharedRatio,
+                            proteinMin: entry.goals.proteinMin * entry.sharedRatio,
+                            carbsMin: entry.goals.carbsMin * entry.sharedRatio,
+                            fatMin: entry.goals.fatMin * entry.sharedRatio,
+                            fiberMin: entry.goals.fiberMin * entry.sharedRatio
                         };
                         deficit += this.getNutritionGoalDeficit(totals, sharedGoals);
                         if (this.mealMeetsNutritionGoals(totals, sharedGoals)) score += 10;
                     });
                     combo.forEach((candidate, slotIndex) => {
-                        deficit += getSlotUses(this.sharedMenuSlots[slotIndex], candidate.idea.title) * 0.1;
-                        score += candidate.score;
+                        const slot = this.sharedMenuSlots[slotIndex];
+                        score += candidate.score - getSlotUses(slot, candidate.idea.title) * 3;
                     });
-                    if (deficit < bestSharedDeficit - 1e-9 || (Math.abs(deficit - bestSharedDeficit) < 1e-9 && score > bestSharedScore)) {
-                        bestSharedDeficit = deficit;
-                        bestSharedScore = score;
-                        bestSharedCombo = combo;
-                    }
+                    sharedComboOptions.push({ combo, deficit, score });
                 });
             });
-            if (!bestSharedCombo) {
+            const bestSharedOption = this.selectMenuCombo(sharedComboOptions);
+            if (!bestSharedOption) {
                 this.setMenuAiStatus(`Impossible de composer ${this.daysOfWeek[dayIndex]} avec ces contraintes.`, 'error');
                 return;
             }
+            const bestSharedCombo = bestSharedOption.combo;
 
             const sharedPortionRatio = this.getSharedComboPortionRatio(bestSharedCombo, membersWithGoals);
             const sharedTotals = this.members.map((_, memberIndex) => {
@@ -2870,9 +2903,7 @@ class PlannificateurMaison {
                 if (personalError) return;
 
                 const goals = this.getMemberNutritionGoals(member);
-                let bestPersonalCombo = null;
-                let bestPersonalDeficit = Infinity;
-                let bestPersonalScore = -Infinity;
+                const personalComboOptions = [];
                 personalCandidates.petitDejeuner.forEach(breakfast => {
                     personalCandidates.gouter.forEach(snack => {
                         const totals = { ...sharedTotals[memberIndex] };
@@ -2884,23 +2915,21 @@ class PlannificateurMaison {
                                 totals[key] += Number(nutrition[key]) || 0;
                             });
                         });
-                        const deficit = this.getNutritionGoalDeficit(totals, goals) +
-                            [breakfast, snack].reduce((total, candidate, index) =>
-                                total + getSlotUses(this.personalMenuSlots[index], candidate.idea.title) * 0.1, 0);
-                        const score = breakfast.score + snack.score +
+                        const deficit = this.getNutritionGoalDeficit(totals, goals);
+                        const combo = [breakfast, snack];
+                        const score = combo.reduce((total, candidate, index) =>
+                            total + candidate.score - getSlotUses(this.personalMenuSlots[index], candidate.idea.title) * 3, 0) +
                             (this.mealMeetsNutritionGoals(totals, goals) ? 10 : 0) + Math.random() * 0.01;
-                        if (deficit < bestPersonalDeficit - 1e-9 || (Math.abs(deficit - bestPersonalDeficit) < 1e-9 && score > bestPersonalScore)) {
-                            bestPersonalDeficit = deficit;
-                            bestPersonalScore = score;
-                            bestPersonalCombo = [breakfast, snack];
-                        }
+                        personalComboOptions.push({ combo, deficit, score });
                     });
                 });
-                if (!bestPersonalCombo) {
+                const bestPersonalOption = this.selectMenuCombo(personalComboOptions);
+                if (!bestPersonalOption) {
                     personalError = true;
                     this.setMenuAiStatus(`Impossible de composer les repas individuels de ${member.name} le ${this.daysOfWeek[dayIndex]}.`, 'error');
                     return;
                 }
+                const bestPersonalCombo = bestPersonalOption.combo;
                 bestPersonalCombo.forEach((candidate, slotIndex) => {
                     const slot = this.personalMenuSlots[slotIndex];
                     const idea = candidate.idea;
