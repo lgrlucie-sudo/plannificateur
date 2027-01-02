@@ -17,7 +17,7 @@ Application d'organisation familiale.
 - Participants au déjeuner calculés depuis les statuts : « Sur site », « En sortie » et la cantine sont exclus sauf option « toujours compter » ; le dîner compte tous les membres
 - Nouvelle case « Toujours compter pour les repas (midi et soir) » sur la fiche membre pour inclusion obligatoire, notamment pour ton fils ; les quantités des propositions et la liste de courses sont adaptées au nombre de participants
 - Prompt libre avec filtres simples : les mots-clés sont privilégiés et les termes après « sans », « pas de » ou « évite » sont exclus
-- Dégoûts alimentaires par membre dans la fiche membre, pris en compte pour les participants de chaque repas
+- Dégoûts alimentaires par membre dans la fiche membre, pris en compte pour les participants de chaque repas, avec reconnaissance des formes singulières et plurielles (concombre/concombres)
 - Notes 1–5 par membre et par repas dans l’agenda des menus : les notes ≤ 2 excluent le plat pour ce participant et les notes ≥ 4 sont favorisées lors des générations suivantes ; l’historique reste local
 - Objectifs nutritionnels journaliers par membre dans la fiche membre : kcal prioritaires avec une marge de 5 %, portions adaptées automatiquement pour approcher la cible, et minima de protéines, glucides, lipides et fibres facultatifs ; les quantités au-dessus des minima restent vertes
 - Saisons : options estivales poulet-quinoa-brocoli et lentilles-skyr pour atteindre les objectifs protéiques sans dépasser les calories

@@ -2196,9 +2196,12 @@ class PlannificateurMaison {
         const normalizedTerm = this.normalizeText(term).trim();
         if (!normalizedTerm) return false;
         const haystack = this.normalizeText([meal.title || '', ...(meal.ingredients || [])].join(' '));
-        if (normalizedTerm.includes(' ')) return haystack.includes(normalizedTerm);
-        const escaped = normalizedTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        return new RegExp(`(^|[^a-z])${escaped}(s|x|es)?([^a-z]|$)`).test(haystack);
+        const words = normalizedTerm.split(/\s+/).map(word => {
+            const base = word.replace(/[sx]$/, '');
+            const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return `${escaped}(s|x|es)?`;
+        });
+        return new RegExp(`(^|[^a-z])${words.join('\\s+')}([^a-z]|$)`).test(haystack);
     }
 
     getGeneratedMealKey(dayIndex, slot) {
