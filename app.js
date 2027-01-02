@@ -2377,18 +2377,69 @@ class PlannificateurMaison {
         const sharedRatio = this.getMenuSharedRatio();
         const ratios = membersWithGoals.map(entry => {
             if (entry.goals.calories <= 0) return 1;
-            const calories = combo.reduce((total, candidate) => {
-                if (!candidate.participantIndexes.includes(entry.index)) return total;
+            const fixedPersonalCalories = Number(entry.fixedPersonal?.calories) || 0;
+            const fixedPersonalMealCount = Number(entry.fixedPersonalMealCount) || 0;
+            const effectiveSharedRatio = fixedPersonalMealCount === this.personalMenuSlots.length
+                ? 1
+                : (entry.sharedRatio ?? sharedRatio);
+            const generatedCalories = combo.reduce((total, candidate) => {
+                if (candidate.manual || !candidate.participantIndexes.includes(entry.index)) return total;
                 return total + (Number(candidate.idea?.nutrition?.calories) || 0);
             }, 0);
-            if (calories <= 0) return 1;
-            return Math.min(1, entry.goals.calories * (entry.sharedRatio ?? sharedRatio) / calories);
+            const fixedSharedCalories = combo.reduce((total, candidate) => {
+                if (!candidate.manual || !candidate.participantIndexes.includes(entry.index)) return total;
+                return total + (Number(candidate.idea?.nutrition?.calories) || 0);
+            }, 0);
+            if (generatedCalories <= 0) return 1;
+            const targetSharedCalories = Math.max(0,
+                (entry.goals.calories - fixedPersonalCalories) * effectiveSharedRatio - fixedSharedCalories
+            );
+            return Math.min(1, targetSharedCalories / generatedCalories);
         });
         return ratios.length > 0 ? Math.max(0.05, Math.min(...ratios)) : 1;
     }
 
     adjustMenuPortionsToCalories() {
         const sharedRatio = this.getMenuSharedRatio();
+        const emptyNutrition = () => ({ calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+        const addNutrition = (target, nutrition, ratio = 1) => {
+            Object.keys(target).forEach(key => {
+                target[key] += (Number(nutrition?.[key]) || 0) * ratio;
+            });
+            return target;
+        };
+        const subtractNutrition = (all, generated) => {
+            const fixed = emptyNutrition();
+            Object.keys(fixed).forEach(key => {
+                fixed[key] = (Number(all?.[key]) || 0) - (Number(generated?.[key]) || 0);
+            });
+            return fixed;
+        };
+        const getGeneratedSharedNutrition = (dayIndex, memberIndex) => {
+            const totals = emptyNutrition();
+            this.sharedMenuSlots.forEach(slot => {
+                const participants = this.getMealParticipants(dayIndex, slot);
+                if (!participants.some(participant => this.members.indexOf(participant) === memberIndex)) return;
+                const meal = this.menuGeneratedMeals[this.getGeneratedMealKey(dayIndex, slot)];
+                if (!meal?.generated) return;
+                addNutrition(totals, meal.nutrition);
+            });
+            return totals;
+        };
+        const getGeneratedPersonalNutrition = (dayIndex, memberIndex) => {
+            const totals = emptyNutrition();
+            this.personalMenuSlots.forEach(slot => {
+                const meal = this.menuPersonalMeals[this.getPersonalMealKey(dayIndex, memberIndex, slot)];
+                if (!meal?.generated) return;
+                addNutrition(totals, meal.nutrition);
+            });
+            return totals;
+        };
+        const getFixedPersonalNutrition = (dayIndex, memberIndex) => subtractNutrition(
+            this.getPersonalNutritionForMember(dayIndex, memberIndex, this.menuPersonalMeals),
+            getGeneratedPersonalNutrition(dayIndex, memberIndex)
+        );
+
         this.daysOfWeek.forEach((_, dayIndex) => {
             const membersWithGoals = this.members
                 .map((member, index) => ({
@@ -2401,10 +2452,27 @@ class PlannificateurMaison {
             const sharedMeals = this.sharedMenuSlots
                 .map(slot => this.menuGeneratedMeals[this.getGeneratedMealKey(dayIndex, slot)])
                 .filter(meal => meal?.generated);
+            const fixedPersonalByMember = {};
             const ratios = membersWithGoals.map(entry => {
-                const calories = this.getSharedCaloriesForMember(dayIndex, entry.index);
-                if (calories <= 0) return 1;
-                return Math.min(1, entry.goals.calories * (entry.sharedRatio ?? sharedRatio) / calories);
+                const generatedShared = getGeneratedSharedNutrition(dayIndex, entry.index);
+                const fixedShared = subtractNutrition(
+                    this.getSharedNutritionForMember(dayIndex, entry.index),
+                    generatedShared
+                );
+                const fixedPersonal = getFixedPersonalNutrition(dayIndex, entry.index);
+                fixedPersonalByMember[entry.index] = fixedPersonal;
+                const fixedPersonalMealCount = this.personalMenuSlots.filter(slot => {
+                    const key = this.getPersonalMealKey(dayIndex, entry.index, slot);
+                    return this.getPersonalMealTitle(dayIndex, entry.index, slot) && !this.menuPersonalMeals[key]?.generated;
+                }).length;
+                const effectiveSharedRatio = fixedPersonalMealCount === this.personalMenuSlots.length
+                    ? 1
+                    : (entry.sharedRatio ?? sharedRatio);
+                if (generatedShared.calories <= 0) return 1;
+                const targetSharedCalories = Math.max(0,
+                    (entry.goals.calories - fixedPersonal.calories) * effectiveSharedRatio - fixedShared.calories
+                );
+                return Math.min(1, targetSharedCalories / generatedShared.calories);
             });
             const sharedPortionRatio = Math.max(0.05, Math.min(...ratios));
             sharedMeals.forEach(meal => this.scaleGeneratedMealPortion(meal, sharedPortionRatio));
@@ -2417,7 +2485,10 @@ class PlannificateurMaison {
                 const personalCalories = personalMeals.reduce((total, meal) =>
                     total + (Number(meal.nutrition?.calories) || 0), 0);
                 if (personalCalories <= 0) return;
-                const sharedTotals = this.getSharedNutritionForMember(dayIndex, memberIndex);
+                const fixedPersonal = fixedPersonalByMember[memberIndex] || getFixedPersonalNutrition(dayIndex, memberIndex);
+                const sharedTotals = emptyNutrition();
+                addNutrition(sharedTotals, this.getSharedNutritionForMember(dayIndex, memberIndex));
+                addNutrition(sharedTotals, fixedPersonal);
                 const ratio = this.getPersonalPortionRatio(sharedTotals, personalMeals.map(meal => meal.nutrition || {}), goals);
                 personalMeals.forEach(meal => this.scaleGeneratedMealPortion(meal, ratio));
             });
@@ -2799,10 +2870,52 @@ class PlannificateurMaison {
         };
         const emptyNutrition = () => ({ calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
         const sharedRatio = this.getMenuSharedRatio();
+        const addNutrition = (target, nutrition) => {
+            Object.keys(target).forEach(key => {
+                target[key] += Number(nutrition?.[key]) || 0;
+            });
+            return target;
+        };
+        const getManualMeal = (selection, key, personal) => selection?.meal || this.findMenuMealByTitle(selection.title, key, personal);
+        const createManualCandidate = (selection, key, personal, participants = []) => {
+            const meal = getManualMeal(selection, key, personal);
+            return {
+                idea: {
+                    title: selection.title,
+                    ingredients: meal?.ingredients || [],
+                    steps: meal?.steps || [],
+                    months: meal?.months || [],
+                    baseServings: meal?.baseServings || (personal ? 1 : 4),
+                    nutrition: meal?.nutrition || {}
+                },
+                score: 0,
+                tie: 0,
+                participants,
+                participantIndexes: participants.map(member => this.members.indexOf(member)),
+                manual: true
+            };
+        };
+        const getFixedPersonalNutrition = (dayIndex, memberIndex) => {
+            const totals = emptyNutrition();
+            this.personalMenuSlots.forEach(slot => {
+                const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+                const selection = this.manualMenuSelections.personal[key];
+                if (!selection?.title) return;
+                addNutrition(totals, getManualMeal(selection, key, true)?.nutrition);
+            });
+            return totals;
+        };
 
         for (let dayIndex = 0; dayIndex < this.daysOfWeek.length; dayIndex++) {
             const slotCandidates = {};
             for (const slot of this.sharedMenuSlots) {
+                const manualKey = this.getGeneratedMealKey(dayIndex, slot);
+                const manualSelection = this.manualMenuSelections.shared[manualKey];
+                if (manualSelection?.title) {
+                    const participants = this.getMealParticipants(dayIndex, slot);
+                    slotCandidates[slot] = [createManualCandidate(manualSelection, manualKey, false, participants)];
+                    continue;
+                }
                 const ideas = this.withMarkdownRecipes(this.getLocalMenuIdeas(slot), slot);
                 const participants = this.getMealParticipants(dayIndex, slot);
                 const participantIndexes = participants.map(member => this.members.indexOf(member));
@@ -2834,11 +2947,19 @@ class PlannificateurMaison {
                 slotCandidates[slot] = scored;
             }
 
-            const membersWithGoals = this.members.map((member, index) => ({
-                index,
-                goals: this.getMemberNutritionGoals(member),
-                sharedRatio: this.getMemberSharedGoalRatio(dayIndex, index)
-            })).filter(entry => Object.values(entry.goals).some(value => value > 0));
+            const membersWithGoals = this.members.map((member, index) => {
+                const fixedPersonalMealCount = this.personalMenuSlots.filter(slot => {
+                    const key = this.getPersonalMealKey(dayIndex, index, slot);
+                    return Boolean(this.manualMenuSelections.personal[key]?.title);
+                }).length;
+                return {
+                    index,
+                    goals: this.getMemberNutritionGoals(member),
+                    sharedRatio: this.getMemberSharedGoalRatio(dayIndex, index),
+                    fixedPersonal: getFixedPersonalNutrition(dayIndex, index),
+                    fixedPersonalMealCount
+                };
+            }).filter(entry => Object.values(entry.goals).some(value => value > 0));
             const membersWithSharedGoals = membersWithGoals.filter(entry => entry.sharedRatio > 0);
             const sharedComboOptions = [];
 
@@ -2852,17 +2973,22 @@ class PlannificateurMaison {
                         const totals = emptyNutrition();
                         combo.forEach(candidate => {
                             if (!candidate.participantIndexes.includes(entry.index)) return;
-                            const nutrition = this.scaleNutrition(candidate.idea.nutrition || {}, portionRatio);
+                            const nutrition = this.scaleNutrition(candidate.idea.nutrition || {}, candidate.manual ? 1 : portionRatio);
                             Object.keys(totals).forEach(key => {
                                 totals[key] += Number(nutrition[key]) || 0;
                             });
                         });
+                        const fixedPersonal = entry.fixedPersonal || emptyNutrition();
+                        const fixedPersonalMealCount = Number(entry.fixedPersonalMealCount) || 0;
+                        const effectiveSharedRatio = fixedPersonalMealCount === this.personalMenuSlots.length
+                            ? 1
+                            : entry.sharedRatio;
                         const sharedGoals = {
-                            calories: entry.goals.calories * entry.sharedRatio,
-                            proteinMin: entry.goals.proteinMin * entry.sharedRatio,
-                            carbsMin: entry.goals.carbsMin * entry.sharedRatio,
-                            fatMin: entry.goals.fatMin * entry.sharedRatio,
-                            fiberMin: entry.goals.fiberMin * entry.sharedRatio
+                            calories: Math.max(0, entry.goals.calories - fixedPersonal.calories) * effectiveSharedRatio,
+                            proteinMin: Math.max(0, entry.goals.proteinMin - fixedPersonal.protein) * effectiveSharedRatio,
+                            carbsMin: Math.max(0, entry.goals.carbsMin - fixedPersonal.carbs) * effectiveSharedRatio,
+                            fatMin: Math.max(0, entry.goals.fatMin - fixedPersonal.fat) * effectiveSharedRatio,
+                            fiberMin: Math.max(0, entry.goals.fiberMin - fixedPersonal.fiber) * effectiveSharedRatio
                         };
                         deficit += this.getNutritionGoalDeficit(totals, sharedGoals);
                         if (this.mealMeetsNutritionGoals(totals, sharedGoals)) score += 10;
@@ -2886,7 +3012,7 @@ class PlannificateurMaison {
                 const totals = emptyNutrition();
                 bestSharedCombo.forEach(candidate => {
                     if (!candidate.participantIndexes.includes(memberIndex)) return;
-                    const nutrition = this.scaleNutrition(candidate.idea.nutrition || {}, sharedPortionRatio);
+                    const nutrition = this.scaleNutrition(candidate.idea.nutrition || {}, candidate.manual ? 1 : sharedPortionRatio);
                     Object.keys(totals).forEach(key => {
                         totals[key] += Number(nutrition[key]) || 0;
                     });
@@ -2894,6 +3020,7 @@ class PlannificateurMaison {
                 return totals;
             });
             bestSharedCombo.forEach((candidate, slotIndex) => {
+                if (candidate.manual) return;
                 const slot = this.sharedMenuSlots[slotIndex];
                 const idea = candidate.idea;
                 plan[slot][dayIndex] = idea.title;
@@ -2914,6 +3041,12 @@ class PlannificateurMaison {
             this.members.forEach((member, memberIndex) => {
                 const personalCandidates = {};
                 this.personalMenuSlots.forEach(slot => {
+                    const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
+                    const manualSelection = this.manualMenuSelections.personal[key];
+                    if (manualSelection?.title) {
+                        personalCandidates[slot] = [createManualCandidate(manualSelection, key, true)];
+                        return;
+                    }
                     const ideas = this.withMarkdownRecipes(slot === 'petitDejeuner' ? this.getLocalBreakfastIdeas() : this.getLocalSnackIdeas(), slot);
                     const candidates = ideas.filter(idea => {
                         if (!this.isMealInSeason(idea, seasonMonths)) return false;
@@ -2947,10 +3080,20 @@ class PlannificateurMaison {
                 personalCandidates.petitDejeuner.forEach(breakfast => {
                     personalCandidates.gouter.forEach(snack => {
                         const totals = { ...sharedTotals[memberIndex] };
-                        const personalNutrition = [breakfast, snack].map(candidate => candidate.idea.nutrition || {});
-                        const personalRatio = this.getPersonalPortionRatio(totals, personalNutrition, goals);
-                        [breakfast, snack].forEach((candidate, index) => {
-                            const nutrition = this.scaleNutrition(personalNutrition[index], personalRatio);
+                        const personalCandidatesInCombo = [breakfast, snack];
+                        const generatedPersonalNutrition = personalCandidatesInCombo
+                            .filter(candidate => !candidate.manual)
+                            .map(candidate => candidate.idea.nutrition || {});
+                        personalCandidatesInCombo
+                            .filter(candidate => candidate.manual)
+                            .forEach(candidate => {
+                                Object.keys(totals).forEach(key => {
+                                    totals[key] += Number(candidate.idea.nutrition?.[key]) || 0;
+                                });
+                            });
+                        const personalRatio = this.getPersonalPortionRatio(totals, generatedPersonalNutrition, goals);
+                        personalCandidatesInCombo.forEach(candidate => {
+                            const nutrition = this.scaleNutrition(candidate.idea.nutrition || {}, candidate.manual ? 1 : personalRatio);
                             Object.keys(totals).forEach(key => {
                                 totals[key] += Number(nutrition[key]) || 0;
                             });
@@ -2971,6 +3114,7 @@ class PlannificateurMaison {
                 }
                 const bestPersonalCombo = bestPersonalOption.combo;
                 bestPersonalCombo.forEach((candidate, slotIndex) => {
+                    if (candidate.manual) return;
                     const slot = this.personalMenuSlots[slotIndex];
                     const idea = candidate.idea;
                     const key = this.getPersonalMealKey(dayIndex, memberIndex, slot);
