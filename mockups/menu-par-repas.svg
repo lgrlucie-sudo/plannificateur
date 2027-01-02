@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1060" viewBox="0 0 1440 1060" role="img" aria-labelledby="title desc">
+  <title id="title">Maquette des menus par type de repas</title>
+  <desc id="desc">Un onglet pour le petit-déjeuner, le déjeuner, le dîner ou le goûter, puis les sept jours avec les choix de chaque personne.</desc>
+  <defs>
+    <style>
+      .text { font-family: Arial, Helvetica, sans-serif; fill: #253047; }
+      .muted { fill: #6f7a90; }
+      .small { font-size: 13px; }
+      .label { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; fill: #7a8498; }
+      .card { fill: #ffffff; stroke: #e5e9f2; stroke-width: 1.5; }
+      .select { fill: #f8f9fc; stroke: #dce2ee; stroke-width: 1.2; }
+      .pill { fill: #eef0ff; }
+      .pill-text { fill: #5548d8; font-size: 12px; font-weight: 700; }
+    </style>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="10" flood-color="#27364f" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1440" height="1060" fill="#f4f6fb"/>
+  <rect x="34" y="28" width="1372" height="1004" rx="24" fill="#ffffff" filter="url(#shadow)"/>
+
+  <text x="76" y="82" class="text" font-size="32" font-weight="700">Menus</text>
+  <text x="76" y="110" class="text muted" font-size="15">Un type de repas à la fois, puis les sept jours.</text>
+
+  <rect x="1050" y="62" width="142" height="42" rx="10" fill="#ffffff" stroke="#dce2ee"/>
+  <text x="1121" y="89" text-anchor="middle" class="text small">Imprimer</text>
+  <rect x="1204" y="62" width="154" height="42" rx="10" fill="#6c63ff"/>
+  <text x="1281" y="89" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700">Proposer des menus</text>
+
+  <text x="76" y="157" class="label">TYPE DE REPAS</text>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" text-anchor="middle">
+    <rect x="76" y="174" width="300" height="54" rx="12" fill="#6c63ff"/>
+    <text x="226" y="207" fill="#ffffff">Petit-déjeuner</text>
+    <rect x="386" y="174" width="300" height="54" rx="12" fill="#f8f9fc" stroke="#e1e6ef"/>
+    <text x="536" y="207" class="text muted">Déjeuner</text>
+    <rect x="696" y="174" width="300" height="54" rx="12" fill="#f8f9fc" stroke="#e1e6ef"/>
+    <text x="846" y="207" class="text muted">Dîner</text>
+    <rect x="1006" y="174" width="354" height="54" rx="12" fill="#f8f9fc" stroke="#e1e6ef"/>
+    <text x="1183" y="207" class="text muted">Goûter</text>
+  </g>
+
+  <!-- Weekly personal meal table -->
+  <rect x="76" y="264" width="1284" height="650" rx="18" class="card" filter="url(#shadow)"/>
+  <rect x="76" y="264" width="1284" height="64" rx="18" fill="#f0f2f8"/>
+  <rect x="76" y="310" width="1284" height="18" fill="#f0f2f8"/>
+  <g class="text" font-size="13" font-weight="700">
+    <text x="100" y="303">Jour</text>
+    <text x="270" y="303">Lucie</text>
+    <text x="640" y="303">Baptiste</text>
+    <text x="1010" y="303">Sacha</text>
+  </g>
+  <text x="1308" y="303" text-anchor="end" class="text muted small">7 jours</text>
+  <line x1="246" y1="264" x2="246" y2="914" stroke="#e7ebf2"/>
+  <line x1="616" y1="264" x2="616" y2="914" stroke="#e7ebf2"/>
+  <line x1="986" y1="264" x2="986" y2="914" stroke="#e7ebf2"/>
+
+  <!-- Lundi -->
+  <rect x="76" y="328" width="1284" height="76" fill="#ffffff"/>
+  <rect x="76" y="328" width="6" height="76" fill="#6c63ff"/>
+  <text x="100" y="374" class="text" font-size="15" font-weight="700">Lundi</text>
+  <rect x="270" y="340" width="320" height="34" rx="8" class="select"/>
+  <text x="284" y="362" class="text muted" font-size="12">Œufs brouillés, pain complet</text>
+  <text x="270" y="390" class="text muted" font-size="11">portion 84 % · notes</text>
+  <rect x="640" y="340" width="320" height="34" rx="8" class="select"/>
+  <text x="654" y="362" class="text muted" font-size="12">Yaourt grec, banane</text>
+  <text x="640" y="390" class="text muted" font-size="11">portion 220 % · notes</text>
+  <rect x="1010" y="340" width="320" height="34" rx="8" class="select"/>
+  <text x="1024" y="362" class="text muted" font-size="12">Porridge skyr, lait d’amande</text>
+  <text x="1010" y="390" class="text muted" font-size="11">portion 226 % · notes</text>
+  <line x1="76" y1="404" x2="1360" y2="404" stroke="#edf0f5"/>
+
+  <!-- Mardi -->
+  <rect x="76" y="404" width="1284" height="76" fill="#fbfcfe"/>
+  <rect x="76" y="404" width="6" height="76" fill="#ff6b6b"/>
+  <text x="100" y="450" class="text" font-size="15" font-weight="700">Mardi</text>
+  <rect x="270" y="416" width="320" height="34" rx="8" class="select"/>
+  <text x="284" y="438" class="text muted" font-size="12">Skyr et fruit de saison</text>
+  <text x="270" y="466" class="text muted" font-size="11">portion 87 % · notes</text>
+  <rect x="640" y="416" width="320" height="34" rx="8" class="select"/>
+  <text x="654" y="438" class="text muted" font-size="12">Porridge flocons d’avoine</text>
+  <text x="640" y="466" class="text muted" font-size="11">portion 216 % · notes</text>
+  <rect x="1010" y="416" width="320" height="34" rx="8" class="select"/>
+  <text x="1024" y="438" class="text muted" font-size="12">Œufs sur le plat</text>
+  <text x="1010" y="466" class="text muted" font-size="11">portion 123 % · notes</text>
+  <line x1="76" y1="480" x2="1360" y2="480" stroke="#edf0f5"/>
+
+  <!-- Mercredi -->
+  <rect x="76" y="480" width="1284" height="76" fill="#ffffff"/>
+  <rect x="76" y="480" width="6" height="76" fill="#4ecdc4"/>
+  <text x="100" y="526" class="text" font-size="15" font-weight="700">Mercredi</text>
+  <rect x="270" y="492" width="320" height="34" rx="8" class="select"/>
+  <text x="284" y="514" class="text muted" font-size="12">Pain complet et skyr</text>
+  <text x="270" y="542" class="text muted" font-size="11">portion 85 % · notes</text>
+  <rect x="640" y="492" width="320" height="34" rx="8" class="select"/>
+  <text x="654" y="514" class="text muted" font-size="12">Yaourt et compotée</text>
+  <text x="640" y="542" class="text muted" font-size="11">portion 210 % · notes</text>
+  <rect x="1010" y="492" width="320" height="34" rx="8" class="select"/>
+  <text x="1024" y="514" class="text muted" font-size="12">Porridge lait d’amande</text>
+  <text x="1010" y="542" class="text muted" font-size="11">portion 220 % · notes</text>
+  <line x1="76" y1="556" x2="1360" y2="556" stroke="#edf0f5"/>
+
+  <!-- Jeudi -->
+  <rect x="76" y="556" width="1284" height="76" fill="#fbfcfe"/>
+  <rect x="76" y="556" width="6" height="76" fill="#ff9f43"/>
+  <text x="100" y="602" class="text" font-size="15" font-weight="700">Jeudi</text>
+  <rect x="270" y="568" width="320" height="34" rx="8" class="select"/>
+  <text x="284" y="590" class="text muted" font-size="12">Œufs brouillés</text>
+  <text x="270" y="618" class="text muted" font-size="11">portion 84 % · notes</text>
+  <rect x="640" y="568" width="320" height="34" rx="8" class="select"/>
+  <text x="654" y="590" class="text muted" font-size="12">Skyr et fruit</text>
+  <text x="640" y="618" class="text muted" font-size="11">portion 218 % · notes</text>
+  <rect x="1010" y="568" width="320" height="34" rx="8" class="select"/>
+  <text x="1024" y="590" class="text muted" font-size="12">Porridge et graines de chia</text>
+  <text x="1010" y="618" class="text muted" font-size="11">portion 224 % · notes</text>
+  <line x1="76" y1="632" x2="1360" y2="632" stroke="#edf0f5"/>
+
+  <!-- Vendredi -->
+  <rect x="76" y="632" width="1284" height="76" fill="#ffffff"/>
+  <rect x="76" y="632" width="6" height="76" fill="#45b7d1"/>
+  <text x="100" y="678" class="text" font-size="15" font-weight="700">Vendredi</text>
+  <rect x="270" y="644" width="320" height="34" rx="8" class="select"/>
+  <text x="284" y="666" class="text muted" font-size="12">Skyr et banane</text>
+  <text x="270" y="694" class="text muted" font-size="11">portion 86 % · notes</text>
+  <rect x="640" y="644" width="320" height="34" rx="8" class="select"/>
+  <text x="654" y="666" class="text muted" font-size="12">Pain complet et skyr</text>
+  <text x="640" y="694" class="text muted" font-size="11">portion 212 % · notes</text>
+  <rect x="1010" y="644" width="320" height="34" rx="8" class="select"/>
+  <text x="1024" y="666" class="text muted" font-size="12">Œufs sur le plat</text>
+  <text x="1010" y="694" class="text muted" font-size="11">portion 125 % · notes</text>
+  <line x1="76" y1="708" x2="1360" y2="708" stroke="#edf0f5"/>
+
+  <!-- Samedi -->
+  <rect x="76" y="708" width="1284" height="76" fill="#fbfcfe"/>
+  <rect x="76" y="708" width="6" height="76" fill="#a55eea"/>
+  <text x="100" y="754" class="text" font-size="15" font-weight="700">Samedi</text>
+  <rect x="270" y="720" width="320" height="34" rx="8" class="select"/>
+  <text x="284" y="742" class="text muted" font-size="12">Porridge et fruit</text>
+  <text x="270" y="768" class="text muted" font-size="11">portion 88 % · notes</text>
+  <rect x="640" y="720" width="320" height="34" rx="8" class="select"/>
+  <text x="654" y="742" class="text muted" font-size="12">Yaourt grec</text>
+  <text x="640" y="768" class="text muted" font-size="11">portion 214 % · notes</text>
+  <rect x="1010" y="720" width="320" height="34" rx="8" class="select"/>
+  <text x="1024" y="742" class="text muted" font-size="12">Skyr et compotée</text>
+  <text x="1010" y="768" class="text muted" font-size="11">portion 222 % · notes</text>
+  <line x1="76" y1="784" x2="1360" y2="784" stroke="#edf0f5"/>
+
+  <!-- Dimanche -->
+  <rect x="76" y="784" width="1284" height="76" fill="#ffffff"/>
+  <rect x="76" y="784" width="6" height="76" fill="#f67280"/>
+  <text x="100" y="830" class="text" font-size="15" font-weight="700">Dimanche</text>
+  <rect x="270" y="796" width="320" height="34" rx="8" class="select"/>
+  <text x="284" y="818" class="text muted" font-size="12">Œufs sur le plat</text>
+  <text x="270" y="846" class="text muted" font-size="11">portion 85 % · notes</text>
+  <rect x="640" y="796" width="320" height="34" rx="8" class="select"/>
+  <text x="654" y="818" class="text muted" font-size="12">Porridge et banane</text>
+  <text x="640" y="846" class="text muted" font-size="11">portion 215 % · notes</text>
+  <rect x="1010" y="796" width="320" height="34" rx="8" class="select"/>
+  <text x="1024" y="818" class="text muted" font-size="12">Porridge skyr</text>
+  <text x="1010" y="846" class="text muted" font-size="11">portion 225 % · notes</text>
+
+  <rect x="76" y="884" width="1284" height="1" fill="#edf0f5"/>
+  <text x="100" y="916" class="text muted small">Les autres types de repas ont leur propre onglet, avec le même principe de lecture.</text>
+  <text x="76" y="982" class="text muted small">Maquette 3 — un onglet par repas et les sept jours visibles dans chaque onglet.</text>
+</svg>

@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1060" viewBox="0 0 1440 1060" role="img" aria-labelledby="title desc">
+  <title id="title">Maquette des menus en tableau de semaine</title>
+  <desc id="desc">Les sept jours en lignes et les quatre types de repas en colonnes, avec les détails repliés.</desc>
+  <defs>
+    <style>
+      .text { font-family: Arial, Helvetica, sans-serif; fill: #253047; }
+      .muted { fill: #6f7a90; }
+      .small { font-size: 13px; }
+      .label { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; fill: #7a8498; }
+      .card { fill: #ffffff; stroke: #e5e9f2; stroke-width: 1.5; }
+      .pill { fill: #eef0ff; }
+      .pill-text { fill: #5548d8; font-size: 12px; font-weight: 700; }
+    </style>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="10" flood-color="#27364f" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1440" height="1060" fill="#f4f6fb"/>
+  <rect x="34" y="28" width="1372" height="1004" rx="24" fill="#ffffff" filter="url(#shadow)"/>
+
+  <text x="76" y="82" class="text" font-size="32" font-weight="700">Menus</text>
+  <text x="76" y="110" class="text muted" font-size="15">La semaine en un coup d’œil, sans empiler les journées.</text>
+
+  <rect x="1050" y="62" width="142" height="42" rx="10" fill="#ffffff" stroke="#dce2ee"/>
+  <text x="1121" y="89" text-anchor="middle" class="text small">Imprimer</text>
+  <rect x="1204" y="62" width="154" height="42" rx="10" fill="#6c63ff"/>
+  <text x="1281" y="89" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700">Proposer des menus</text>
+
+  <text x="76" y="157" class="label">VUE SEMAINE</text>
+  <rect x="1190" y="137" width="170" height="34" rx="17" class="pill"/>
+  <text x="1275" y="159" text-anchor="middle" class="pill-text">Tableau compact</text>
+
+  <!-- Table header -->
+  <rect x="76" y="174" width="1284" height="56" rx="12" fill="#f0f2f8" stroke="#e1e6ef"/>
+  <g class="text" font-size="13" font-weight="700">
+    <text x="100" y="208">Jour</text>
+    <text x="250" y="208">Petit-déjeuner</text>
+    <text x="520" y="208">Déjeuner</text>
+    <text x="790" y="208">Dîner</text>
+    <text x="1060" y="208">Goûter</text>
+  </g>
+  <line x1="226" y1="174" x2="226" y2="888" stroke="#e7ebf2"/>
+  <line x1="496" y1="174" x2="496" y2="888" stroke="#e7ebf2"/>
+  <line x1="766" y1="174" x2="766" y2="888" stroke="#e7ebf2"/>
+  <line x1="1036" y1="174" x2="1036" y2="888" stroke="#e7ebf2"/>
+
+  <!-- Lundi -->
+  <rect x="76" y="230" width="1284" height="94" fill="#ffffff"/>
+  <rect x="76" y="230" width="6" height="94" fill="#6c63ff"/>
+  <text x="100" y="270" class="text" font-size="15" font-weight="700">Lundi</text>
+  <text x="100" y="292" class="text muted small">3 pers. au petit-déj</text>
+  <text x="250" y="264" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="250" y="287" class="text muted small">Lucie · Baptiste · Sacha</text>
+  <text x="250" y="309" class="text muted" font-size="11">détails repliés</text>
+  <text x="520" y="264" class="text" font-size="13" font-weight="700">Dinde, quinoa et carottes</text>
+  <text x="520" y="287" class="text muted small">2 pers. · portion 84 %</text>
+  <text x="520" y="309" class="text muted" font-size="11">voir les quantités</text>
+  <text x="790" y="264" class="text" font-size="13" font-weight="700">Curry de lentilles corail</text>
+  <text x="790" y="287" class="text muted small">3 pers. · portion 92 %</text>
+  <text x="790" y="309" class="text muted" font-size="11">notes disponibles</text>
+  <text x="1060" y="264" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="1060" y="287" class="text muted small">Fruit · skyr · compotée</text>
+  <text x="1060" y="309" class="text muted" font-size="11">détails repliés</text>
+  <line x1="76" y1="324" x2="1360" y2="324" stroke="#edf0f5"/>
+
+  <!-- Mardi -->
+  <rect x="76" y="324" width="1284" height="94" fill="#fbfcfe"/>
+  <rect x="76" y="324" width="6" height="94" fill="#ff6b6b"/>
+  <text x="100" y="364" class="text" font-size="15" font-weight="700">Mardi</text>
+  <text x="100" y="386" class="text muted small">3 pers. au petit-déj</text>
+  <text x="250" y="358" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="250" y="381" class="text muted small">Lucie · Baptiste · Sacha</text>
+  <text x="250" y="403" class="text muted" font-size="11">détails repliés</text>
+  <text x="520" y="358" class="text" font-size="13" font-weight="700">Saumon, lentilles et épinards</text>
+  <text x="520" y="381" class="text muted small">2 pers. · portion 88 %</text>
+  <text x="520" y="403" class="text muted" font-size="11">voir les quantités</text>
+  <text x="790" y="358" class="text" font-size="13" font-weight="700">Omelette, pommes de terre</text>
+  <text x="790" y="381" class="text muted small">3 pers. · portion 90 %</text>
+  <text x="790" y="403" class="text muted" font-size="11">notes disponibles</text>
+  <text x="1060" y="358" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="1060" y="381" class="text muted small">Fruit · skyr · compotée</text>
+  <text x="1060" y="403" class="text muted" font-size="11">détails repliés</text>
+  <line x1="76" y1="418" x2="1360" y2="418" stroke="#edf0f5"/>
+
+  <!-- Mercredi -->
+  <rect x="76" y="418" width="1284" height="94" fill="#ffffff"/>
+  <rect x="76" y="418" width="6" height="94" fill="#4ecdc4"/>
+  <text x="100" y="458" class="text" font-size="15" font-weight="700">Mercredi</text>
+  <text x="100" y="480" class="text muted small">3 pers. au petit-déj</text>
+  <text x="250" y="452" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="250" y="475" class="text muted small">Lucie · Baptiste · Sacha</text>
+  <text x="250" y="497" class="text muted" font-size="11">détails repliés</text>
+  <text x="520" y="452" class="text" font-size="13" font-weight="700">Omelette, pommes de terre</text>
+  <text x="520" y="475" class="text muted small">2 pers. · portion 86 %</text>
+  <text x="520" y="497" class="text muted" font-size="11">voir les quantités</text>
+  <text x="790" y="452" class="text" font-size="13" font-weight="700">Maquereau et haricots verts</text>
+  <text x="790" y="475" class="text muted small">3 pers. · portion 94 %</text>
+  <text x="790" y="497" class="text muted" font-size="11">notes disponibles</text>
+  <text x="1060" y="452" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="1060" y="475" class="text muted small">Fruit · skyr · compotée</text>
+  <text x="1060" y="497" class="text muted" font-size="11">détails repliés</text>
+  <line x1="76" y1="512" x2="1360" y2="512" stroke="#edf0f5"/>
+
+  <!-- Jeudi -->
+  <rect x="76" y="512" width="1284" height="94" fill="#fbfcfe"/>
+  <rect x="76" y="512" width="6" height="94" fill="#ff9f43"/>
+  <text x="100" y="552" class="text" font-size="15" font-weight="700">Jeudi</text>
+  <text x="100" y="574" class="text muted small">3 pers. au petit-déj</text>
+  <text x="250" y="546" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="250" y="569" class="text muted small">Lucie · Baptiste · Sacha</text>
+  <text x="250" y="591" class="text muted" font-size="11">détails repliés</text>
+  <text x="520" y="546" class="text" font-size="13" font-weight="700">Poulet rôti, riz et carottes</text>
+  <text x="520" y="569" class="text muted small">2 pers. · portion 90 %</text>
+  <text x="520" y="591" class="text muted" font-size="11">voir les quantités</text>
+  <text x="790" y="546" class="text" font-size="13" font-weight="700">Curry de lentilles corail</text>
+  <text x="790" y="569" class="text muted small">3 pers. · portion 92 %</text>
+  <text x="790" y="591" class="text muted" font-size="11">notes disponibles</text>
+  <text x="1060" y="546" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="1060" y="569" class="text muted small">Fruit · skyr · compotée</text>
+  <text x="1060" y="591" class="text muted" font-size="11">détails repliés</text>
+  <line x1="76" y1="606" x2="1360" y2="606" stroke="#edf0f5"/>
+
+  <!-- Vendredi -->
+  <rect x="76" y="606" width="1284" height="94" fill="#ffffff"/>
+  <rect x="76" y="606" width="6" height="94" fill="#45b7d1"/>
+  <text x="100" y="646" class="text" font-size="15" font-weight="700">Vendredi</text>
+  <text x="100" y="668" class="text muted small">3 pers. au petit-déj</text>
+  <text x="250" y="640" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="250" y="663" class="text muted small">Lucie · Baptiste · Sacha</text>
+  <text x="250" y="685" class="text muted" font-size="11">détails repliés</text>
+  <text x="520" y="640" class="text" font-size="13" font-weight="700">Maquereau, pommes de terre</text>
+  <text x="520" y="663" class="text muted small">2 pers. · portion 87 %</text>
+  <text x="520" y="685" class="text muted" font-size="11">voir les quantités</text>
+  <text x="790" y="640" class="text" font-size="13" font-weight="700">Soupe de légumes et pain</text>
+  <text x="790" y="663" class="text muted small">3 pers. · portion 96 %</text>
+  <text x="790" y="685" class="text muted" font-size="11">notes disponibles</text>
+  <text x="1060" y="640" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="1060" y="663" class="text muted small">Fruit · skyr · compotée</text>
+  <text x="1060" y="685" class="text muted" font-size="11">détails repliés</text>
+  <line x1="76" y1="700" x2="1360" y2="700" stroke="#edf0f5"/>
+
+  <!-- Samedi -->
+  <rect x="76" y="700" width="1284" height="94" fill="#fbfcfe"/>
+  <rect x="76" y="700" width="6" height="94" fill="#a55eea"/>
+  <text x="100" y="740" class="text" font-size="15" font-weight="700">Samedi</text>
+  <text x="100" y="762" class="text muted small">3 pers. au petit-déj</text>
+  <text x="250" y="734" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="250" y="757" class="text muted small">Lucie · Baptiste · Sacha</text>
+  <text x="250" y="779" class="text muted" font-size="11">détails repliés</text>
+  <text x="520" y="734" class="text" font-size="13" font-weight="700">Dinde, quinoa et carottes</text>
+  <text x="520" y="757" class="text muted small">3 pers. · portion 91 %</text>
+  <text x="520" y="779" class="text muted" font-size="11">voir les quantités</text>
+  <text x="790" y="734" class="text" font-size="13" font-weight="700">Omelette et épinards</text>
+  <text x="790" y="757" class="text muted small">3 pers. · portion 93 %</text>
+  <text x="790" y="779" class="text muted" font-size="11">notes disponibles</text>
+  <text x="1060" y="734" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="1060" y="757" class="text muted small">Fruit · skyr · compotée</text>
+  <text x="1060" y="779" class="text muted" font-size="11">détails repliés</text>
+  <line x1="76" y1="794" x2="1360" y2="794" stroke="#edf0f5"/>
+
+  <!-- Dimanche -->
+  <rect x="76" y="794" width="1284" height="94" fill="#ffffff"/>
+  <rect x="76" y="794" width="6" height="94" fill="#f67280"/>
+  <text x="100" y="834" class="text" font-size="15" font-weight="700">Dimanche</text>
+  <text x="100" y="856" class="text muted small">3 pers. au petit-déj</text>
+  <text x="250" y="828" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="250" y="851" class="text muted small">Lucie · Baptiste · Sacha</text>
+  <text x="250" y="873" class="text muted" font-size="11">détails repliés</text>
+  <text x="520" y="828" class="text" font-size="13" font-weight="700">Soupe et pain complet</text>
+  <text x="520" y="851" class="text muted small">3 pers. · portion 89 %</text>
+  <text x="520" y="873" class="text muted" font-size="11">voir les quantités</text>
+  <text x="790" y="828" class="text" font-size="13" font-weight="700">Curry de lentilles corail</text>
+  <text x="790" y="851" class="text muted small">3 pers. · portion 95 %</text>
+  <text x="790" y="873" class="text muted" font-size="11">notes disponibles</text>
+  <text x="1060" y="828" class="text" font-size="13" font-weight="700">3 choix personnels</text>
+  <text x="1060" y="851" class="text muted small">Fruit · skyr · compotée</text>
+  <text x="1060" y="873" class="text muted" font-size="11">détails repliés</text>
+
+  <rect x="76" y="918" width="1284" height="54" rx="12" fill="#f8f9fc" stroke="#e5e9f2"/>
+  <text x="100" y="951" class="text muted small">Un clic sur une cellule ouvre les choix personnels, les portions et les notes sans agrandir la vue semaine.</text>
+  <text x="76" y="1010" class="text muted small">Maquette 2 — vue d’ensemble de la semaine avec détails repliés.</text>
+</svg>
