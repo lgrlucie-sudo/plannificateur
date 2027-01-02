@@ -8,6 +8,7 @@ Application d'organisation familiale.
 - Menus : nouvelle vue « par repas » avec quatre onglets (petit-déjeuner, déjeuner, dîner, goûter) et les sept jours affichés dans chaque onglet, pour un agenda plus compact
 - Menus : les repas manuels sont conservés comme portions fixes dans le calcul des objectifs nutritionnels ; ils ne sont ni régénérés ni redimensionnés, et les repas générés compensent le reste à couvrir
 - Liste de courses : classement des ingrédients corrigé pour les apostrophes, les pluriels et les alias (skyr, œufs, Chocapic, amandes, chia), afin de limiter la catégorie « Autres »
+- Liste de courses : potimarron et roquette sont rangés dans « Légumes », et biscuit dans « Épiceries sucrées »
 - Menus : prototype local de propositions de repas (simule l'IA, sans aucun appel réseau) — nouveau panneau « Règles de génération » dans l'onglet Menus (saison automatique ou forcée, régime, allergies/exclusions) et bouton « Proposer des menus (proto local) »
 - Menus : réglages distincts pour le déjeuner et le dîner — « Avec viande » impose un plat carné, « Végétarien » exclut aussi le poisson et les fruits de mer
 - Liste de courses : addition automatique des quantités des ingrédients partageant le même libellé et la même unité ; les ingrédients sans quantité conservent leur multiplicateur d’occurrences
