@@ -2573,7 +2573,44 @@ input:read-only {
     font-size: 0.72rem;
 }
 
+.menu-portion-details {
+    display: inline-block;
+    max-width: 100%;
+    margin-top: 6px;
+}
+
+.menu-portion-details > summary {
+    margin-top: 0;
+    cursor: pointer;
+}
+
+.menu-portion-quantities {
+    margin-top: 6px;
+    padding: 8px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background-color: var(--bg-primary);
+    font-size: 0.75rem;
+}
+
+.menu-portion-quantities ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+}
+
+.menu-portion-quantities li + li {
+    margin-top: 3px;
+}
+
+.menu-portion-reference {
+    color: var(--text-secondary);
+}
+
 .menu-personal-meal .menu-portion-badge {
+    margin-top: 0;
+}
+
+.menu-personal-meal .menu-portion-details {
     margin-top: 0;
 }
 

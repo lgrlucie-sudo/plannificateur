@@ -1758,13 +1758,34 @@ class PlannificateurMaison {
         this.setMenuAiStatus('Menus vidés. Vous pouvez générer une nouvelle proposition locale.', 'success');
     }
 
+    getPortionQuantityDetails(meal, personal = false) {
+        if (!Array.isArray(meal?.ingredients)) return [];
+        const ratio = Number(meal.portionRatio) || 1;
+        const baseServings = Math.max(1, parseInt(meal.baseServings, 10) || (personal ? 1 : 4));
+        return meal.ingredients.map(ingredient => ({
+            adjusted: this.scaleIngredientQuantity(ingredient, 1 / baseServings),
+            reference: this.scaleIngredientQuantity(ingredient, 1 / (ratio * baseServings))
+        }));
+    }
+
     renderMenuPortionBadge(dayIndex, slot, memberIndex = null) {
         const meal = memberIndex === null
             ? this.getMenuMealForSlot(dayIndex, slot)
             : this.getPersonalMealForSlot(dayIndex, memberIndex, slot);
         const ratio = Number(meal?.portionRatio) || 1;
         if (!meal?.generated || ratio === 1) return '';
-        return `<span class="menu-portion-badge">Portion ${Math.round(ratio * 100)} %</span>`;
+        const percentage = Math.round(ratio * 100);
+        const details = this.getPortionQuantityDetails(meal, memberIndex !== null);
+        if (details.length === 0) {
+            return `<span class="menu-portion-badge">Portion ${percentage} %</span>`;
+        }
+        const items = details.map(({ adjusted, reference }) => {
+            const referenceLabel = adjusted === reference
+                ? ''
+                : ` <span class="menu-portion-reference">(portion normale : ${this.escapeHtml(reference)})</span>`;
+            return `<li>${this.escapeHtml(adjusted)}${referenceLabel}</li>`;
+        }).join('');
+        return `<details class="menu-portion-details"><summary class="menu-portion-badge">Portion ${percentage} % · voir les quantités</summary><div class="menu-portion-quantities"><strong>Pour 1 personne :</strong><ul>${items}</ul></div></details>`;
     }
 
     renderInitialProposalButton(dayIndex, slot, memberIndex = null) {
@@ -2230,12 +2251,25 @@ class PlannificateurMaison {
             .some(meal => meal && meal.title === title);
     }
 
+    roundMenuQuantity(quantity, suffix = '') {
+        const unit = String(suffix).trim().toLowerCase();
+        const isLargeUnit = /^(kg|l)\b/.test(unit);
+        const rounded = isLargeUnit
+            ? Math.round((quantity + Number.EPSILON) * 100) / 100
+            : Math.round(quantity);
+        if (quantity > 0 && rounded === 0) return isLargeUnit ? 0.01 : 1;
+        return rounded;
+    }
+
+    formatMenuQuantity(quantity, suffix = '') {
+        return String(this.roundMenuQuantity(quantity, suffix)).replace('.', ',');
+    }
+
     scaleIngredientQuantity(ingredient, ratio) {
-        if (ratio === 1) return ingredient;
         const match = String(ingredient).match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
         if (!match) return ingredient;
         const value = parseFloat(match[1].replace(',', '.')) * ratio;
-        return `${this.formatShoppingQuantity(value)} ${match[2]}`.trim();
+        return `${this.formatMenuQuantity(value, match[2])} ${match[2]}`.trim();
     }
 
     scaleNutrition(nutrition, ratio) {
@@ -2247,7 +2281,7 @@ class PlannificateurMaison {
     }
 
     scaleGeneratedMealPortion(meal, ratio) {
-        if (!meal?.generated || !Number.isFinite(ratio) || ratio <= 0 || ratio === 1) return;
+        if (!meal?.generated || !Number.isFinite(ratio) || ratio <= 0) return;
         meal.ingredients = (meal.ingredients || []).map(ingredient => this.scaleIngredientQuantity(ingredient, ratio));
         meal.nutrition = this.scaleNutrition(meal.nutrition || {}, ratio);
         meal.portionRatio = Math.round((meal.portionRatio || 1) * ratio * 100) / 100;

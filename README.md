@@ -26,6 +26,7 @@ Application d'organisation familiale.
 - Admin › Repas : choix des types de repas (petit-déjeuner, déjeuner, dîner, goûter) et des valeurs nutritionnelles par portion (kcal, protéines, glucides, lipides, fibres), avec filtrage des repas proposés dans les menus
 - Les propositions initiales sont conservées après un choix manuel et restaurables via « Rétablir la proposition initiale »
 - Les repas choisis manuellement, avec leurs recettes et leurs valeurs nutritionnelles, ne sont pas écrasés lors d’une nouvelle génération ; le bouton « Vider les menus » permet de repartir d’un planning vide sans supprimer les recettes, le stock ni les objectifs
+- Portions : le badge de pourcentage permet d’afficher les quantités ajustées pour une personne et la portion normale ; les grammes, millilitres et unités comptées sont arrondis aux entiers lors de la génération des menus
 
 28/12 (45)
 - Rendez-vous → Calendrier : nouveau bouton « Exporter le mois en PDF » pour le mois affiché
